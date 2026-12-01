@@ -1,0 +1,92 @@
+{
+  "ucp": {
+    "version": "2026-08-25",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [
+        {
+          "version": "2026-08-25"
+        }
+      ],
+      "dev.ar2p.codi_approval": [
+        {
+          "version": "2026-12-01"
+        }
+      ],
+      "dev.ar2p.spending_mandate": [
+        {
+          "version": "2026-12-01"
+        }
+      ]
+    },
+    "payment_handlers": {
+      "dev.ar2p.codi_push": [
+        {
+          "id": "codi_push_tienda_demo",
+          "version": "2026-12-01",
+          "available_instruments": [
+            {
+              "type": "codi_phone"
+            }
+          ],
+          "config": {
+            "environment": "production",
+            "currency": "MXN",
+            "beneficiary_name": "Tienda Demo",
+            "request_expiration_seconds": 600,
+            "max_amount": 100000000,
+            "supports_qr": true,
+            "checkout_binding": {
+              "type": "dev.ucp.shopping.checkout",
+              "id": "chk_01JTESTCHECKOUT000000000"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "id": "chk_01JTESTCHECKOUT000000000",
+  "line_items": [
+    {
+      "id": "li_1",
+      "item": {
+        "id": "sku_taza_001",
+        "title": "Taza de barro",
+        "price": 64900
+      },
+      "quantity": 1,
+      "totals": [
+        {
+          "type": "subtotal",
+          "amount": 64900
+        },
+        {
+          "type": "total",
+          "amount": 64900
+        }
+      ]
+    }
+  ],
+  "currency": "MXN",
+  "totals": [
+    {
+      "type": "subtotal",
+      "amount": 64900
+    },
+    {
+      "type": "total",
+      "amount": 64900
+    }
+  ],
+  "links": [
+    {
+      "type": "terms_of_service",
+      "url": "https://shop.example.com/policies/terms"
+    }
+  ],
+  "status": "completed",
+  "order": {
+    "id": "ord_01JTESTORDER00000000000",
+    "permalink_url": "https://shop.example.com/orders/ord_01JTESTORDER00000000000"
+  }
+}

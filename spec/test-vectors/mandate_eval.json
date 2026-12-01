@@ -1,0 +1,1785 @@
+[
+  {
+    "name": "allow_under_all_caps",
+    "note": "40000 confirmed today + 64900 is under the day and month caps.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T10:00:00-06:00",
+        "amount": 40000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "over_per_purchase",
+    "note": "150000 > per_purchase 100000.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 150000,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_PURCHASE"
+    }
+  },
+  {
+    "name": "per_purchase_equal_cap_allowed",
+    "note": "amount == per_purchase is allowed (<=).",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 100000,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "over_day_counts_reserved",
+    "note": "RESERVED counts toward caps: 100000 + 64900 > per_day 150000.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T12:00:00-06:00",
+        "amount": 100000,
+        "state": "RESERVED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_DAY"
+    }
+  },
+  {
+    "name": "day_cap_equal_allowed",
+    "note": "50000 + 100000 == per_day is allowed (<=).",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T12:00:00-06:00",
+        "amount": 50000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 100000,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "released_not_counted",
+    "note": "RELEASED reservations don't count toward caps.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T12:00:00-06:00",
+        "amount": 100000,
+        "state": "RELEASED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "day_boundary_mexico_city",
+    "note": "Spend at 23:59 the previous Mexico City day is not today.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-05T23:59:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "day_boundary_utc_trap",
+    "note": "05:30Z on Dec 6 is 23:30 Dec 5 in Mexico City; a UTC-day engine would wrongly deny.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T05:30:00Z",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "same_local_day_different_utc_day",
+    "note": "05:00Z Dec 7 is 23:00 Dec 6 local, the same local day as now.",
+    "now": "2026-12-06T23:30:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-07T05:00:00Z",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_DAY"
+    }
+  },
+  {
+    "name": "per_day_null_means_no_day_cap",
+    "note": "per_day null: only the month cap applies.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": null,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T09:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T11:00:00-06:00",
+        "amount": 40000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "over_per_week_iso",
+    "note": "ISO week starts Monday Nov 30: 90000 + 90000 + 64900 > per_week 200000.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": 200000,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-11-30T10:00:00-06:00",
+        "amount": 90000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-03T10:00:00-06:00",
+        "amount": 90000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_WEEK"
+    }
+  },
+  {
+    "name": "week_resets_monday",
+    "note": "Monday Dec 7 starts a new ISO week; last week's spend no longer counts.",
+    "now": "2026-12-07T10:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": 200000,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-11-30T10:00:00-06:00",
+        "amount": 90000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-03T10:00:00-06:00",
+        "amount": 90000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "week_spans_month_boundary",
+    "note": "Nov 30 is in the same ISO week as Dec 6 but not the same month.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": 150000,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-11-30T10:00:00-06:00",
+        "amount": 90000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_WEEK"
+    }
+  },
+  {
+    "name": "over_per_month",
+    "note": "100000 + 100000 + 50000 this month + 64900 > per_month 300000.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-01T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-02T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-03T10:00:00-06:00",
+        "amount": 50000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_MONTH"
+    }
+  },
+  {
+    "name": "month_end_boundary",
+    "note": "Just after midnight Jan 1 local: December spend no longer counts.",
+    "now": "2027-01-01T00:30:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-29T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-30T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-31T23:50:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "month_end_utc_trap",
+    "note": "Dec 31 20:00 local is Jan 1 in UTC; a UTC-month engine would wrongly allow.",
+    "now": "2026-12-31T20:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-01T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-02T10:00:00-06:00",
+        "amount": 100000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-03T10:00:00-06:00",
+        "amount": 50000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_MONTH"
+    }
+  },
+  {
+    "name": "merchant_not_allowed",
+    "note": "Handler id not in merchants.allow.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_otra_tienda",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MERCHANT_NOT_ALLOWED"
+    }
+  },
+  {
+    "name": "handler_not_allowed",
+    "note": "Handler name not in handlers.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "com.example.other_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "HANDLER_NOT_ALLOWED"
+    }
+  },
+  {
+    "name": "expired",
+    "note": "now is after expires_at.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-10-01T09:00:00-06:00",
+      "expires_at": "2026-12-01T00:00:00-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MANDATE_EXPIRED"
+    }
+  },
+  {
+    "name": "expires_at_equal_now",
+    "note": "The check is now < expires_at, so now == expires_at is expired.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2026-12-06T18:00:00-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MANDATE_EXPIRED"
+    }
+  },
+  {
+    "name": "revoked",
+    "note": "status revoked.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "revoked",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MANDATE_NOT_ACTIVE"
+    }
+  },
+  {
+    "name": "pending_verification",
+    "note": "Phone not verified yet.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "pending_verification",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": null,
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MANDATE_NOT_ACTIVE"
+    }
+  },
+  {
+    "name": "status_checked_before_expiry",
+    "note": "Revoked and expired: check 2 runs before check 3.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-10-01T09:00:00-06:00",
+      "expires_at": "2026-12-01T00:00:00-06:00",
+      "status": "revoked",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MANDATE_NOT_ACTIVE"
+    }
+  },
+  {
+    "name": "currency_usd",
+    "note": "Checkout currency differs from the mandate's.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "USD"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "CURRENCY_MISMATCH"
+    }
+  },
+  {
+    "name": "currency_checked_before_merchant",
+    "note": "First failing check wins: currency (4) before merchant (5).",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_otra_tienda",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "USD"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "CURRENCY_MISMATCH"
+    }
+  },
+  {
+    "name": "merchant_checked_before_amount",
+    "note": "First failing check wins: merchant (5) before per_purchase (7).",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [],
+    "request": {
+      "merchant": "codi_push_otra_tienda",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 150000,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "MERCHANT_NOT_ALLOWED"
+    }
+  },
+  {
+    "name": "rate_limited",
+    "note": "3 requests in the last 10 minutes; this would be the 4th.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T17:52:00-06:00",
+        "amount": 1000,
+        "state": "RESERVED"
+      },
+      {
+        "ts": "2026-12-06T17:55:00-06:00",
+        "amount": 1000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T17:58:00-06:00",
+        "amount": 1000,
+        "state": "RESERVED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "RATE_LIMITED"
+    }
+  },
+  {
+    "name": "rate_limit_counts_released",
+    "note": "A released reservation was still a request, so it counts toward the rate limit.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T17:52:00-06:00",
+        "amount": 1000,
+        "state": "RELEASED"
+      },
+      {
+        "ts": "2026-12-06T17:55:00-06:00",
+        "amount": 1000,
+        "state": "RELEASED"
+      },
+      {
+        "ts": "2026-12-06T17:58:00-06:00",
+        "amount": 1000,
+        "state": "RELEASED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "RATE_LIMITED"
+    }
+  },
+  {
+    "name": "rate_limit_window_passed",
+    "note": "The 3 earlier requests are all more than 10 minutes old.",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T17:40:00-06:00",
+        "amount": 1000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T17:45:00-06:00",
+        "amount": 1000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T17:49:00-06:00",
+        "amount": 1000,
+        "state": "CONFIRMED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "ALLOW",
+      "reason": "ALLOW"
+    }
+  },
+  {
+    "name": "caps_checked_before_rate_limit",
+    "note": "Over the day cap and rate limited: per_day (8) is reported before rate limit (11).",
+    "now": "2026-12-06T18:00:00-06:00",
+    "mandate": {
+      "type": "spending_mandate",
+      "version": "2026-12-01",
+      "id": "mdt_01JTESTMANDATE0000000000",
+      "issuer": "https://platform.example.com",
+      "created_at": "2026-11-30T09:00:00-06:00",
+      "expires_at": "2027-02-28T23:59:59-06:00",
+      "status": "active",
+      "payer": {
+        "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+        "phone_last4": "XX00",
+        "verified_at": "2026-11-30T09:02:11-06:00",
+        "verification": "codi_push_0_01"
+      },
+      "currency": "MXN",
+      "limits": {
+        "per_purchase": 100000,
+        "per_day": 150000,
+        "per_week": null,
+        "per_month": 300000
+      },
+      "merchants": {
+        "mode": "allowlist",
+        "allow": [
+          {
+            "id": "codi_push_tienda_demo",
+            "name": "Tienda Demo",
+            "profile": "https://shop.example.com/.well-known/ucp"
+          }
+        ]
+      },
+      "handlers": [
+        "dev.ar2p.codi_push"
+      ],
+      "require_bank_approval": true,
+      "timezone": "America/Mexico_City"
+    },
+    "ledger": [
+      {
+        "ts": "2026-12-06T17:52:00-06:00",
+        "amount": 50000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T17:55:00-06:00",
+        "amount": 50000,
+        "state": "CONFIRMED"
+      },
+      {
+        "ts": "2026-12-06T17:58:00-06:00",
+        "amount": 1000,
+        "state": "RESERVED"
+      }
+    ],
+    "request": {
+      "merchant": "codi_push_tienda_demo",
+      "handler": "dev.ar2p.codi_push",
+      "amount": 64900,
+      "currency": "MXN"
+    },
+    "expect": {
+      "decision": "DENY",
+      "reason": "OVER_PER_DAY"
+    }
+  }
+]

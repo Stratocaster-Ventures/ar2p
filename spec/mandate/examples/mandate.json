@@ -1,0 +1,37 @@
+{
+  "type": "spending_mandate",
+  "version": "2026-12-01",
+  "id": "mdt_01JTESTMANDATE0000000000",
+  "issuer": "https://platform.example.com",
+  "created_at": "2026-12-06T17:00:00-06:00",
+  "expires_at": "2027-02-28T23:59:59-06:00",
+  "status": "active",
+  "payer": {
+    "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+    "phone_last4": "XX00",
+    "verified_at": "2026-12-06T17:02:11-06:00",
+    "verification": "codi_push_0_01"
+  },
+  "currency": "MXN",
+  "limits": {
+    "per_purchase": 100000,
+    "per_day": 150000,
+    "per_week": null,
+    "per_month": 300000
+  },
+  "merchants": {
+    "mode": "allowlist",
+    "allow": [
+      {
+        "id": "codi_push_tienda_demo",
+        "name": "Tienda Demo",
+        "profile": "https://shop.example.com/.well-known/ucp"
+      }
+    ]
+  },
+  "handlers": [
+    "dev.ar2p.codi_push"
+  ],
+  "require_bank_approval": true,
+  "timezone": "America/Mexico_City"
+}

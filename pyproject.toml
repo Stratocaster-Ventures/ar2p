@@ -43,7 +43,7 @@ packages = ["ar2p"]
 mypy_path = "packages/py/ar2p/src"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py/ar2p/tests", "infra/tests"]
+testpaths = ["packages/py/ar2p/tests", "infra/tests", "spec/tests"]
 pythonpath = ["infra"]
 addopts = "-q --strict-markers"
 markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]

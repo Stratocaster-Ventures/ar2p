@@ -1,0 +1,22 @@
+{
+  "payment": {
+    "instruments": [
+      {
+        "id": "pi_01JTESTINSTRUMENT0000000",
+        "handler_id": "codi_push_tienda_demo",
+        "type": "codi_phone",
+        "credential": {
+          "type": "codi_phone",
+          "phone_number": "0000000000"
+        },
+        "display": {
+          "phone_last4": "XX00",
+          "label": "CoDi •••• XX00"
+        }
+      }
+    ]
+  },
+  "dev.ar2p.spending_mandate": {
+    "authorization": "aGVhZGVy.cGF5bG9hZA.c2lnbmF0dXJl"
+  }
+}
