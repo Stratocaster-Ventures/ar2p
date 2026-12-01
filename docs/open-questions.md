@@ -1,0 +1,49 @@
+# Open questions
+
+Technical unknowns, each with how we'll answer it and the **default** we build on until then, so no question blocks
+work. When one is answered, record the answer here (or in an ADR if it's a decision) and update the docs that relied
+on the default. Add new ones in the same PR that hits them.
+
+## Pey API
+
+| ID | Question | How we answer | Default until answered |
+|----|----------|---------------|------------------------|
+| Q-PEY-PENDING | Do PENDING push transactions appear in `GET /transaction/api-key` right away, and does `metadata`/`externalMetadata` round-trip there? The no-double-push retry rule depends on it. | Live L4 | No automatic resend after a timeout or lookup miss (`PeyOutcomeUnknown`). Show "Revisa tu app bancaria" plus a manual resend. |
+| Q-PEY-401 | What body and status does Pey return for a missing or invalid bearer token? The spec documents no 401. | Observe on a live run | Treat 401 and 403 as non-retryable auth errors; the simulator returns its own `UNAUTHORIZED` body. |
+| Q-PEY-WHID | Does a webhook redelivery reuse the same `webhook-id`? Dedupe relies on it (Standard Webhooks says it does). | Ask Pey support, observe live | Assume yes; amount checks and conditional state transitions still prevent a double effect. |
+| Q-PEY-RETRY | Webhook retry policy (attempts, backoff) and ordering. | Ask Pey support, observe live | At-least-once, unordered, possibly never. Polling covers it. |
+| Q-PEY-EXPIRY | What does the payer see when a push isn't approved, and does it expire on Pey's side? There's no expiry event. | Live L4 | Our own expiry plus a poll. |
+| Q-PEY-CONCEPT | Exactly how Pey sanitizes `concept` (accents, ñ, symbols). | Live L1 | ASCII-only concept, built by us; never reconcile on it. |
+| Q-PEY-KEYS | Can one Pey account hold several API keys? The platform's $0.01 pushes (phone verification, store approval, [ADR 004](adr/004-allowlist-grows-only-by-bank-approval.md)) want a key separate from any store's, since webhooks are one per key. | Ask Pey support | A separate platform key. If that's impossible, the platform key runs without a webhook and confirms by polling `GET /transaction/{id}` plus a sweeper. |
+
+## Protocol and UCP
+
+| ID | Question | How we answer | Default until answered |
+|----|----------|---------------|------------------------|
+| Q-UCP-EXT | Naming convention for extension fields in UCP requests ([protocol.md](features/protocol.md) §3.5). Partly answered by S08: 2026-08-25 has no normative rule for vendor top-level checkout fields; UCP's own extensions use short names (`ap2`), while `reverse_domain_name.json` reserves reverse-domain names for "extension-contributed keys". | Re-read UCP `schema-authoring.md` and the extensions docs at the pinned version | Reverse-DNS-keyed object `dev.ar2p.spending_mandate` (`spec/mandate/extension.json`). |
+| Q-SPEC-VERSION-PATH | Our schemas live at unversioned URLs (`https://ar2p.dev/handlers/codi_push/schema.json`). A breaking change would need a dated path, as UCP does (`/2026-08-25/schemas/`). Version the paths now, before first publish? | Maintainer decision before publishing | Unversioned for `2026-12-01`; any breaking change ships under `/<version>/` and the old files stay served. |
+| Q-AJV-STRICT | `ajv` strict mode rejects keywords UCP schemas use (`name`, `version`, `ucp_request`, the `$defs/<handler name>` grouping). S08 validated with Python only. | TS SDK task | `ajv` with `strict: false` (or `addKeyword` for each), validating the same examples and vectors as `spec/tests`. |
+
+## MCP server
+
+| ID | Question | How we answer | Default until answered |
+|----|----------|---------------|------------------------|
+| Q-MCP-APPS | Do the target MCP hosts render our MCP Apps widget, and can the iframe call `get_checkout_status` through the host to poll? | Spike S6 | Text-only status; the agent polls. |
+| Q-MCP-ORIGIN | Do remote-connector backends send an `Origin` header? `mcp` 2.3 answers 403 to any `Origin` not in `allowed_origins`, which S5 leaves empty (`test_any_origin_header_is_403`). Browser-based clients always send one. | Spike S6 against the deployed URL | Empty `allowed_origins`; if a host is refused with 403, add that exact origin (never a wildcard). |
+| Q-MCP-STATELESS-GET | Stateless mode still opens a never-ending GET SSE stream for handshake-era clients (S5). We answer `GET /mcp` with 405. Does any target client break on that? The 2025-06-18 transport spec allows it. | Spike S6 | 405 on GET; POST-only JSON responses. |
+| Q-MCP-COLDSTART | Real Lambda cold start of the MCP function (Python 3.12 arm64, 512 MB, Lambda Web Adapter, 30 MB unzipped with precompiled `.pyc`). S5 measured ~0.6–0.7 s to "uvicorn accepting" in the Lambda image under Docker, not on Lambda. | First deploy + CloudWatch `Init Duration` | 512 MB; raise to 1024 MB if Init Duration > 3 s. |
+
+## Mandate
+
+| ID | Question | How we answer | Default until answered |
+|----|----------|---------------|------------------------|
+| Q-MANDATE-CODE-LEN | Code length: the design said "10-char Crockford base32", but the example `MDT-7K2Q-9XD4` has 8 random chars (40 bits), and the 4-char `codePrefix` is stored in clear. | Maintainer decision | 8 random chars as in the example (`ar2p/mandate/codes.py`, one constant). The wrong-code rate limit (5 per 10 min per prefix) is still required. |
+| Q-SPENDS-MODEL | The first data model gave `Spends` SK `ts#checkoutId`. `ar2p.mandate` (PR #6) uses `spend#<spendId>` plus per-period counter rows `cap#day#…`/`cap#week#…`/`cap#month#…`, so the cap check is one conditional transaction. | Maintainer review of PR #6 | The counter model ([architecture.md](architecture.md) §6 documents it). |
+| Q-LATE-PAID | A push paid *after* its reservation was RELEASED (our expiry passed, the payer approved late): `confirm` refuses (`SpendStateError`), so the spend isn't counted toward caps. | Decide with the charge state machine | Log it for follow-up; decide whether to re-count it (it may push a period over its cap). |
+| Q-STORE-ADD-CONCEPT | Should the store-approval push concept name the store (e.g. "Agregar Tienda X AR2P", ASCII, ≤ 40 chars) instead of the fixed "Agregar tienda AR2P", so the bank prompt itself says which store? | Check what the bank app shows on a live run (L1) and how Pey sanitizes it (Q-PEY-CONCEPT) | Fixed text "Agregar tienda AR2P"; the approval page names the store. |
+
+## Infrastructure
+
+| ID | Question | How we answer | Default until answered |
+|----|----------|---------------|------------------------|
+| Q-REGION | `us-east-1` or `mx-central-1`? A Mexico region helps latency and data residency, if Lambda, HTTP API, DynamoDB, EventBridge Scheduler, SQS, KMS and Secrets Manager are all available there. | `aws ssm get-parameters-by-path --path /aws/service/global-infrastructure/regions/mx-central-1/services` | `us-east-1`. |
