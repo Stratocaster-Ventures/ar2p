@@ -1,0 +1,19 @@
+{
+  "iss": "https://platform.example.com",
+  "aud": "codi_push_tienda_demo",
+  "sub": "mdt_01JTESTMANDATE0000000000",
+  "jti": "pa_01JTESTAUTHORIZATION00000",
+  "iat": 1796600000,
+  "exp": 1796600600,
+  "checkout": {
+    "type": "dev.ucp.shopping.checkout",
+    "id": "chk_01JTESTCHECKOUT000000000"
+  },
+  "amount": 64900,
+  "currency": "MXN",
+  "phone_binding": "sha256:b901a143edb558e8e3ff5d76477eedf29eb1e712500292460206b6f649eabb3e",
+  "mandate_limits": {
+    "per_purchase": 100000
+  },
+  "mandate_expires_at": "2027-02-28T23:59:59-06:00"
+}

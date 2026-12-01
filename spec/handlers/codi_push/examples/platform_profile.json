@@ -1,0 +1,70 @@
+{
+  "ucp": {
+    "version": "2026-08-25",
+    "services": {
+      "dev.ucp.shopping": [
+        {
+          "version": "2026-08-25",
+          "spec": "https://ucp.dev/2026-08-25/specification/overview/",
+          "transport": "mcp",
+          "schema": "https://ucp.dev/2026-08-25/services/shopping/mcp.openrpc.json"
+        }
+      ]
+    },
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [
+        {
+          "version": "2026-08-25",
+          "spec": "https://ucp.dev/2026-08-25/specification/shopping/checkout",
+          "schema": "https://ucp.dev/2026-08-25/schemas/shopping/checkout.json"
+        }
+      ],
+      "dev.ar2p.codi_approval": [
+        {
+          "version": "2026-12-01",
+          "spec": "https://ar2p.dev/handlers/codi_push/",
+          "schema": "https://ar2p.dev/handlers/codi_push/extensions/codi_approval.json",
+          "extends": "dev.ucp.shopping.checkout"
+        }
+      ],
+      "dev.ar2p.spending_mandate": [
+        {
+          "version": "2026-12-01",
+          "spec": "https://ar2p.dev/mandate/",
+          "schema": "https://ar2p.dev/mandate/extension.json",
+          "extends": "dev.ucp.shopping.checkout"
+        }
+      ]
+    },
+    "payment_handlers": {
+      "dev.ar2p.codi_push": [
+        {
+          "id": "codi_push_platform",
+          "version": "2026-12-01",
+          "spec": "https://ar2p.dev/handlers/codi_push/",
+          "schema": "https://ar2p.dev/handlers/codi_push/schema.json",
+          "available_instruments": [
+            {
+              "type": "codi_phone"
+            }
+          ],
+          "config": {
+            "supports_actions": [
+              "dev.ar2p.codi_approval.await_bank_approval"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "keys": [
+    {
+      "kid": "ar2p-platform-1",
+      "kty": "EC",
+      "crv": "P-256",
+      "alg": "ES256",
+      "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "y": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ]
+}
