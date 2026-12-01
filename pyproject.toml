@@ -47,7 +47,10 @@ mypy_path = "packages/py/ar2p/src:tools/pey_sim/src"
 testpaths = ["packages/py/ar2p/tests", "infra/tests", "spec/tests", "tools/pey_sim/tests"]
 pythonpath = ["infra"]
 addopts = "-q --strict-markers"
-markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]
+markers = [
+  "live: hits the real Pey API; never runs in CI (needs Jose's go)",
+  "prism: needs the Prism mock of the Pey OpenAPI on localhost:4010 (`make up`); skips if absent",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
