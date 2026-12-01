@@ -71,8 +71,8 @@ Table `Spends` (PK `mandateId`, SK `sk`):
 - `verify_code` normalizes what users paste (case, spaces, dashes, Crockford look-alikes `O/I/L`) and returns `False`
   on anything malformed. On a prefix miss, `verify_code(code, None)` still runs Argon2 against a dummy hash, so an
   unknown prefix and a wrong code take the same time.
-- Wrong codes are rate-limited by the caller: 5 per 10 min per prefix, then a 15-min lock (planned, not in this
-  package). Never log a code.
+- Wrong codes are rate-limited by the callers, not this package: 5 per fixed 15-min window per pasted prefix (MCP
+  server and mandate web share the counter), plus per mandate on the web (ADR 007). Never log a code.
 - Lifecycle (mandate web, `services/mandate_web/`):
   - `/m/new`: phone, caps (per purchase required; day, week, month optional; each ≥ per purchase), stores from the
     registry, expiry (tomorrow to 90 days, 23:59:59 Mexico City). The page says "Se te cobrará $0.01 para verificar tu
@@ -160,7 +160,7 @@ with the MCP server's wrong-code lock). Then `widens(old, new)` decides:
 |------|-------|
 | Lower `per_purchase` or a period cap, add a cap, remove a store, earlier expiry | Code only; applied at once |
 | Revoke | Code only |
-| Higher `per_purchase` or period cap, remove a cap, add a store, later expiry (any one of them) | Code **and** a $0.01 push "Cambio reglas AR2P" to the bound phone, paid in the bank app |
+| Higher `per_purchase` or period cap, remove a cap, add a store, later expiry (any one of them) | Code **and** the creating browser (owner cookie) **and** a $0.01 push "Cambio reglas AR2P" to the bound phone, paid in the bank app; the waiting page shows the proposed vs current rules |
 
 The proposed rules are kept with the push and applied when it's paid, only if the mandate is still `ACTIVE` and at the
 same `version`; otherwise nothing changes ("Tus reglas cambiaron mientras esperábamos tu aprobación"). Adding a store

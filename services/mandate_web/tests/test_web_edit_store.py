@@ -1,6 +1,7 @@
 """US-05 + ADR 007 (the code alone narrows, never widens) and US-09/US-10 + ADR 004 (stores by bank approval)."""
 
 import re
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -49,14 +50,23 @@ def test_narrowing_applies_at_once_with_the_code_alone(world: World) -> None:
         ({"per_day": ""}, "per_day"),  # removing a cap
         ({"per_month": "9000"}, "per_month"),
         ({"stores": ["codi_push_tienda_demo", "codi_push_tienda_dos"]}, "stores"),
+        ({"per_week": ""}, "none"),  # adding nothing: control row, handled below
+        ({"expires_on": "LATER"}, "expires_on"),
     ],
 )
 def test_the_code_alone_cannot_widen(world: World, change: dict[str, Any], what: str) -> None:
     """The agent holds the code (ADR 004/007): a widening edit changes nothing until the bound phone pays."""
     mid, code = world.active()
     before = world.flows.mandates.get(mid)
+    if what == "none":  # a week cap that was absent stays absent: nothing widens, nothing to approve
+        assert _edit(world, mid, code, **change).status_code == 200
+        return
+    if change.get("expires_on") == "LATER":
+        change = {"expires_on": (Terms.of(before.rules).expires_at.date() + timedelta(days=5)).isoformat()}
     r = _edit(world, mid, code, **change)
     assert r.status_code == 303, r.text
+    if what != "stores":
+        assert "Al aprobar, tus reglas quedan así" in world.client.get(r.headers["location"]).text
     assert world.flows.mandates.get(mid).rules == before.rules  # not applied yet
     assert world.sent[-1]["phoneNumber"] == PHONE and world.sent[-1]["concept"] == "Cambio reglas AR2P"
     wait = world.client.get(r.headers["location"])
@@ -64,6 +74,19 @@ def test_the_code_alone_cannot_widen(world: World, change: dict[str, Any], what:
     world.clock.advance(minutes=11)  # never paid
     assert "La solicitud expiró" in world.client.get(r.headers["location"]).text
     assert world.flows.mandates.get(mid).rules == before.rules
+
+
+def test_a_widening_needs_the_creating_browser_not_just_the_code(world: World) -> None:
+    """The agent holds the code but not the owner cookie: it can't even start a widening push (ADR 007)."""
+    mid, code = world.active()
+    sent = len(world.sent)
+    world.client.cookies.delete("__Host-ar2p_owner")
+    r = _edit(world, mid, code, per_purchase="1200")
+    assert r.status_code == 403 and "navegador donde las creaste" in r.text and len(world.sent) == sent
+    narrowed = _edit(world, mid, code, per_purchase="500")  # narrowing still works from anywhere
+    assert (
+        narrowed.status_code == 200 and world.flows.mandates.get(mid).rules["limits"]["per_purchase"] == 50000
+    )
 
 
 def test_widening_applies_when_the_bank_push_is_paid(world: World) -> None:

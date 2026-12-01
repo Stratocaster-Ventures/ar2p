@@ -13,6 +13,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 from ar2p.mandate import code_prefix, generate_code, verify_code
 from ar2p.pey import PeyError, PeyGuardError, PeyOutcomeUnknown
@@ -21,6 +22,7 @@ from ar2p.phone import mask_phone, normalize_phone
 from ar2p_mandate_web.repo import Approval, Approvals, AStatus, Kind, Mandates, Status, WebMandate
 from ar2p_mandate_web.rules import (
     STATUS_DOC,
+    TZ,
     FormError,
     Terms,
     document,
@@ -166,6 +168,7 @@ class Flows:
                 raise WebFail(*NOT_FOUND)
             if (a := self.latest_verification(mid)) is not None:
                 return a
+            phone = self._phone(cur)  # the stored phone, never a resubmitted form's
         else:
             if not self.limiter.hit(
                 f"create#ip#{ip}#{now:%Y%m%d%H}", CREATES_PER_IP_HOUR, timedelta(hours=2), now
@@ -250,10 +253,18 @@ class Flows:
             raise FormError("code", "El código no coincide con estas reglas.")
 
     def edit(
-        self, mandate_id: str, code: str, form: dict[str, str], stores: list[str], *, nonce: str, ip: str
+        self,
+        mandate_id: str,
+        code: str,
+        form: dict[str, str],
+        stores: list[str],
+        *,
+        nonce: str,
+        ip: str,
+        owner: str = "",
     ) -> Approval | None:
-        """Narrowing applies now (code alone). Widening returns a CHANGE approval: applied only when the $0.01
-        push to the bound phone is paid (ADR 007)."""
+        """Narrowing applies now (code alone). Widening needs the creating browser (owner cookie) and gets a
+        CHANGE approval, applied only when the $0.01 push to the bound phone is paid (ADR 007)."""
         m = self.mandate(mandate_id)
         self._editable(m)
         self.check_code(m, code)
@@ -267,6 +278,14 @@ class Flows:
                 raise WebFail("CONFLICT", "Tus reglas cambiaron mientras editabas. Vuelve a intentarlo.")
             logger.info("mandate narrowed", extra={"event": "mandate.narrowed", **log})
             return None
+        if not (owner and hmac.compare_digest(m.owner_hash, owner_hash(owner))):
+            # The agent has the code but not the user's browser: it can't even start a widening push.
+            raise WebFail(
+                "NOT_OWNER",
+                "Para ampliar tus reglas, ábrelas en el navegador donde las creaste. "
+                "Bajar límites o revocar sí funciona desde aquí.",
+                403,
+            )
         now = self.clock()
         aid = "apr_" + _h("change", mandate_id, nonce)[:32]
         a = Approval(**self._new(Kind.CHANGE, mandate_id, aid, now), proposed=doc, base_version=m.version)
@@ -384,9 +403,10 @@ class Flows:
         if not self.approvals.create(a):
             return self.approvals.get(a.approval_id) or a
         now = self.clock()
+        day = now.astimezone(ZoneInfo(TZ)).strftime("%Y%m%d")  # Mexico City day
         ph = _h("phone", phone)[:16]  # no raw phone in limiter keys
         if not (
-            self.limiter.hit(f"push#phone#{ph}#{now:%Y%m%d}", PUSHES_PER_PHONE_DAY, timedelta(days=2), now)
+            self.limiter.hit(f"push#phone#{ph}#{day}", PUSHES_PER_PHONE_DAY, timedelta(days=2), now)
             and self.limiter.hit(f"push#ip#{ip}#{now:%Y%m%d%H}", PUSHES_PER_IP_HOUR, timedelta(hours=2), now)
         ):
             self._save(a, status=AStatus.FAILED, note="rate_limited")

@@ -16,6 +16,19 @@
       <div><dt>Monto</dt><dd>$0.01 MXN, no reembolsable</dd></div>
     </dl>
   </div>
+  {% if proposed %}
+  <div class="card">
+    <p><strong>Al aprobar, tus reglas quedan así:</strong></p>
+    <dl class="facts">
+      {% for key, label in [("per_purchase", "Por compra"), ("per_day", "Por día"), ("per_week", "Por semana"), ("per_month", "Por mes")] %}
+      <div><dt>{{ label }}</dt><dd>{{ "$" ~ proposed.limits[key] if proposed.limits[key] else "Sin límite" }}{% if proposed.limits[key] != current.limits[key] %} <span class="hint">(antes {{ "$" ~ current.limits[key] if current.limits[key] else "sin límite" }})</span>{% endif %}</dd></div>
+      {% endfor %}
+      <div><dt>Vencen el</dt><dd>{{ proposed.expires_on }}{% if proposed.expires_on != current.expires_on %} <span class="hint">(antes {{ current.expires_on }})</span>{% endif %}</dd></div>
+      <div><dt>Tiendas</dt><dd>{% for st in proposed.stores %}{{ st.name }}{{ ", " if not loop.last }}{% endfor %}</dd></div>
+    </dl>
+    <p class="hint">Si no pediste este cambio, no apruebes el cobro en tu banco.</p>
+  </div>
+  {% endif %}
   <p class="hint" role="status" aria-live="polite" id="poll-status">Esta página se actualiza sola cuando apruebes el cobro.</p>
   <p><a class="btn btn-ghost" href="">Ya lo aprobé, actualizar</a></p>
 {% elif st == "PAID" %}

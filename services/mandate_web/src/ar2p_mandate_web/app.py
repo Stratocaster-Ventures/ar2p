@@ -68,10 +68,14 @@ def _dates(f: Flows) -> dict[str, str]:
 
 
 def _summary(m: WebMandate) -> dict[str, Any]:
-    t = Terms.of(m.rules)
+    return _view(m.rules)
+
+
+def _view(doc: dict[str, Any]) -> dict[str, Any]:
+    t = Terms.of(doc)
     return {
         "limits": {p: pesos(getattr(t, p)) for p in ("per_purchase", *PERIODS)},
-        "stores": m.rules["merchants"]["allow"],
+        "stores": doc["merchants"]["allow"],
         "expires_on": t.expires_at.astimezone(ZoneInfo(TZ)).date().isoformat(),
     }
 
@@ -114,7 +118,7 @@ def build_app(deps: WebDeps) -> Starlette:
             **_dates(f),
         )
         if not request.cookies.get(OWNER):
-            set_cookie(resp, OWNER, new_token(), OWNER_AGE)
+            set_cookie(resp, OWNER, new_token(), OWNER_AGE, lax=True)  # survives links from the chat app
         return resp
 
     async def new_get(request: Request) -> Response:
@@ -154,6 +158,8 @@ def build_app(deps: WebDeps) -> Starlette:
             return fail(request, e)
         owner = request.cookies.get(OWNER, "")
         ctx: dict[str, Any] = {"a": a, "m": m, "phone": m.phone_masked, "max_pushes": MAX_PUSHES}
+        if a.proposed:  # say exactly what this $0.01 approves, next to what it replaces
+            ctx["proposed"], ctx["current"] = _view(a.proposed), _summary(m)
         ctx["is_owner"] = bool(owner) and owner_hash(owner) == m.owner_hash
         if a.request_id and (req := f.requests.get(a.request_id)) is not None:
             ctx["store_name"] = req.store_name
@@ -280,6 +286,7 @@ def build_app(deps: WebDeps) -> Starlette:
                 stores,
                 nonce=str(form.get("nonce", ""))[:64] or new_token(),
                 ip=client_ip(request),
+                owner=request.cookies.get(OWNER, ""),
             )
         except FormError as e:
             return edit_page(request, m, values, stores, {e.field: e.message}, 422)

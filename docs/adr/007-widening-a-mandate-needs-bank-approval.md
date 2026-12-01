@@ -18,8 +18,10 @@ An edit on `/m/{id}/edit` always needs the mandate code. Then:
 - **Narrowing applies at once with the code alone**: lower `per_purchase` or a period cap, add a cap where there was
   none, remove stores, move the expiry earlier. **Revoking** also needs only the code. Narrowing can only reduce what
   the agent may ask for, so an agent doing it on its own harms nobody.
-- **Widening needs a $0.01 CoDi push to the mandate's bound phone**, paid in the bank app, from the platform key,
-  concept `Cambio reglas AR2P`. Widening is any of: a higher `per_purchase`; a higher period cap; removing a period
+- **Widening needs the creating browser and a $0.01 CoDi push to the mandate's bound phone**, paid in the bank app,
+  from the platform key, concept `Cambio reglas AR2P`. The browser check (the HttpOnly owner cookie whose hash is on
+  the mandate) means the agent can't even start a widening push and then talk the user into paying an unexplained
+  $0.01. The waiting page lists the proposed rules next to the current ones. Widening is any of: a higher `per_purchase`; a higher period cap; removing a period
   cap (`null` = no limit); adding a store; a later `expires_at`. One push covers the whole edit; an edit that mixes
   narrowing and widening is a widening.
 - The proposed rules are stored with the push (`Approvals.proposed`) together with the mandate `version` they were
@@ -45,6 +47,8 @@ The rule lives in one pure function, `widens(old, new)` in `services/mandate_web
 ## Consequences
 
 - $0.01 per widening edit, not refunded; the edit page says so before submit.
+- Widening only works from the browser that created the mandate (a lost or cleared cookie means narrowing and
+  revoking still work, widening needs a new mandate). Accepted until passkeys (S19).
 - A widening whose push expires changes nothing; the user can submit again (rate limits: 6 platform pushes per phone
   per Mexico City day, 10 per IP per hour).
 - A third platform push concept, `Cambio reglas AR2P` (ASCII, ≤ 40 chars); open question Q-CHANGE-CONCEPT.

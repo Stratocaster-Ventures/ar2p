@@ -204,7 +204,7 @@ class PlatformStack(cdk.Stack):
         signing_key: kms.Key,
         data_key: kms.Key,
     ) -> lambda_.Function:
-        """Mandate web pages + the platform Pey key's webhook (features/mandate-web.md)."""
+        """Mandate web pages + the platform Pey key's webhook (docs/features/mandate.md, sections 3 to 5)."""
         # Values are set by hand after deploy (Secrets Manager console/CLI); never in code or CDK context.
         pey_key = secretsmanager.Secret(
             self,

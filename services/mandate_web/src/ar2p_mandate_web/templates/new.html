@@ -13,7 +13,7 @@
     <legend>Tu celular con CoDi</legend>
     <div class="field{{ ' has-error' if errors.phone }}">
       <label for="phone">Número celular</label>
-      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="55 1234 5678" value="{{ values.phone or '' }}"{% if errors.phone %} aria-invalid="true" aria-describedby="phone-err"{% else %} aria-describedby="phone-hint"{% endif %}>
+      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="55 XXXX XXXX" value="{{ values.phone or '' }}"{% if errors.phone %} aria-invalid="true" aria-describedby="phone-err"{% else %} aria-describedby="phone-hint"{% endif %}>
       <p class="hint" id="phone-hint">10 dígitos. Es el número ligado a CoDi en tu banco.</p>
       {% if errors.phone %}<p class="err" id="phone-err">{{ errors.phone }}</p>{% endif %}
     </div>

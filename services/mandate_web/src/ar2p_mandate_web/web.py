@@ -6,7 +6,7 @@ import logging
 import secrets
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -81,8 +81,9 @@ def csrf_ok(request: Request, form_token: str) -> bool:
     return bool(cookie) and hmac.compare_digest(cookie.encode(), form_token.encode())
 
 
-def set_cookie(resp: Response, name: str, value: str, max_age: int | None = None) -> None:
-    resp.set_cookie(name, value, max_age=max_age, path="/", secure=True, httponly=True, samesite="strict")
+def set_cookie(resp: Response, name: str, value: str, max_age: int | None = None, lax: bool = False) -> None:
+    site: Literal["lax", "strict"] = "lax" if lax else "strict"
+    resp.set_cookie(name, value, max_age=max_age, path="/", secure=True, httponly=True, samesite=site)
 
 
 def page(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLResponse:

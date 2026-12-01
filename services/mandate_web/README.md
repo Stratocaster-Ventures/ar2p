@@ -55,6 +55,8 @@ CLAIMED ──push ok──▶ SENT ──paid (webhook or poll)──▶ PAID (
 
 ## Security
 
+- Owner cookie `__Host-ar2p_owner` (Secure, HttpOnly, SameSite=Lax so it survives a link from the chat app): only
+  the creating browser reveals the code and starts a widening edit (ADR 007).
 - CSRF: double-submit cookie `__Host-ar2p_csrf` (Secure, HttpOnly, SameSite=Strict) + hidden field, plus an `Origin`
   check. The webhook is exempt and checks its signature instead.
 - Headers: strict CSP (`default-src 'none'`, scripts and styles from self, fonts from Google Fonts only), no inline
