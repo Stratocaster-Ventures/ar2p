@@ -127,17 +127,21 @@ When the client doesn't support apps, `client_supports_apps(ctx)` is false, so r
 ```python
 @apps.tool(resource_uri="ui://ar2p/pay.html", annotations=MONEY)
 async def pay_with_codi(checkout_id: str, mandate_code: str, ctx: Context) -> PayResult:
-    m = mandates.verify_code(mandate_code)                     # MANDATE_NOT_FOUND / rate limit
-    co = await ucp.get_checkout(checkout_id)                   # authoritative totals from merchant
+    m = mandates.verify_code(mandate_code)  # MANDATE_NOT_FOUND / rate limit
+    co = await ucp.get_checkout(checkout_id)  # authoritative totals from merchant
     req = PurchaseRequest(merchant=co.handler_id, handler=NS_CODI, amount=co.total, currency=co.currency)
     decision = evaluate(m, ledger.entries(m.id), req, now_mx())
     if not decision.allow:
-        add_url = store_requests.get_or_create(m, co.handler_id).url if decision.reason == MERCHANT_NOT_ALLOWED else None
+        add_url = (
+            store_requests.get_or_create(m, co.handler_id).url
+            if decision.reason == MERCHANT_NOT_ALLOWED
+            else None
+        )
         return PayResult.refused(decision.reason, rules_url=edit_url(m), add_store_url=add_url)
     with ledger.reserve(m.id, checkout_id, co.total, ttl=co.handler_config.request_expiration_seconds + 120):
-        auth = jws.sign_purchase(m, co)                         # protocol.md §3.5
-        instrument = codi_phone_instrument(co.handler_id, m.phone)   # phone decrypted only here
-        res = await ucp.complete(checkout_id, instrument, auth) # → complete_in_progress + Action
+        auth = jws.sign_purchase(m, co)  # protocol.md §3.5
+        instrument = codi_phone_instrument(co.handler_id, m.phone)  # phone decrypted only here
+        res = await ucp.complete(checkout_id, instrument, auth)  # → complete_in_progress + Action
     return PayResult.awaiting(res.action)
 ```
 

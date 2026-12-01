@@ -240,14 +240,39 @@ Add every new live error here, with the `requestId` and with the phone redacted.
 
 ```python
 class PeyClient:
-    def __init__(self, api_key: SecretStr, *, base_url="https://api.pey.mx", timeout=8.0,
-                 max_live_amount=Decimal("0.01"), allowed_phones: set[str] | None = None): ...
-    def create_push(self, *, amount: Decimal, phone: str, concept: str, num_ref: str,
-                    expiration: int = 360, metadata: dict[str, str]) -> PushCreated: ...   # POST /codi/pn
-    def create_qr(self, *, amount: Decimal, concept: str, num_ref: str, expiration: int,
-                  metadata: dict[str, str], generate_image: bool = False) -> QrCreated: ...  # POST /codi/qr
-    def get_transaction(self, transaction_id: str) -> Transaction: ...                       # GET /transaction/{id}
-    def list_transactions(self, next_token: str | None = None) -> TransactionPage: ...      # GET /transaction/api-key
+    def __init__(
+        self,
+        api_key: SecretStr,
+        *,
+        base_url="https://api.pey.mx",
+        timeout=8.0,
+        max_live_amount=Decimal("0.01"),
+        allowed_phones: set[str] | None = None,
+    ): ...
+    def create_push(
+        self,
+        *,
+        amount: Decimal,
+        phone: str,
+        concept: str,
+        num_ref: str,
+        expiration: int = 360,
+        metadata: dict[str, str],
+    ) -> PushCreated: ...  # POST /codi/pn
+    def create_qr(
+        self,
+        *,
+        amount: Decimal,
+        concept: str,
+        num_ref: str,
+        expiration: int,
+        metadata: dict[str, str],
+        generate_image: bool = False,
+    ) -> QrCreated: ...  # POST /codi/qr
+    def get_transaction(self, transaction_id: str) -> Transaction: ...  # GET /transaction/{id}
+    def list_transactions(
+        self, next_token: str | None = None
+    ) -> TransactionPage: ...  # GET /transaction/api-key
     def list_qr_transactions(self, qr_id: str, next_token: str | None = None) -> TransactionPage: ...
 ```
 
