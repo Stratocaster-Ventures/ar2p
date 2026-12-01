@@ -1,7 +1,7 @@
 # `ar2p_mcp`: the agent-facing MCP server
 
-Spec: `docs/features/mcp-server.md` (docs branch, #7). Decision on payment idempotency:
-`docs/architecture/006-one-payment-request-per-checkout.md`.
+Spec: `docs/features/mcp-server.md`. Decision on payment idempotency:
+`docs/adr/006-one-payment-request-per-checkout.md`.
 
 | Module | What |
 |--------|------|

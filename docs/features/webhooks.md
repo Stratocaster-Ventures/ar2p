@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Verification, parsing and dedupe: in PR #2 (`feat/pey-sim`). Platform webhook endpoint (for verification and store-approval pushes): planned. |
+| **Status** | Verification, parsing, dedupe and the simulator (#2), and the platform webhook endpoint (#10): shipped (2026-12-01). |
 | **Code** | `packages/py/ar2p/src/ar2p/webhooks.py`; simulator `tools/pey_sim/` (`src/pey_sim/server.py`, `README.md`), `make sim` |
 | **Related** | [reference/pey-api.md](../reference/pey-api.md) §7; [mandate.md](mandate.md) §3, §4; stories US-09, US-14, US-15; Q-PEY-WHID, Q-PEY-RETRY |
 

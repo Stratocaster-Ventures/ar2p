@@ -1,7 +1,6 @@
 # 006: One live payment request per checkout, claimed before anything is sent
 
-Status: proposed (Dec 1, 2026, PR feat/mcp-p0-tools). Numbered 006 because the docs branch (#7) already uses 004 and
-005; renumber if those land differently.
+Status: accepted (Dec 1, 2026, PR #8).
 
 ## Context
 
