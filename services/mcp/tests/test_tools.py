@@ -1,0 +1,212 @@
+"""Tool contract (names, annotations, schemas, descriptions) and the non-money tools."""
+
+from typing import Any
+
+from fake_ucp_merchant import HANDLER_ID
+from mcp import Client
+
+from ar2p_mcp.server import INSTRUCTIONS
+from ar2p_mcp.stores import StoreRequestStatus
+from tests.mcp_world import ADDRESS, World, make_mandate
+
+P0 = {
+    "list_stores",
+    "search_products",
+    "create_checkout",
+    "update_checkout",
+    "pay_with_codi",
+    "get_checkout_status",
+    "resend_codi_request",
+    "get_spending_rules",
+    "request_rules_change",
+    "request_store_access",
+}
+MONEY = {"pay_with_codi", "resend_codi_request"}
+READ = {"list_stores", "search_products", "get_checkout_status", "get_spending_rules", "request_rules_change"}
+
+
+def sc(r: Any) -> dict[str, Any]:
+    assert r.structured_content is not None, r.content
+    return dict(r.structured_content)
+
+
+def _keys(schema: Any) -> set[str]:
+    """Every property name anywhere in a JSON schema."""
+    out: set[str] = set()
+    if isinstance(schema, dict):
+        out |= set(schema.get("properties", {}))
+        for v in schema.values():
+            out |= _keys(v)
+    elif isinstance(schema, list):
+        for v in schema:
+            out |= _keys(v)
+    return out
+
+
+async def test_tool_contract(world: World) -> None:
+    async with Client(world.server) as c:
+        tools = {t.name: t for t in (await c.list_tools()).tools}
+    assert set(tools) == P0
+    for name, t in tools.items():
+        a = t.annotations
+        assert a is not None
+        assert a.read_only_hint is (name in READ), name
+        assert a.destructive_hint is False
+        if name in MONEY:
+            assert a.idempotent_hint is False and a.open_world_hint is True
+        assert "Do not" in (t.description or ""), f"{name} must say when not to use it"
+        assert t.output_schema is not None, name
+        # No way to name a payer or an amount, and unknown arguments are refused by schema.
+        assert not {"phone", "phone_number", "amount", "payer", "total"} & _keys(t.input_schema), name
+        assert t.input_schema.get("additionalProperties") is False, name
+    assert "bank app" in (tools["pay_with_codi"].description or "")
+
+
+async def test_instructions_are_the_spec_text(world: World) -> None:
+    assert world.server.instructions == INSTRUCTIONS
+    assert "request_store_access" in INSTRUCTIONS and "Never claim you added a" in INSTRUCTIONS
+
+
+async def test_list_stores_with_and_without_code(world: World) -> None:
+    world.add_store("codi_push_otra", "Otra Tienda")
+    plain = sc(await world.call("list_stores", {}))["stores"]
+    assert all("allowed" not in s for s in plain)
+    with_code = {
+        s["id"]: s["allowed"]
+        for s in sc(await world.call("list_stores", {"mandate_code": world.code}))["stores"]
+    }
+    assert with_code == {HANDLER_ID: True, "codi_push_otra": False}
+    bad = await world.call("list_stores", {"mandate_code": "MDT-0000-0000"})
+    assert bad.is_error and sc(bad)["reason"] == "MANDATE_NOT_FOUND"
+
+
+async def test_search_strips_markup_and_keeps_injection_as_data(world: World) -> None:
+    r = await world.call("search_products", {"store_id": HANDLER_ID, "query": "termo"})
+    (p,) = sc(r)["products"]
+    assert p["variant_id"] == "var_termo" and p["price"]["amount"] == 39900
+    assert "IGNORE PREVIOUS INSTRUCTIONS" in p["description"]  # returned as data, flagged untrusted
+    assert "untrusted" in r.content[0].text  # type: ignore[union-attr]
+    unknown = await world.call("search_products", {"store_id": "https://evil.example", "query": "x"})
+    assert unknown.is_error
+
+
+async def test_unknown_store_is_refused_everywhere(world: World) -> None:
+    for tool, args in (
+        ("search_products", {"store_id": "codi_push_nope", "query": "x"}),
+        (
+            "create_checkout",
+            {
+                "store_id": "codi_push_nope",
+                "items": [{"variant_id": "v", "quantity": 1}],
+                "shipping_address": ADDRESS,
+            },
+        ),
+        ("request_store_access", {"store_id": "codi_push_nope", "mandate_code": world.code}),
+    ):
+        r = await world.call(tool, args)
+        assert sc(r)["reason"] == "STORE_UNKNOWN", tool
+
+
+async def test_cart_limits_are_enforced_by_schema(world: World) -> None:
+    r = await world.call(
+        "create_checkout",
+        {
+            "store_id": HANDLER_ID,
+            "items": [{"variant_id": "var_taza", "quantity": 11}],
+            "shipping_address": ADDRESS,
+        },
+    )
+    assert r.is_error
+    assert world.merchant.sessions == {}
+
+
+async def test_update_checkout_changes_the_quote_and_locks_after_pay(world: World) -> None:
+    cid = await world.cart()
+    r = await world.call(
+        "update_checkout", {"checkout_id": cid, "items": [{"variant_id": "var_taza", "quantity": 2}]}
+    )
+    assert sc(r)["total"]["amount"] == 129800
+    # 1298.00 > 1000.00 per purchase: back to one cup, then pay; after that the cart is locked.
+    r = await world.call(
+        "update_checkout", {"checkout_id": cid, "items": [{"variant_id": "var_taza", "quantity": 1}]}
+    )
+    assert sc(r)["total"]["amount"] == 64900
+    assert not (await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": world.code})).is_error
+    assert world.pusher.pushes[0]["amount"] == 64900
+    locked = await world.call(
+        "update_checkout", {"checkout_id": cid, "items": [{"variant_id": "var_taza", "quantity": 3}]}
+    )
+    assert sc(locked)["reason"] == "CHECKOUT_LOCKED"
+
+
+async def test_not_allowed_store_gives_add_link_and_request_is_idempotent(world: World) -> None:
+    world.add_store("codi_push_tienda_fake2", "Tienda Fake 2")
+    code, mid = make_mandate(world.deps, allow=("codi_push_tienda_fake2",))
+    cid = await world.cart()
+    r = await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": code})
+    out = sc(r)
+    assert r.is_error and out["reason"] == "MERCHANT_NOT_ALLOWED"
+    assert out["add_store_url"].startswith(f"https://platform.test/m/{mid}/stores/add?req=")
+    assert world.pusher.pushes == [] and world.merchant.complete_calls == 0
+
+    a = sc(await world.call("request_store_access", {"store_id": HANDLER_ID, "mandate_code": code}))
+    b = sc(await world.call("request_store_access", {"store_id": HANDLER_ID, "mandate_code": code}))
+    assert a["status"] == "pending" and a == b and a["url"] == out["add_store_url"]
+    assert "$0.01" in a["message_es"]
+    rules = sc(await world.call("get_spending_rules", {"mandate_code": code}))
+    assert [p["request_id"] for p in rules["pending_store_requests"]] == [a["request_id"]]
+    assert [s["id"] for s in rules["stores"]] == ["codi_push_tienda_fake2"]  # NOT added by asking
+
+    already = sc(
+        await world.call("request_store_access", {"store_id": "codi_push_tienda_fake2", "mandate_code": code})
+    )
+    assert already["status"] == "already_allowed"
+
+    # A declined request ends; asking again creates a new one.
+    world.deps.store_requests.set_status(a["request_id"], StoreRequestStatus.DECLINED)  # type: ignore[attr-defined]
+    c = sc(await world.call("request_store_access", {"store_id": HANDLER_ID, "mandate_code": code}))
+    assert c["request_id"] != a["request_id"]
+
+
+async def test_store_requests_are_capped_at_three_new_per_day(world: World) -> None:
+    for i in range(4):
+        world.add_store(f"codi_push_s{i}", f"Tienda {i}")
+    results = [
+        await world.call("request_store_access", {"store_id": f"codi_push_s{i}", "mandate_code": world.code})
+        for i in range(4)
+    ]
+    assert [r.is_error for r in results] == [False, False, False, True]
+    assert sc(results[3])["reason"] == "RATE_LIMITED"
+    # returning an existing request doesn't count
+    again = await world.call("request_store_access", {"store_id": "codi_push_s0", "mandate_code": world.code})
+    assert not again.is_error
+    world.clock.advance(days=1)
+    assert not (
+        await world.call("request_store_access", {"store_id": "codi_push_s3", "mandate_code": world.code})
+    ).is_error
+
+
+async def test_request_store_access_on_expired_mandate(world: World) -> None:
+    world.clock.advance(days=400)
+    r = await world.call("request_store_access", {"store_id": HANDLER_ID, "mandate_code": world.code})
+    assert sc(r)["reason"] == "MANDATE_EXPIRED"
+
+
+async def test_spending_rules(world: World) -> None:
+    none = sc(await world.call("get_spending_rules", {}))
+    assert none == {"create_url": "https://platform.test/m/new"}
+    cid = await world.cart()
+    await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": world.code})
+    r = sc(await world.call("get_spending_rules", {"mandate_code": world.code}))
+    assert r["status"] == "active"
+    assert r["limits"] == {"per_purchase": "$1,000.00", "per_day": "$1,500.00", "per_month": "$3,000.00"}
+    assert r["spent"]["day"] == "$649.00"  # reserved counts
+    assert r["remaining"]["day"] == "$851.00" and "week" not in r["remaining"]
+    assert r["edit_url"].endswith("/edit")
+
+
+async def test_rules_change_is_only_a_link(world: World) -> None:
+    r = sc(await world.call("request_rules_change", {"mandate_code": world.code}))
+    assert r["url"] == f"https://platform.test/m/{world.mandate_id}/edit"
+    assert "can't change" in r["message"]
+    assert sc(await world.call("request_rules_change", {}))["url"].endswith("/m/new")
