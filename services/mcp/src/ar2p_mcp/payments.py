@@ -189,6 +189,10 @@ class Payments:
             logger.exception(
                 "reserve failed", extra={"event": "pay.reserve_error", "checkout": rec.checkout_id}
             )
+            try:  # the write may have landed before the error; don't leave it holding the cap
+                self.d.spends.release(m.id, claim.spend_id)
+            except Exception:
+                logger.warning("release after reserve error failed", extra={"event": "spend.release_refused"})
             self.d.checkouts.save(claim.model_copy(update={"state": rec.state}))
             raise ToolFail(
                 "TRY_AGAIN", "Could not reserve the amount; nothing was sent. Try again."
@@ -368,9 +372,12 @@ class Payments:
             act = co.await_action()
             state, action = PayState.AWAITING, act.config if act is not None else rec.action
         elif rec.state in LIVE and co.status in {"incomplete", "ready_for_complete", "requires_escalation"}:
-            if EXPIRED_CODE in codes:
+            lease_over = now - rec.updated_at > LEASE
+            if rec.state is PayState.PAYING and not lease_over:
+                pass  # our complete may still be in flight; these codes can be the previous attempt's
+            elif EXPIRED_CODE in codes:
                 state = PayState.EXPIRED
-            elif rec.state is PayState.AWAITING or "payment_failed" in codes or now - rec.updated_at > LEASE:
+            else:
                 state = PayState.FAILED
         if (state, action) == (rec.state, rec.action):
             return rec, co

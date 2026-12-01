@@ -226,7 +226,8 @@ class UcpClient:
             data = r.json()
         except ValueError:
             data = None
-        if r.status_code >= 500 and write:
+        if write and (r.status_code >= 500 or (r.status_code < 400 and not isinstance(data, dict))):
+            # 5xx, or an accepted write we can't read: the business may have acted on it.
             raise UcpOutcomeUnknown(f"{method} {path}: HTTP {r.status_code}", status=r.status_code)
         if r.status_code >= 400 or not isinstance(data, dict):
             msgs = data.get("messages", []) if isinstance(data, dict) else []
@@ -234,11 +235,13 @@ class UcpClient:
             raise UcpError(f"{method} {path}: HTTP {r.status_code}", status=r.status_code, codes=codes)
         return data
 
-    def _checkout(self, data: dict[str, Any]) -> Checkout:
+    def _checkout(self, data: dict[str, Any], *, write: bool = False) -> Checkout:
         try:
             return Checkout.model_validate(data)
         except ValidationError as e:
-            raise UcpError(f"unreadable checkout: {e.error_count()} errors") from None
+            # After a write the business accepted, an unreadable answer is not a refusal.
+            cls = UcpOutcomeUnknown if write else UcpError
+            raise cls(f"unreadable checkout: {e.error_count()} errors") from None
 
     def search_catalog(self, query: str, limit: int) -> SearchResponse:
         data = self._call("POST", "/catalog/search", {"query": query, "pagination": {"limit": limit}})
@@ -248,19 +251,20 @@ class UcpClient:
             raise UcpError(f"unreadable search response: {e.error_count()} errors") from None
 
     def create_checkout(self, body: dict[str, Any], *, idempotency_key: str) -> Checkout:
-        return self._checkout(self._call("POST", "/checkout-sessions", body, idempotency_key=idempotency_key))
+        data = self._call("POST", "/checkout-sessions", body, idempotency_key=idempotency_key)
+        return self._checkout(data, write=True)
 
     def get_checkout(self, checkout_id: str) -> Checkout:
         return self._checkout(self._call("GET", f"/checkout-sessions/{_seg(checkout_id)}"))
 
     def update_checkout(self, checkout_id: str, body: dict[str, Any], *, idempotency_key: str) -> Checkout:
         path = f"/checkout-sessions/{_seg(checkout_id)}"
-        return self._checkout(self._call("PUT", path, body, idempotency_key=idempotency_key))
+        return self._checkout(self._call("PUT", path, body, idempotency_key=idempotency_key), write=True)
 
     def complete_checkout(self, checkout_id: str, body: dict[str, Any], *, idempotency_key: str) -> Checkout:
         """Retry-safe only with the SAME idempotency key; a new key is a new payment request."""
         path = f"/checkout-sessions/{_seg(checkout_id)}/complete"
-        return self._checkout(self._call("POST", path, body, idempotency_key=idempotency_key))
+        return self._checkout(self._call("POST", path, body, idempotency_key=idempotency_key), write=True)
 
 
 def _seg(value: str) -> str:

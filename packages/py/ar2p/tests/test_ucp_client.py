@@ -71,3 +71,19 @@ def test_checkout_without_exactly_one_total_is_rejected(client: UcpClient) -> No
     respx.get(f"{BASE}/checkout-sessions/chk_1").respond(200, json=data)
     with pytest.raises(UcpError):
         client.get_checkout("chk_1").total()
+
+
+@respx.mock
+def test_unreadable_accepted_write_is_outcome_unknown(client: UcpClient) -> None:
+    route = respx.post(f"{BASE}/checkout-sessions/chk_1/complete")
+    for resp in (
+        httpx.Response(200, text="<html>ok</html>"),
+        httpx.Response(200, json={"status": "new_state"}),
+    ):
+        route.mock(return_value=resp)
+        with pytest.raises(UcpOutcomeUnknown):
+            client.complete_checkout("chk_1", {}, idempotency_key="k-1")
+    respx.get(f"{BASE}/checkout-sessions/chk_1").respond(200, json={"status": "new_state"})
+    with pytest.raises(UcpError) as e:
+        client.get_checkout("chk_1")
+    assert not isinstance(e.value, UcpOutcomeUnknown)

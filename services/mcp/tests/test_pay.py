@@ -12,6 +12,7 @@ import pytest
 from fake_ucp_merchant import HANDLER_ID
 
 from ar2p.mandate import SpendState
+from ar2p_mcp.stores import PayState
 from tests.mcp_world import PHONE, World, build_world, make_mandate
 
 
@@ -266,3 +267,65 @@ async def test_unexpired_request_keeps_its_reservation(world: World) -> None:
     b = await world.cart("var_sudadera_m")
     assert sc(await pay(world, b))["reason"] == "OVER_PER_DAY"
     assert world.merchant.complete_calls == 1
+
+
+class GarbledComplete(httpx.BaseTransport):
+    """The merchant accepts `complete` (the push goes out) but answers 200 with a body we can't read."""
+
+    def __init__(self, inner: httpx.BaseTransport) -> None:
+        self.inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        res = self.inner.handle_request(request)
+        if request.url.path.endswith("/complete"):
+            res.read()
+            return httpx.Response(200, json={"id": "x", "status": "something_new"})
+        return res
+
+
+@pytest.fixture
+def garbled_world() -> Iterator[World]:
+    yield from build_world(GarbledComplete)
+
+
+async def test_unreadable_2xx_on_complete_is_unknown_not_failed(garbled_world: World) -> None:
+    w = garbled_world
+    cid = await w.cart()
+    r = await pay(w, cid)
+    assert sc(r)["reason"] == "OUTCOME_UNKNOWN"  # never "failed": the push is out
+    assert [e.state for e in w.deps.spends.entries(w.mandate_id)] == [SpendState.RESERVED]
+    assert sc(await pay(w, cid))["reason"] == "IN_PROGRESS"
+    assert len(w.pusher.pushes) == 1
+    s = sc(await w.call("get_checkout_status", {"checkout_id": cid}))  # reconciles from the GET
+    assert s["status"] == "awaiting_bank_approval"
+
+
+async def test_poll_during_a_resend_does_not_end_the_new_claim(world: World) -> None:
+    cid = await world.cart()
+    await pay(world, cid)
+    world.merchant.sessions[cid].expired = True
+    assert sc(await world.call("get_checkout_status", {"checkout_id": cid}))["status"] == "expired"
+    # A resend has claimed attempt 2 and reserved; its `complete` is still in flight, so the merchant still
+    # shows attempt 1's codi_request_expired message.
+    rec = world.deps.checkouts.get(cid)
+    assert rec is not None
+    m = world.deps.mandates.by_prefix(world.code.split("-")[1])[0].mandate()  # type: ignore[attr-defined]
+    world.deps.spends.reserve(m, f"{cid}#2", "codi_push_tienda_fake", 64900, world.clock(), world.clock())
+    claim = world.deps.checkouts.save(
+        rec.model_copy(
+            update={
+                "state": PayState.PAYING,
+                "attempt": 2,
+                "spend_id": f"{cid}#2",
+                "updated_at": world.clock(),
+            }
+        )
+    )
+    assert claim is not None
+    s = sc(await world.call("get_checkout_status", {"checkout_id": cid}))
+    assert s["status"] == "awaiting_bank_approval"
+    live = [e.state for e in world.deps.spends.entries(world.mandate_id)]
+    assert sorted(live) == sorted([SpendState.RELEASED, SpendState.RESERVED])
+    world.clock.advance(seconds=61)  # the claim's complete never landed
+    assert sc(await world.call("get_checkout_status", {"checkout_id": cid}))["status"] == "expired"
+    assert {e.state for e in world.deps.spends.entries(world.mandate_id)} == {SpendState.RELEASED}

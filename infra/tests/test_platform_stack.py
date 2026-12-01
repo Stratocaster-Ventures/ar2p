@@ -30,6 +30,10 @@ def test_mcp_lambda_runtime_and_limits(template: Template) -> None:
     assert props["Architectures"] == ["arm64"]
     assert props["MemorySize"] == 512
     assert props["Timeout"] <= 29  # API Gateway HTTP API cuts integrations at 30 s
+    from ar2p_mcp.payments import LEASE
+
+    # A PAYING claim older than LEASE is treated as "complete never landed": it must outlive any invocation.
+    assert props["Timeout"] < LEASE.total_seconds()
     assert props["Handler"] == "run.sh"
     env = props["Environment"]["Variables"]
     assert env["AWS_LAMBDA_EXEC_WRAPPER"] == "/opt/bootstrap"
