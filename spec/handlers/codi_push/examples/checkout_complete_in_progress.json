@@ -1,0 +1,106 @@
+{
+  "ucp": {
+    "version": "2026-08-25",
+    "status": "success",
+    "capabilities": {
+      "dev.ucp.shopping.checkout": [
+        {
+          "version": "2026-08-25"
+        }
+      ],
+      "dev.ar2p.codi_approval": [
+        {
+          "version": "2026-12-01"
+        }
+      ],
+      "dev.ar2p.spending_mandate": [
+        {
+          "version": "2026-12-01"
+        }
+      ]
+    },
+    "payment_handlers": {
+      "dev.ar2p.codi_push": [
+        {
+          "id": "codi_push_tienda_demo",
+          "version": "2026-12-01",
+          "available_instruments": [
+            {
+              "type": "codi_phone"
+            }
+          ],
+          "config": {
+            "environment": "production",
+            "currency": "MXN",
+            "beneficiary_name": "Tienda Demo",
+            "request_expiration_seconds": 600,
+            "max_amount": 100000000,
+            "supports_qr": true,
+            "checkout_binding": {
+              "type": "dev.ucp.shopping.checkout",
+              "id": "chk_01JTESTCHECKOUT000000000"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "id": "chk_01JTESTCHECKOUT000000000",
+  "line_items": [
+    {
+      "id": "li_1",
+      "item": {
+        "id": "sku_taza_001",
+        "title": "Taza de barro",
+        "price": 64900
+      },
+      "quantity": 1,
+      "totals": [
+        {
+          "type": "subtotal",
+          "amount": 64900
+        },
+        {
+          "type": "total",
+          "amount": 64900
+        }
+      ]
+    }
+  ],
+  "currency": "MXN",
+  "totals": [
+    {
+      "type": "subtotal",
+      "amount": 64900
+    },
+    {
+      "type": "total",
+      "amount": 64900
+    }
+  ],
+  "links": [
+    {
+      "type": "terms_of_service",
+      "url": "https://shop.example.com/policies/terms"
+    }
+  ],
+  "status": "complete_in_progress",
+  "actions": {
+    "dev.ar2p.codi_approval.await_bank_approval": [
+      {
+        "id": "act_01JTESTACTION0000000000",
+        "config": {
+          "codi_reference": "00000000000000000000",
+          "amount": 64900,
+          "currency": "MXN",
+          "beneficiary_name": "Tienda Demo",
+          "phone_last4": "XX00",
+          "requested_at": "2026-12-06T18:01:02-06:00",
+          "expires_at": "2026-12-06T18:11:02-06:00",
+          "qr_payload": null,
+          "instructions_es": "Abre tu app bancaria y autoriza la solicitud de pago CoDi de Tienda Demo por $649.00."
+        }
+      }
+    ]
+  }
+}
