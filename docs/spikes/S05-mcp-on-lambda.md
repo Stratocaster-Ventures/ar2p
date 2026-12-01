@@ -49,7 +49,12 @@ Host allowlist, packaged from our uv workspace without Docker? Lambda Web Adapte
    every cold start recompiles: measured locally, 2.5–4.0 s import without `.pyc` vs ~1.0 s with. `unchecked-hash`
    because the asset zip resets file mtimes, which invalidates timestamp-based `.pyc`. Bundling asserts the host
    Python is 3.12 (`.pyc` magic must match the runtime).
-4. Copy `run.sh` (`exec python3 -m uvicorn ar2p_mcp.server:app --port $AWS_LWA_PORT`).
+4. Copy `run.sh` (`exec python3 -m uvicorn ar2p_mcp.server:app --host 127.0.0.1 --port "${AWS_LWA_PORT:-8080}"
+   --no-access-log`).
+
+The CDK CLI's asset zip (`aws-cdk` 2.1149.0, pinned in the `Makefile`; `zipDirectory` → `addFiles` in its
+`lib/index.js`) keeps each file's `mode` (so `run.sh` stays executable, 755 in the asset dir) and sets every mtime to
+1980-01-01, which is why the `.pyc` use `unchecked-hash`.
 
 The asset hash covers `uv.lock`, `services/mcp` (minus tests) and the stack file, so bundling reruns only when one of
 those changes. `make synth`: ~9 s with a fresh bundle, ~4.6 s cached (main without the Lambda: ~4.7 s).
@@ -75,7 +80,7 @@ The fallback Docker image in `BundlingOptions` is never used: local bundling eit
 
 ## Not verified (needs a deployed URL; S6 with Jose)
 
-- Real Lambda Init Duration and the `run.sh` executable bit surviving the CDK zip (it is 755 in the asset dir).
+- Real Lambda Init Duration.
 - That API Gateway forwards `Host` = the execute-api domain through LWA (expected; a wrong `PLATFORM_HOST` would show
   up as 421 on every call).
 - Claude / ChatGPT connectors against the URL (Q-MCP-ORIGIN, Q-MCP-STATELESS-GET).

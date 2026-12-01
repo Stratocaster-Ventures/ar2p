@@ -10,11 +10,13 @@ initialize handshake ("legacy") that older clients still use.
 """
 
 import asyncio
+import json
 import os
 import sys
+import urllib.error
+import urllib.request
 from urllib.parse import urlsplit
 
-import httpx2
 from mcp import Client
 
 
@@ -33,14 +35,25 @@ async def smoke(url: str, *, check_host: bool = True) -> None:
     if not check_host:  # API Gateway itself rejects an unknown Host before our app sees it
         return
     # A Host outside the allowlist (DNS rebinding, or a misconfigured PLATFORM_HOST) must be refused.
-    async with httpx2.AsyncClient() as http:
-        r = await http.post(
-            url,
-            headers={"Host": "evil.example", "Accept": "application/json, text/event-stream"},
-            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
-        )
-    print(f"wrong Host -> {r.status_code} {r.text!r}")
-    assert r.status_code == 421, r.status_code
+    status, body = await asyncio.to_thread(_post_with_host, url, "evil.example")
+    print(f"wrong Host -> {status} {body!r}")
+    assert status == 421, status
+
+
+def _post_with_host(url: str, host: str) -> tuple[int, str]:
+    """Stdlib POST with a forged Host header (urllib sends the caller's Host as is)."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+    headers = {
+        "Host": host,
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")  # noqa: S310 (URL is checked in main)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:  # noqa: S310
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
 
 
 if __name__ == "__main__":

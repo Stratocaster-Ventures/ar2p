@@ -2,7 +2,8 @@
 .PHONY: install check lint fmt typecheck test synth up down secrets
 
 UV := uv run --all-packages
-CDK := npx --yes aws-cdk@2
+# Exact CLI: the MCP Lambda's run.sh exec bit relies on this version's asset zip keeping file modes (spike S5).
+CDK := npx --yes aws-cdk@2.1149.0
 
 install:
 	uv sync --all-packages --frozen
