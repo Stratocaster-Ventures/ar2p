@@ -1,0 +1,54 @@
+[project]
+name = "ar2p-workspace"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/py/ar2p", "infra"]
+
+[tool.uv.sources]
+ar2p = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6",
+  "hypothesis>=6.100",
+  "respx>=0.21",
+  "jsonschema>=4.23",
+  "openapi-core>=0.19",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "DTZ"]
+ignore = ["S101"]  # assert is fine in tests
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["ar2p"]
+mypy_path = "packages/py/ar2p/src"
+
+[tool.pytest.ini_options]
+testpaths = ["packages/py/ar2p/tests", "infra/tests"]
+pythonpath = ["infra"]
+addopts = "-q --strict-markers"
+markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff.lint.isort]
+known-first-party = ["ar2p", "ar2p_infra"]
