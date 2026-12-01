@@ -54,7 +54,8 @@ Every `PeyError` carries `status`, `type`, `message` and `request_id`; never the
 
 ## Safety guards
 
-- `base_url` pointing at `api.pey.mx` (the default) raises unless `live=True`. Forgetting `base_url` fails closed.
+- `base_url` pointing at `api.pey.mx` (the default, any case, with or without a trailing dot) raises unless
+  `live=True`. Forgetting `base_url` fails closed.
 - Outside `stage="prod"`: amounts above `max_live_amount` (default `0.01`) and any phone not in `allowed_phones`
   are refused. No allowlist means no phone is allowed. In prod, `allowed_phones` still applies when given.
 - `metadata` must carry `chargeId` (used to find the charge again) and respect the spec limits.
@@ -65,8 +66,10 @@ Every `PeyError` carries `status`, `type`, `message` and `request_id`; never the
 `POST /codi/pn` sends a real push to a real phone and the spec has no idempotency key. A second POST can mean a
 second charge the payer may approve. So:
 
-1. **429 or 503**: Pey rejected the request; it is resent with jittered backoff (max 3 attempts).
-2. **Timeout, connection error or other 5xx**: the outcome is unknown. Before anything else the client pages
+1. **Pey's own rejection** (429 `CALL_LIMIT_REACHED`, 503 `SERVICE_UNAVAILABLE`/`FLAGS_UNAVAILABLE`, the types in
+   the spec): the request wasn't processed, so it is resent with jittered backoff (max 3 attempts).
+2. **Timeout, connection error, any other 5xx, or a 429/503 without Pey's envelope** (a proxy or gateway page proves
+   nothing): the outcome is unknown. Before anything else the client pages
    `GET /transaction/api-key` (newest first, stopping at transactions older than the call) for a transaction with
    our `chargeId` in `metadata.externalMetadata`, the same `payableType` and the same amount.
    - Found: return it (`PushCreated(transactionId, codiId=None)`). No second POST.
@@ -75,6 +78,14 @@ second charge the payer may approve. So:
      miss may only mean "not listed yet".
    - Lookup itself fails: raise `PeyOutcomeUnknown`.
 3. **2xx with an unreadable body**: `PeyOutcomeUnknown` (it was created; don't retry).
+4. **Deadline**: the whole create (POSTs, lookup pages, backoff) is bounded by `create_deadline` (default 20 s,
+   under the 29 s API Gateway / Lambda budget). Each request's timeout shrinks to the time left. Past the deadline
+   it raises `PeyOutcomeUnknown(DEADLINE_EXCEEDED)`.
+
+**Callers: `PeyOutcomeUnknown` means "reconcile by `chargeId`", never "retry".** Record the charge as unknown, let
+the poll/reconcile sweep find it, and make sure no automatic retry resends the create: catch it in the handler and
+return normally, so an async Lambda retry, an SQS redelivery or an API Gateway client retry can't call
+`create_push` again for the same charge.
 
 `/codi/qr` follows the same path. A QR only becomes a transaction once paid, so a lookup hit means a payment
 already exists and raises `PeyOutcomeUnknown(QR_PAYMENT_EXISTS)`.

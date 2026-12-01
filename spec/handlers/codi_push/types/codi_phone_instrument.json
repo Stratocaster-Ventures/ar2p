@@ -9,7 +9,7 @@
       "description": "Members availability constraints may name. Reserved; no business uses it yet.",
       "type": "object",
       "properties": {
-        "phone_prefix": { "type": "string", "pattern": "^[0-9]{1,10}$" }
+        "phone_prefix": { "type": "string", "pattern": "^[0-9]{1,10}(?!\\n)$" }
       }
     }
   },
@@ -25,6 +25,8 @@
         "phone_last4": {
           "type": "string",
           "pattern": "^[0-9X]{4}$",
+          "minLength": 4,
+          "maxLength": 4,
           "description": "Last four characters of the phone. The reference platform masks all but the last two (XX78)."
         },
         "label": { "type": "string", "description": "Display label, e.g. 'CoDi •••• XX78'." }
