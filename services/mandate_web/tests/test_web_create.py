@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import PHONE, World
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
+from web_world import PHONE, World, world
 
 from ar2p.jws import verify_compact
 from ar2p.mandate import verify_code

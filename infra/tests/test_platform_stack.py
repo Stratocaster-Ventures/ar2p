@@ -19,13 +19,20 @@ def test_mcp_routes_exist(template: Template) -> None:
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /mcp"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /mcp"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /.well-known/ucp"})
-    template.resource_count_is("AWS::ApiGatewayV2::Route", 3)
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /m/{proxy+}"})
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /m/{proxy+}"})
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /static/{proxy+}"})
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /webhooks/pey/platform"})
+    template.resource_count_is("AWS::ApiGatewayV2::Route", 7)
 
 
 def test_mcp_lambda_runtime_and_limits(template: Template) -> None:
     fns = template.find_resources("AWS::Lambda::Function")
-    assert len(fns) == 1
-    props = next(iter(fns.values()))["Properties"]
+    assert len(fns) == 2
+    for fn in fns.values():
+        assert fn["Properties"]["Runtime"] == "python3.12" and fn["Properties"]["Architectures"] == ["arm64"]
+        assert fn["Properties"]["Timeout"] <= 29
+    props = _fn(template, "McpServer")
     assert props["Runtime"] == "python3.12"
     assert props["Architectures"] == ["arm64"]
     assert props["MemorySize"] == 512
@@ -48,10 +55,20 @@ def test_stage_is_throttled(template: Template) -> None:
     )
 
 
-def _statements(template: Template) -> list[dict[str, Any]]:
+def _fn(template: Template, prefix: str) -> dict[str, Any]:
+    fns = template.find_resources("AWS::Lambda::Function")
+    return next(v["Properties"] for k, v in fns.items() if k.startswith(prefix))
+
+
+def _statements(template: Template, role: str = "") -> list[dict[str, Any]]:
+    """IAM statements; with `role`, only those on that function's role (logical id prefix)."""
     out: list[dict[str, Any]] = []
     for res in template.find_resources("AWS::IAM::Policy").values():
+        if role and not any(r.get("Ref", "").startswith(role) for r in res["Properties"].get("Roles", [])):
+            continue
         out += res["Properties"]["PolicyDocument"]["Statement"]
+    if role:
+        return out
     for res in template.find_resources("AWS::IAM::Role").values():
         for policy in res["Properties"].get("Policies", []):
             out += policy["PolicyDocument"]["Statement"]
@@ -75,9 +92,12 @@ def _stack(stage: str) -> Template:
 def test_signing_key_is_p256_sign_verify(template: Template) -> None:
     template.has_resource_properties("AWS::KMS::Key", {"KeySpec": "ECC_NIST_P256", "KeyUsage": "SIGN_VERIFY"})
     template.has_resource_properties("AWS::KMS::Key", {"EnableKeyRotation": True})
-    actions = {a for st in _statements(template) for a in _list(st.get("Action"))}
+    actions = {a for st in _statements(template, "McpServer") for a in _list(st.get("Action"))}
     assert {"kms:Sign", "kms:GetPublicKey", "kms:Decrypt"} <= actions
     assert "kms:Encrypt" not in actions  # the mandate web encrypts phones, not the MCP server
+    web = {a for st in _statements(template, "MandateWeb") for a in _list(st.get("Action"))}
+    want = {"kms:Sign", "kms:GetPublicKey", "kms:Encrypt", "kms:Decrypt", "secretsmanager:GetSecretValue"}
+    assert want <= web
 
 
 def _list(v: Any) -> list[Any]:
@@ -102,9 +122,17 @@ def test_tables_match_local_tables_and_mcp_env(template: Template) -> None:
         got = by_pk[str(want)]
         assert got["billing"] == "PAY_PER_REQUEST"
         assert got["gsis"] == {g: (a, b) if b else (a,) for g, (a, b) in gsis.items()}
-    env = next(iter(template.find_resources("AWS::Lambda::Function").values()))["Properties"]["Environment"]
-    assert set(ENV.values()) <= set(env["Variables"])
-    assert {"SIGNING_KEY_ID", "DATA_KEY_ID", "STAGE"} <= set(env["Variables"])
+    from ar2p_infra.platform_stack import MCP_TABLES, WEB_TABLES
+
+    mcp = set(_fn(template, "McpServer")["Environment"]["Variables"])
+    web = set(_fn(template, "MandateWeb")["Environment"]["Variables"])
+    assert set(ENV.values()) == MCP_TABLES | set(WEB_TABLES)
+    assert mcp >= MCP_TABLES and not ({"APPROVALS_TABLE", "EVENTS_TABLE"} & mcp)
+    assert set(WEB_TABLES) <= web and "SPENDS_TABLE" not in web and "CHECKOUTS_TABLE" not in web
+    assert {"SIGNING_KEY_ID", "DATA_KEY_ID", "STAGE"} <= mcp & web
+    assert {"PEY_KEY_SECRET_ARN", "PEY_WEBHOOK_SECRET_ARN"} <= web
+    web_env = _fn(template, "MandateWeb")["Environment"]["Variables"]
+    assert not any("PEY_API_KEY" in k or "whsec" in str(v) for k, v in web_env.items())
 
 
 def test_prod_tables_retain_with_pitr() -> None:
@@ -124,9 +152,17 @@ def test_mandates_table_is_read_only_for_mcp(template: Template) -> None:
         if v["Properties"]["KeySchema"][0]["AttributeName"] == "mandateId"
         and len(v["Properties"]["KeySchema"]) == 1
     )
-    for st in _statements(template):
+    for st in _statements(template, "McpServer"):
         if any(mandates in str(r) for r in _list(st.get("Resource"))):
             assert not any(
                 a in {"dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"}
                 for a in _list(st["Action"])
             ), st
+
+
+def test_mandate_web_least_privilege(template: Template) -> None:
+    """The web writes Mandates/StoreRequests/Approvals; it never touches Spends or AgentCheckouts."""
+    tables = template.find_resources("AWS::DynamoDB::Table")
+    forbidden = {k for k, v in tables.items() if k.startswith(("Spends", "AgentCheckouts"))}
+    for st in _statements(template, "MandateWeb"):
+        assert not any(t in str(st.get("Resource")) for t in forbidden), st

@@ -13,10 +13,12 @@ from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_kms as kms
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
+from aws_cdk import aws_secretsmanager as secretsmanager
 from constructs import Construct
 
 REPO = Path(__file__).resolve().parents[2]
 MCP_SERVICE = REPO / "services" / "mcp"
+WEB_SERVICE = REPO / "services" / "mandate_web"
 AR2P_LIB = REPO / "packages" / "py" / "ar2p"
 
 # AWS Lambda Web Adapter v1.1.0 (runs uvicorn inside the function). See docs/spikes/S05-mcp-on-lambda.md.
@@ -30,8 +32,9 @@ class UvBundling:
     Installs the member and its locked dependencies as manylinux aarch64 wheels into the asset directory.
     """
 
-    def __init__(self, package: str) -> None:
+    def __init__(self, package: str, service: Path) -> None:
         self.package = package
+        self.service = service
 
     def try_bundle(self, output_dir: str, *, image: cdk.DockerImage, **_: Any) -> bool:
         requirements = Path(output_dir) / "requirements.txt"
@@ -45,6 +48,7 @@ class UvBundling:
         # argon2-cffi-bindings ships no manylinux2014 aarch64 wheel.
         platform = ["--python-platform", "aarch64-manylinux_2_28", "--python-version", "3.12"]
         wheels = ["--only-binary", ":all:", "--no-binary", self.package, "--no-binary", "ar2p"]
+        wheels += ["--no-binary", "ar2p-mcp"]  # the mandate web shares the MCP server's record stores
         subprocess.run([*install, *platform, *wheels], cwd=REPO, check=True)  # noqa: S603
         requirements.unlink()
         # /var/task is read-only, so without shipped .pyc every cold start recompiles (~2 s measured locally).
@@ -52,8 +56,30 @@ class UvBundling:
         assert sys.version_info[:2] == (3, 12), "bytecode must match the Lambda runtime"
         compileall = [sys.executable, "-m", "compileall", "-q", "--invalidation-mode", "unchecked-hash"]
         subprocess.run([*compileall, output_dir], check=True, stdout=subprocess.DEVNULL)  # noqa: S603
-        shutil.copy2(MCP_SERVICE / "run.sh", Path(output_dir) / "run.sh")
+        shutil.copy2(self.service / "run.sh", Path(output_dir) / "run.sh")
         return True
+
+
+# Tables the MCP server uses; Approvals (platform $0.01 pushes) and Events (webhook dedupe) are the web's.
+MCP_TABLES = frozenset(
+    {
+        "MANDATES_TABLE",
+        "SPENDS_TABLE",
+        "MERCHANTS_TABLE",
+        "CHECKOUTS_TABLE",
+        "STORE_REQUESTS_TABLE",
+        "RATE_LIMITS_TABLE",
+    }
+)
+# What the mandate web reads (r) or writes (rw).
+WEB_TABLES = {
+    "MANDATES_TABLE": "rw",
+    "MERCHANTS_TABLE": "r",
+    "STORE_REQUESTS_TABLE": "rw",
+    "RATE_LIMITS_TABLE": "rw",
+    "APPROVALS_TABLE": "rw",
+    "EVENTS_TABLE": "rw",
+}
 
 
 def _source_hash(*paths: Path) -> str:
@@ -117,7 +143,7 @@ class PlatformStack(cdk.Stack):
                 bundling=cdk.BundlingOptions(
                     # Never pulled: local bundling always succeeds or raises.
                     image=lambda_.Runtime.PYTHON_3_12.bundling_image,
-                    local=UvBundling("ar2p-mcp"),
+                    local=UvBundling("ar2p-mcp", MCP_SERVICE),
                 ),
             ),
             layers=[
@@ -135,7 +161,7 @@ class PlatformStack(cdk.Stack):
                 "SIGNING_KEY_ID": signing_key.key_arn,
                 "SIGNING_KID": "ar2p-platform-1",
                 "DATA_KEY_ID": data_key.key_arn,
-                **{env: t.table_name for env, t in tables.items()},
+                **{env: t.table_name for env, t in tables.items() if env in MCP_TABLES},
             },
             log_group=logs.LogGroup(
                 self,
@@ -146,6 +172,8 @@ class PlatformStack(cdk.Stack):
         )
 
         for env, table in tables.items():
+            if env not in MCP_TABLES:
+                continue
             if env == "MANDATES_TABLE":
                 table.grant_read_data(mcp_fn)  # the mandate web owns mandate writes
             else:
@@ -162,8 +190,95 @@ class PlatformStack(cdk.Stack):
         # UCP platform profile with the public JWK that merchants verify purchase authorizations against.
         api.add_routes(path="/.well-known/ucp", methods=[apigw.HttpMethod.GET], integration=integration)
 
+        self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
+
         cdk.CfnOutput(self, "McpUrl", value=f"https://{platform_host}/mcp")
         cdk.CfnOutput(self, "MerchantsTable", value=tables["MERCHANTS_TABLE"].table_name)
+
+    def _mandate_web(
+        self,
+        api: apigw.HttpApi,
+        stage: str,
+        platform_host: str,
+        tables: dict[str, dynamodb.Table],
+        signing_key: kms.Key,
+        data_key: kms.Key,
+    ) -> lambda_.Function:
+        """Mandate web pages + the platform Pey key's webhook (features/mandate-web.md)."""
+        # Values are set by hand after deploy (Secrets Manager console/CLI); never in code or CDK context.
+        pey_key = secretsmanager.Secret(
+            self,
+            "PlatformPeyKey",
+            secret_name=f"/{stage}/ar2p/pey-api-key",
+            description="Platform Pey API key: only $0.01 pushes to the user's own phone (ADR 004)",
+            encryption_key=data_key,
+            removal_policy=self._removal(stage),
+        )
+        hook_secret = secretsmanager.Secret(
+            self,
+            "PlatformPeyWebhookSecret",
+            secret_name=f"/{stage}/ar2p/pey-webhook-secret",
+            description="Standard Webhooks secret (whsec_...) of the platform Pey key's webhook",
+            encryption_key=data_key,
+            removal_policy=self._removal(stage),
+        )
+        fn = lambda_.Function(
+            self,
+            "MandateWeb",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="run.sh",
+            code=lambda_.Code.from_asset(
+                str(WEB_SERVICE),
+                asset_hash_type=cdk.AssetHashType.CUSTOM,
+                asset_hash=_source_hash(WEB_SERVICE, MCP_SERVICE, AR2P_LIB),
+                bundling=cdk.BundlingOptions(
+                    image=lambda_.Runtime.PYTHON_3_12.bundling_image,
+                    local=UvBundling("ar2p-mandate-web", WEB_SERVICE),
+                ),
+            ),
+            layers=[
+                lambda_.LayerVersion.from_layer_version_arn(
+                    self, "WebAdapterWeb", LWA_LAYER.format(region=self.region)
+                )
+            ],
+            memory_size=512,
+            timeout=cdk.Duration.seconds(20),  # a Pey create (8 s timeout + lookup) fits under the 30 s cap
+            environment={
+                "AWS_LAMBDA_EXEC_WRAPPER": "/opt/bootstrap",
+                "AWS_LWA_PORT": "8080",
+                "PLATFORM_HOST": platform_host,
+                "STAGE": stage,
+                "SIGNING_KEY_ID": signing_key.key_arn,
+                "SIGNING_KID": "ar2p-platform-1",
+                "DATA_KEY_ID": data_key.key_arn,
+                "PEY_KEY_SECRET_ARN": pey_key.secret_arn,
+                "PEY_WEBHOOK_SECRET_ARN": hook_secret.secret_arn,
+                **{env: tables[env].table_name for env in WEB_TABLES},
+            },
+            log_group=logs.LogGroup(
+                self,
+                "MandateWebLogs",
+                retention=logs.RetentionDays.TWO_WEEKS,
+                removal_policy=cdk.RemovalPolicy.DESTROY,
+            ),
+        )
+        for env, mode in WEB_TABLES.items():
+            (tables[env].grant_read_write_data if mode == "rw" else tables[env].grant_read_data)(fn)
+        signing_key.grant(fn, "kms:Sign", "kms:GetPublicKey")
+        data_key.grant_encrypt_decrypt(fn)  # phones (encryption context = mandate id) and the two secrets
+        pey_key.grant_read(fn)
+        hook_secret.grant_read(fn)
+
+        integration = integrations.HttpLambdaIntegration("MandateWebIntegration", fn)
+        get_post = [apigw.HttpMethod.GET, apigw.HttpMethod.POST]
+        api.add_routes(path="/m/{proxy+}", methods=get_post, integration=integration)
+        api.add_routes(path="/static/{proxy+}", methods=[apigw.HttpMethod.GET], integration=integration)
+        post = [apigw.HttpMethod.POST]
+        api.add_routes(path="/webhooks/pey/platform", methods=post, integration=integration)
+        cdk.CfnOutput(self, "MandateWebUrl", value=f"https://{platform_host}/m/new")
+        cdk.CfnOutput(self, "PlatformWebhookUrl", value=f"https://{platform_host}/webhooks/pey/platform")
+        return fn
 
     @staticmethod
     def _removal(stage: str) -> cdk.RemovalPolicy:
@@ -212,4 +327,6 @@ class PlatformStack(cdk.Stack):
                 "StoreRequests", "requestId", ttl=True, gsis={"byMandate": ("mandateId", "createdAt")}
             ),
             "RATE_LIMITS_TABLE": table("RateLimits", "key", ttl=True, gsis={}),
+            "APPROVALS_TABLE": table("Approvals", "approvalId", ttl=True, gsis={}),
+            "EVENTS_TABLE": table("Events", "eventKey", ttl=True, gsis={}),
         }

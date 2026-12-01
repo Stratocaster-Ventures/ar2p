@@ -3,7 +3,7 @@ simulator locally. The real-money guards stay in `PeyClient`: outside prod only 
 """
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import SecretStr
 
 from ar2p.jws import KmsSigner, LocalSigner, Signer
-from ar2p.pey import PeyClient
+from ar2p.pey import PeyClient, PeyError, PeyGuardError, PushCreated, Transaction
 from ar2p.webhooks import DedupeStore, DynamoDedupeStore, InMemoryDedupeStore
 from ar2p_mandate_web.app import WebDeps
 from ar2p_mandate_web.flows import Flows, Pey
@@ -28,9 +28,19 @@ LOCAL_HOSTS = ("http://127.0.0.1:", "http://localhost:")
 SIM_KEY = "sim-key-not-real"
 
 
-def pey_client(env: dict[str, str] | os._Environ[str]) -> PeyClient:
+class NoPey:
+    """A stage with no Pey configured (deployed dev without a simulator URL): every push fails closed."""
+
+    def create_push(self, **_: Any) -> PushCreated:
+        raise PeyGuardError("no Pey base URL for this stage")
+
+    def get_transaction(self, transaction_id: str) -> Transaction:
+        raise PeyError(None, "NOT_CONFIGURED", "no Pey base URL for this stage")
+
+
+def pey_client(env: Mapping[str, str]) -> Pey:
     """The platform key's client. A local base URL (the simulator) gets a fake key; else the key comes
-    from Secrets Manager. `live` only in prod; outside prod the client allows only `CODI_TEST_PHONE`."""
+    from Secrets Manager. Live Pey only in prod; outside prod the client allows only `CODI_TEST_PHONE`."""
     stage = env.get("STAGE", "local")
     base = env.get("PEY_BASE_URL", "")
     test_phone = env.get("CODI_TEST_PHONE")
@@ -38,14 +48,14 @@ def pey_client(env: dict[str, str] | os._Environ[str]) -> PeyClient:
     common: dict[str, Any] = {"stage": stage, "allowed_phones": allowed, "max_live_amount": Decimal("0.01")}
     if base.startswith(LOCAL_HOSTS):
         return PeyClient(SecretStr(SIM_KEY), base_url=base, **common)
+    if not base and stage != "prod":
+        return NoPey()
     import boto3  # type: ignore[import-untyped]
 
     key = boto3.client("secretsmanager").get_secret_value(SecretId=env["PEY_KEY_SECRET_ARN"])["SecretString"]
     if base:
         return PeyClient(SecretStr(key), base_url=base, **common)
-    return PeyClient(
-        SecretStr(key), live=stage == "prod", **common
-    )  # default URL is live: refused unless prod
+    return PeyClient(SecretStr(key), live=True, **common)  # prod only (checked above)
 
 
 def memory(issuer: str, pey: Pey, clock: Callable[[], datetime] | None = None, **over: Any) -> WebDeps:

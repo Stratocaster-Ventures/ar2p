@@ -16,6 +16,8 @@ TABLES: dict[str, tuple[str, str | None, dict[str, tuple[str, str | None]]]] = {
     "AgentCheckouts": ("checkoutId", None, {"byMandate": ("mandateId", None)}),
     "StoreRequests": ("requestId", None, {"byMandate": ("mandateId", "createdAt")}),
     "RateLimits": ("key", None, {}),
+    "Approvals": ("approvalId", None, {}),
+    "Events": ("eventKey", None, {}),
 }
 ENV = {
     "Mandates": "MANDATES_TABLE",
@@ -24,6 +26,8 @@ ENV = {
     "AgentCheckouts": "CHECKOUTS_TABLE",
     "StoreRequests": "STORE_REQUESTS_TABLE",
     "RateLimits": "RATE_LIMITS_TABLE",
+    "Approvals": "APPROVALS_TABLE",
+    "Events": "EVENTS_TABLE",
 }
 
 

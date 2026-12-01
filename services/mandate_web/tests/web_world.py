@@ -1,4 +1,4 @@
-"""Test world: the real app (Starlette TestClient over https) + the real PeyClient against an in-process Pey
+"""Test world (imported by the test modules; a `conftest.py` here would shadow the library's): the real app (Starlette TestClient over https) + the real PeyClient against an in-process Pey
 simulator (TEST DOUBLE, never Pey) + in-memory stores. Payments are settled by the test (`world.pay`), so no test
 waits on a timer. Phones are placeholders: 0000000001 pays when told to, anything else is refused by the guard.
 """
@@ -47,9 +47,10 @@ STORES = [
 ]
 
 
-def pytest_sessionstart(session: pytest.Session) -> None:
-    if os.environ.get("PEY_API_KEY"):
-        pytest.exit("PEY_API_KEY is set; unset it before running tests", returncode=2)
+if os.environ.get(
+    "PEY_API_KEY"
+):  # no conftest here (its name would clash with the library's): guard on import
+    raise RuntimeError("PEY_API_KEY is set; unset it before running tests")
 
 
 class Clock:
@@ -130,7 +131,7 @@ class World:
             request_id="req" + os.urandom(12).hex(),
             mandate_id=mid,
             store_id=store,
-            store_name=next(s.name for s in STORES if s.id == store),
+            store_name=self.flows.merchants.get(store).name,
             created_at=now,
             expires_at=now + timedelta(hours=24),
             **over,
