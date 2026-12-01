@@ -5,6 +5,8 @@ description = "AR2P (Agent Request-to-Pay): spending mandates and CoDi request-t
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
+  "argon2-cffi>=23.1",
+  "boto3>=1.35",
   "httpx>=0.27",
   "pydantic>=2.9",
   "standardwebhooks>=1.0",
