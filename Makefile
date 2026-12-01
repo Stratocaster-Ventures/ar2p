@@ -1,5 +1,5 @@
 # One entry point for humans, agents and CI. `make check` is the gate before every PR.
-.PHONY: install check lint fmt typecheck test synth up down secrets
+.PHONY: install check lint fmt typecheck test synth up down secrets sim
 
 UV := uv run --all-packages
 CDK := npx --yes aws-cdk@2
@@ -36,3 +36,7 @@ up:
 
 down:
 	docker compose down
+
+# Pey simulator (test double) on :8090, foreground. Set PEY_SIM_WEBHOOK_URL / PEY_SIM_WEBHOOK_SECRET to receive webhooks.
+sim:
+	$(UV) python -m pey_sim
