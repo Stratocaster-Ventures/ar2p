@@ -28,11 +28,15 @@ and real data can cause it. A finding is scored if it is:
 - **Money as float:** `float` anywhere in an amount's path; rounding other than `ROUND_HALF_UP` to centavos;
   conversion to the Pey number anywhere but the client edge.
 - **Invented API fields:** a Pey request/response field not in `spec/pey-openapi.json` (or the webhook docs in
-  `PEY_API.md`); a Shopify field not in the pinned version; a UCP field not in the pinned spec.
+  `docs/reference/pey-api.md`); a Shopify field not in the pinned version; a UCP field not in the pinned spec.
 - **IAM wildcards:** `*` actions or resources on DynamoDB, Secrets Manager, KMS or SQS; a Lambda granted more than it
   uses.
 - **Data loss:** a CDK change that replaces a table, drops `RETAIN`/PITR on prod, or writes items other readers can't
   parse; a queue without a DLQ.
+- **Docs out of step with behavior:** the PR changes behavior (a tool, schema, reason code, state, limit, table
+  or flow) without updating its feature doc (`docs/features/*.md`, including the Status line), the ADR when it makes
+  or reverses a decision, or `docs/user-stories.md` when an acceptance criterion changes (`.claude/rules/docs.md`).
+  Name the doc and the stale line. Docs-only PRs are judged on accuracy against the code instead.
 - **Behavioral bug:** wrong state transition, a race, a stuck charge (no expiry/poll path), a silent failure the
   buyer or merchant sees (no feedback, a status that never resolves).
 
@@ -51,7 +55,7 @@ or drop the finding.
 At most **five** per review. If you have more, keep the most useful in this order and say how many you left out:
 
 1. Docs (`docs/*.md`, README, runbook) or code comments this PR made stale or wrong; a new unknown not in
-   `OPEN_QUESTIONS.md`
+   `docs/open-questions.md`
 2. New logic with no test, where you can name the concrete case (duplicate webhook, boundary, timeout) it would catch
 3. A severe bug (money, secrets, data loss) in code this PR touches but didn't introduce. Label it pre-existing; it
    never counts toward the score

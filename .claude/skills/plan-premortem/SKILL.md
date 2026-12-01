@@ -20,7 +20,7 @@ the input (a plan), the framing (failure stories) and the output.
 
 ## When to Use
 
-- A plan or spec exists (`docs/plans/`, `docs/specs/`) and execution (`ship-loop`,
+- A plan or spec exists (`docs/features/`, a PR description) and execution (`ship-loop`,
   `superpowers:executing-plans`) has not started.
 - The plan touches money, Pey calls, webhooks, mandates, Shopify order state, IAM, or data other components read.
 
@@ -48,7 +48,7 @@ the input (a plan), the framing (failure stories) and the output.
 4. **Apply accepted edits to the plan**, each in the task it names, so execution picks them up. The plan should end
    with the top 5 causes and a mitigation or test for each (CLAUDE.md §2.5).
 5. **Surface product decisions to Jose** (block vs. warn, which shops get it first, cap values) with options and
-   trade-offs. Don't decide them yourself. If Jose isn't around, write them to `docs/drafts/JOSE_TODO.md`.
+   trade-offs. Don't decide them yourself. If Jose isn't around, list them under "Needs Jose" in the PR description.
 
 ## Subagent brief
 
@@ -73,7 +73,7 @@ Output, in this order:
    or no for each, and the plan task that does it); evidence as file:line in
    today's code or docs.
 3. Completeness gaps per the PRA sweep and docs/conventions/definition-of-done.md:
-   tests (unit/contract/idempotency), logging & PII, OPEN_QUESTIONS, docs, alarms,
+   tests (unit/contract/idempotency), logging & PII, docs/open-questions.md, docs (`.claude/rules/docs.md`), alarms,
    cdk diff, rollback. Mark each owed / covered by task N / not applicable.
 4. Plan edits, ranked Must / Should / Nice, each written as a change to a specific
    task ("Task 3: look up chargeId via GET /transaction/api-key before retrying at
