@@ -59,7 +59,9 @@ def txn(charge_id: str = "ch_1", **overrides: Any) -> dict[str, Any]:
 # ---- construction guards -----
 
 
-@pytest.mark.parametrize("url", ["https://api.pey.mx", "https://api.pey.mx/", "https://API.PEY.MX/v1"])
+@pytest.mark.parametrize(
+    "url", ["https://api.pey.mx", "https://api.pey.mx/", "https://API.PEY.MX/v1", "https://api.pey.mx./"]
+)
 def test_live_url_refused_without_acknowledgement(url: str) -> None:
     with pytest.raises(PeyGuardError, match="live"):
         PeyClient(SecretStr(FAKE_KEY), base_url=url)
@@ -233,6 +235,36 @@ def test_push_503_exhausts_three_attempts(make_client: Make) -> None:
 
 
 @respx.mock
+def test_push_flags_unavailable_is_resent(make_client: Make) -> None:
+    route = respx.post(f"{FAKE_BASE}/codi/pn").mock(
+        side_effect=[err(503, "FLAGS_UNAVAILABLE"), httpx.Response(200, json=PUSH_OK)]
+    )
+    push(make_client())
+    assert route.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(503, text="<html><body>503 Service Temporarily Unavailable</body></html>"),
+        httpx.Response(503, json={"message": "Service Unavailable"}),  # gateway envelope, not Pey's
+        httpx.Response(429, json={"message": "Too Many Requests"}),
+        httpx.Response(
+            503, json={"error": {"type": "INTERNAL_SERVER_ERROR", "message": "x", "requestId": "r"}}
+        ),
+    ],
+)
+@respx.mock
+def test_non_pey_rejection_is_not_resent_but_looked_up(make_client: Make, response: httpx.Response) -> None:
+    post = respx.post(f"{FAKE_BASE}/codi/pn").mock(return_value=response)
+    lookup = respx.get(f"{FAKE_BASE}/transaction/api-key").respond(200, json={"items": [], "nextToken": None})
+    with pytest.raises(PeyOutcomeUnknown, match="NOT_FOUND_AFTER_TIMEOUT"):
+        push(make_client())
+    assert post.call_count == 1, "a 503 that isn't Pey's own rejection proves nothing: no second POST"
+    assert lookup.call_count == 1
+
+
+@respx.mock
 def test_push_400_not_retried(make_client: Make) -> None:
     route = respx.post(f"{FAKE_BASE}/codi/pn").mock(return_value=err(400, "INVALID_PARAMETER"))
     with pytest.raises(PeyError) as exc:
@@ -360,6 +392,77 @@ def test_qr_timeout_with_existing_payment_is_outcome_unknown(make_client: Make) 
             amount=Decimal("0.01"), concept="x", num_ref="1", expiration=600, metadata={"chargeId": "ch_1"}
         )
     assert post.call_count == 1
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = float(NOW)
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+@respx.mock
+def test_create_deadline_stops_before_lookup_when_post_ate_the_budget(make_client: Make) -> None:
+    clock = FakeClock()
+
+    def slow_timeout(request: httpx.Request) -> httpx.Response:
+        clock.advance(21)  # the POST hung past the 20 s deadline
+        raise httpx.ReadTimeout("slow")
+
+    post = respx.post(f"{FAKE_BASE}/codi/pn").mock(side_effect=slow_timeout)
+    lookup = respx.get(f"{FAKE_BASE}/transaction/api-key").respond(200, json={"items": [], "nextToken": None})
+    with pytest.raises(PeyOutcomeUnknown, match="DEADLINE_EXCEEDED"):
+        push(make_client(clock=clock, resend_after_lookup_miss=True))
+    assert post.call_count == 1 and lookup.call_count == 0
+
+
+@respx.mock
+def test_create_deadline_bounds_lookup_paging_and_request_timeouts(make_client: Make) -> None:
+    clock = FakeClock()
+
+    def timeout_after(seconds: float) -> Callable[[httpx.Request], httpx.Response]:
+        def handler(request: httpx.Request) -> httpx.Response:
+            clock.advance(seconds)
+            raise httpx.ReadTimeout("slow")
+
+        return handler
+
+    def page(request: httpx.Request) -> httpx.Response:
+        clock.advance(6)  # each page is slow; items stay inside the window so paging would continue
+        return httpx.Response(200, json={"items": [txn("other")], "nextToken": "more"})
+
+    post = respx.post(f"{FAKE_BASE}/codi/pn").mock(side_effect=timeout_after(5))
+    lookup = respx.get(f"{FAKE_BASE}/transaction/api-key").mock(side_effect=page)
+    with pytest.raises(PeyOutcomeUnknown, match="DEADLINE_EXCEEDED"):
+        push(make_client(clock=clock, resend_after_lookup_miss=True, create_deadline=20.0))
+    assert post.call_count == 1
+    assert lookup.call_count == 3  # 5 + 6 + 6 + 6 = 23 s: the 4th page is never requested
+    timeouts = [c.request.extensions["timeout"]["read"] for c in lookup.calls]
+    assert timeouts == [8.0, 8.0, 3.0], "a request never gets more time than the deadline leaves"
+    assert clock.now - NOW <= 20.0 + 6
+
+
+@respx.mock
+def test_backoff_is_capped_by_the_deadline(make_client: Make, sleeps: list[float]) -> None:
+    clock = FakeClock()
+
+    def rejected(request: httpx.Request) -> httpx.Response:
+        clock.advance(19.9)
+        return err(429, "CALL_LIMIT_REACHED")
+
+    respx.post(f"{FAKE_BASE}/codi/pn").mock(side_effect=rejected)
+    with pytest.raises(PeyOutcomeUnknown, match="DEADLINE_EXCEEDED"):
+        push(make_client(clock=clock, sleep=lambda d: (sleeps.append(d), clock.advance(d))))
+    assert len(sleeps) == 1 and sleeps[0] <= 0.1 + 1e-9
+
+
+def test_create_deadline_must_be_positive(make_client: Make) -> None:
+    with pytest.raises(ValueError):
+        make_client(create_deadline=0)
 
 
 # ---- GETs -----

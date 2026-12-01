@@ -37,7 +37,13 @@ MIN_EXPIRATION = 360
 LOOKUP_MAX_PAGES = 5
 LOOKUP_CLOCK_SKEW = 120  # seconds of tolerance between our clock and Pey's `dateCreated`
 _RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
-_REJECTED_STATUS = frozenset({429, 503})  # a create answered with these was not processed: safe to resend
+# Only Pey's own rejection envelopes (types from the spec) prove a create wasn't processed; a 503 from a proxy
+# or load balancer proves nothing.
+_REJECTED: dict[int, frozenset[str]] = {
+    429: frozenset({"CALL_LIMIT_REACHED"}),
+    503: frozenset({"SERVICE_UNAVAILABLE", "FLAGS_UNAVAILABLE"}),
+}
+CREATE_DEADLINE = 20.0  # seconds; under the 29 s API Gateway / Lambda budget
 _NUM_REF = re.compile(r"[0-9]{1,7}")
 
 
@@ -58,6 +64,7 @@ class PeyClient:
         *,
         base_url: str = LIVE_BASE_URL,
         timeout: float = 8.0,
+        create_deadline: float = CREATE_DEADLINE,
         max_live_amount: Decimal = Decimal("0.01"),
         allowed_phones: set[str] | None = None,
         stage: str = "dev",
@@ -70,7 +77,9 @@ class PeyClient:
             raise TypeError("api_key must be a pydantic SecretStr")
         if not api_key.get_secret_value().strip():
             raise ValueError("api_key is empty")
-        if httpx.URL(base_url).host == httpx.URL(LIVE_BASE_URL).host and not live:
+        if create_deadline <= 0:
+            raise ValueError("create_deadline must be positive")
+        if httpx.URL(base_url).host.rstrip(".") == httpx.URL(LIVE_BASE_URL).host and not live:
             raise PeyGuardError("refusing to target the live Pey API (real money) without live=True")
         self.base_url = base_url
         self.stage = stage
@@ -80,6 +89,8 @@ class PeyClient:
         )
         self._sleep = sleep
         self._clock = clock
+        self._timeout = timeout
+        self._create_deadline = create_deadline
         self._resend_after_lookup_miss = resend_after_lookup_miss
         self._http = httpx.Client(
             base_url=base_url,
@@ -185,12 +196,21 @@ class PeyClient:
         return self._get(f"/transaction/codi/qr/{_path_segment(qr_id)}", TransactionPage, next_token)
 
     def find_by_charge_id(
-        self, charge_id: str, *, payable_type: str, centavos: int, created_after: float
+        self,
+        charge_id: str,
+        *,
+        payable_type: str,
+        centavos: int,
+        created_after: float,
+        deadline: float | None = None,
     ) -> Transaction | None:
-        """Look for a transaction we created, newest first, until pages predate `created_after`."""
+        """Look for a transaction we created, newest first, until pages predate `created_after`.
+
+        Past `deadline` (a `clock()` value) it raises `PeyOutcomeUnknown` instead of paging on.
+        """
         token: str | None = None
         for _ in range(LOOKUP_MAX_PAGES):
-            page = self.list_transactions(token)
+            page = self._get("/transaction/api-key", TransactionPage, token, deadline)
             for txn in page.items:
                 if (
                     txn.charge_id == charge_id
@@ -232,17 +252,25 @@ class PeyClient:
     ) -> M:
         """POST a create without ever blindly resending it (the spec has no idempotency key).
 
-        - 429/503: Pey rejected the request, so it's resent with backoff.
+        - 429 `CALL_LIMIT_REACHED`, 503 `SERVICE_UNAVAILABLE`/`FLAGS_UNAVAILABLE`: Pey rejected the
+          request, so it's resent with backoff. Any other 429/5xx (a proxy's HTML 503) is outcome unknown.
         - Timeout, connection error or another 5xx: the push may have gone out. Look for our `chargeId` in
           `GET /transaction/api-key` first. Found: return it. Not found: raise `PeyOutcomeUnknown`, or resend
           when `resend_after_lookup_miss=True`. That's off by default until Q-PEY-PENDING confirms a PENDING
           push is listed there right away; otherwise a miss can just mean "not listed yet".
+        - The whole call (POSTs, lookups, backoff) is bounded by `create_deadline`; past it,
+          `PeyOutcomeUnknown`.
         """
-        started = self._clock() - LOOKUP_CLOCK_SKEW
+        now = self._clock()
+        started = now - LOOKUP_CLOCK_SKEW
+        deadline = now + self._create_deadline
         last: PeyError | None = None
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            timeout = self._request_timeout(deadline)
             try:
-                resp = self._http.post(path, content=body, headers={"Content-Type": "application/json"})
+                resp = self._http.post(
+                    path, content=body, headers={"Content-Type": "application/json"}, timeout=timeout
+                )
             except httpx.TransportError as exc:
                 last = PeyRetryable(None, "TRANSPORT_ERROR", type(exc).__name__)
             else:
@@ -255,9 +283,9 @@ class PeyClient:
                 if not isinstance(err, PeyRetryable):
                     raise err
                 last = err
-                if resp.status_code in _REJECTED_STATUS:
+                if err.type in _REJECTED.get(resp.status_code, frozenset()):
                     if attempt < MAX_ATTEMPTS:
-                        self._backoff(path, attempt, resp.status_code, charge_id)
+                        self._backoff(path, attempt, resp.status_code, charge_id, deadline)
                     continue
             # Outcome unknown: Pey may have processed it.
             logger.warning(
@@ -266,8 +294,14 @@ class PeyClient:
             )
             try:
                 found = self.find_by_charge_id(
-                    charge_id, payable_type=payable_type, centavos=centavos, created_after=started
+                    charge_id,
+                    payable_type=payable_type,
+                    centavos=centavos,
+                    created_after=started,
+                    deadline=deadline,
                 )
+            except PeyOutcomeUnknown:
+                raise
             except PeyError as exc:
                 raise PeyOutcomeUnknown(
                     None, "LOOKUP_FAILED", "create outcome unknown and the lookup failed; reconcile first"
@@ -285,16 +319,19 @@ class PeyClient:
                     "create outcome unknown and not found yet; reconcile first",
                 ) from None
             if attempt < MAX_ATTEMPTS:
-                self._backoff(path, attempt, last.status, charge_id)
+                self._backoff(path, attempt, last.status, charge_id, deadline)
         assert last is not None
         raise last
 
-    def _get[M: BaseModel](self, path: str, model: type[M], next_token: str | None = None) -> M:
+    def _get[M: BaseModel](
+        self, path: str, model: type[M], next_token: str | None = None, deadline: float | None = None
+    ) -> M:
         params = {"nextToken": next_token} if next_token is not None else None
         last: PeyError | None = None
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            timeout = self._request_timeout(deadline)
             try:
-                resp = self._http.get(path, params=params)
+                resp = self._http.get(path, params=params, timeout=timeout)
             except httpx.TransportError as exc:
                 last = PeyRetryable(None, "TRANSPORT_ERROR", type(exc).__name__)
             else:
@@ -304,11 +341,26 @@ class PeyClient:
                     raise error_from_response(resp)
                 last = error_from_response(resp)
             if attempt < MAX_ATTEMPTS:
-                self._backoff(path, attempt, last.status, None)
+                self._backoff(path, attempt, last.status, None, deadline)
         assert last is not None
         raise last
 
-    def _backoff(self, path: str, attempt: int, status: int | None, charge_id: str | None) -> None:
+    def _request_timeout(self, deadline: float | None) -> float:
+        """Per-request timeout, shrunk so no request outlives `deadline`. Past it: `PeyOutcomeUnknown`."""
+        if deadline is None:
+            return self._timeout
+        left = deadline - self._clock()
+        if left <= 0:
+            raise PeyOutcomeUnknown(
+                None,
+                "DEADLINE_EXCEEDED",
+                "create deadline passed with the outcome unknown; reconcile by chargeId",
+            )
+        return min(self._timeout, left)
+
+    def _backoff(
+        self, path: str, attempt: int, status: int | None, charge_id: str | None, deadline: float | None
+    ) -> None:
         delay = random.uniform(0, min(4.0, 0.5 * 2**attempt))  # noqa: S311 full jitter, not crypto
         logger.warning(
             "retrying Pey call",
@@ -320,6 +372,8 @@ class PeyClient:
                 "chargeId": charge_id,
             },
         )
+        if deadline is not None:
+            delay = min(delay, max(0.0, deadline - self._clock()))
         self._sleep(delay)
 
 
