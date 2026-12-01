@@ -6,3 +6,6 @@ Every merchant connects its own Pey API key and receives into its own account. A
 else, and `bankAccountId` is never used. This follows the hackathon rule that a key may only charge its holder's
 own account, and keeps AR2P from aggregating other businesses' payments. The platform's own key is used only for
 the 0.01 MXN phone-verification push.
+
+Amended by [ADR 004](004-allowlist-grows-only-by-bank-approval.md): the platform key also sends the 0.01 MXN
+store-approval push.

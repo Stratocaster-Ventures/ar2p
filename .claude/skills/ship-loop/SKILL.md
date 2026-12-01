@@ -64,8 +64,11 @@ reasoning**.
    confidence means keep working or narrow scope.
 3. **Adversarial self-review.** Even in GitHub mode, run the local-mode subagent once before opening, so round 1
    starts clean. Resolve its TIER 1 findings.
-4. **Docs + completeness.** Update the `docs/*.md` that describe the changed surface (grep for it; it's often not
-   where you edited). Walk `docs/conventions/definition-of-done.md`. Unknowns → `docs/OPEN_QUESTIONS.md`. Steps CI
+4. **Docs + completeness.** Docs updated per `.claude/rules/docs.md`: the feature doc in `docs/features/` (behavior
+   and Status line), an ADR in `docs/adr/` for any decision, `docs/user-stories.md` for changed acceptance criteria
+   (and the `US-NN` in the PR), `docs/architecture.md` for tables or flows. Grep `docs/` for every name you touched;
+   the stale doc is often not where you edited. Walk `docs/conventions/definition-of-done.md`. Unknowns →
+   `docs/open-questions.md`. Steps CI
    can't do (secret creation, `cdk deploy`, Shopify dashboard) → PR body "Needs a human after merge".
 5. **Rebase on main, re-run `make check` and `make synth`.** A clean rebase can still break behavior.
 6. **Open the PR ready-for-review** with `/create-pr`. GitHub mode: this fires round 1. Local mode: run round 1.
@@ -83,7 +86,7 @@ reasoning**.
 - Plan implemented; `make check` and `make synth` green; behavior verified locally with evidence in the PR.
 - CI green on the PR (`gh pr checks <n>`).
 - Self-review findings resolved before the PR opened.
-- Docs and OPEN_QUESTIONS updated; human-only steps named in the PR body.
+- Docs updated per `.claude/rules/docs.md` and `docs/open-questions.md`; human-only steps named in the PR body.
 - Reviewer at 5/5 / clean Approve on the head commit, or 3 rounds done and a summary posted for Jose.
 
 ## Common Mistakes

@@ -1,0 +1,202 @@
+# Architecture
+
+AR2P is the platform side of agentic CoDi payments: an MCP server agents talk to, a mandate web app users talk to,
+and a Python library (plus a TS SDK) that any merchant or platform can use. Merchants are reached only over the
+public protocol (UCP REST plus `dev.ar2p.codi_push`). A Shopify app, AR2P Checkout, consumes this library and is one
+such merchant; it lives in its own repo and this repo never depends on it.
+
+Protocol details are in [features/protocol.md](features/protocol.md); decisions in [adr/](adr/).
+
+## 1. Repo layout
+
+```
+packages/py/ar2p/        pip package: Pey client, money/phone, mandate engine, webhooks
+packages/ts/sdk/         @ar2p/sdk (planned): schema types, validators, mandate evaluator, UCP client
+services/mcp/            MCP server (Lambda)
+services/mandate_web/    mandate pages (Lambda, server-rendered HTML) (planned)
+spec/                    handler + mandate JSON Schemas, shared test vectors, pinned pey-openapi.json
+tools/pey_sim/           Pey simulator (test double)
+infra/                   CDK (Python) stack AR2PPlatform-{stage}
+```
+
+**Dependency direction:** apps (such as AR2P Checkout) depend on `ar2p` (the Python package, pinned to a git tag;
+later PyPI). Never the reverse. The MCP server talks to every merchant, including that app, the same way.
+
+## 2. Components
+
+```mermaid
+flowchart LR
+  AG["MCP host<br/>(AI assistant)"]
+  subgraph Core["AR2P platform (AWS, CDK)"]
+    MCP["MCP server<br/>API GW + Lambda (Py)"]
+    MW["Mandate web<br/>API GW + Lambda (Py)"]
+    MDB[("DynamoDB<br/>Mandates, Spends,<br/>Merchants, StoreRequests")]
+    SCH["Published schemas<br/>ar2p.dev"]
+  end
+  MER["UCP business<br/>(merchant, own Pey key)"]
+  PEY["Pey API<br/>api.pey.mx"]
+  BANK["Payer's bank app<br/>(CoDi push)"]
+
+  AG -->|MCP Streamable HTTP| MCP
+  MCP --> MDB
+  MW --> MDB
+  MCP -->|UCP REST + codi_push| MER
+  MER -->|POST /codi/pn| PEY
+  MW -->|$0.01 verification / store-approval push| PEY
+  PEY -->|push| BANK
+  PEY -->|codi.pn.payment_received| MW
+```
+
+| Component | Runtime | Responsibility | Doc |
+|-----------|---------|----------------|-----|
+| MCP server | Lambda (Py) + HTTP API, `mcp>=2.3` stateless Streamable HTTP via Lambda Web Adapter | Agent tools, mandate checks, calls merchant UCP endpoints, MCP Apps widgets | [mcp-server](features/mcp-server.md) |
+| Mandate web | Lambda (Py) + HTTP API, server-rendered HTML | Create, edit, revoke mandates; phone verification and store approval by $0.01 CoDi push; shows the mandate code | [mandate](features/mandate.md) |
+| `ar2p` Py lib | library | Pey client, Standard Webhooks verify, mandate engine, handler models, money and phone utils | [pey-client](features/pey-client.md), [webhooks](features/webhooks.md), [mandate](features/mandate.md) |
+| `@ar2p/sdk` | library (TS) | Schema types and validators, mandate evaluator, UCP + codi_push client | [protocol](features/protocol.md) §5 |
+| Published schemas | static files | Handler, mandate and extension JSON Schemas under `dev.ar2p` | [protocol](features/protocol.md) §2 |
+
+## 3. Credentials
+
+- **Each merchant uses its own Pey key** and is paid into its own account; `bankAccountId` is never sent
+  ([ADR 002](adr/002-each-merchant-uses-its-own-pey-key.md)).
+- **The platform has its own Pey key**, used only for $0.01 pushes to the user's own phone: phone verification and
+  store approval ([ADR 004](adr/004-allowlist-grows-only-by-bank-approval.md)). It should be separate from any store's
+  key, since Pey allows one webhook per key. If one account can't hold several keys, the platform runs without a
+  webhook and confirms by polling `GET /transaction/{id}` (Q-PEY-KEYS).
+- Secrets at rest: platform key in Secrets Manager `/{stage}/ar2p/pey-api-key`; encrypted DynamoDB attributes use a
+  KMS CMK per stage. Locally the key is read from `PEY_API_KEY` and never printed.
+
+## 4. Flows
+
+### 4.1 Agent path
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Shopper
+  participant AG as MCP host (AI assistant)
+  participant MCP as MCP server (AR2P)
+  participant MER as UCP business (merchant)
+  participant PEY as Pey API
+  participant BK as Bank app
+  U->>AG: "Buy the black hoodie M, ship to Zapopan"
+  AG->>MCP: search_products / create_checkout
+  MCP->>MER: POST /catalog/search ; POST /checkout-sessions
+  MER-->>MCP: checkout {status: ready_for_complete, totals, payment_handlers: codi_push}
+  MCP-->>AG: cart widget (total $649.00)
+  U->>AG: "Pay with CoDi"
+  AG->>MCP: pay_with_codi(checkout_id, mandate_code)
+  MCP->>MCP: evaluate mandate (cap/period/allowlist/expiry), refuse if over; reserve spend
+  MCP->>MER: POST /checkout-sessions/{id}/complete {payment.instruments:[codi_push{phone}], mandate JWS}
+  MER->>MER: verify mandate signature + amount + merchant
+  MER->>PEY: POST /codi/pn (numRef = checkout ref)
+  MER-->>MCP: {status: complete_in_progress, actions: {dev.ar2p.codi_approval.await_bank_approval: [...]}}
+  MCP-->>AG: widget "Revisa tu celular" + countdown
+  PEY->>BK: push
+  U->>BK: Pagar
+  PEY-->>MER: codi.pn.payment_received
+  MER->>MER: complete the order
+  AG->>MCP: get_checkout_status (widget polls via host)
+  MCP->>MER: GET /checkout-sessions/{id}
+  MER-->>MCP: {status: completed, order: {id, name: "#1042"}}
+  MCP-->>AG: "Pagado ✓ Pedido #1042"
+  MCP->>MCP: spend CONFIRMED
+```
+
+### 4.2 Mandate creation and phone verification
+
+1. The agent calls `get_spending_rules` with no code, or `request_rules_change`, and returns a link:
+   `https://{PLATFORM_HOST}/m/new` (or `/m/{id}/edit`).
+2. On the page, the user enters:
+   - their CoDi phone
+   - caps: per purchase, per day, week and month
+   - allowed merchants, from the list of known UCP merchants that advertise `codi_push`
+   - an expiry date (max 90 days)
+3. The platform sends `POST /codi/pn` for **$0.01** with concept "Verificacion AR2P" from the platform key. The page
+   polls. Once it's paid (webhook or `GET /transaction/{id}`), the mandate turns `ACTIVE`.
+4. The page shows the **mandate code** once (format `MDT-XXXX-XXXX`, stored only as an Argon2id hash; see
+   Q-MANDATE-CODE-LEN). The user pastes it into the chat once. OAuth replaces this later (S20).
+5. The platform signs the mandate as a compact JWS (ES256). The public key is in the platform profile. Merchants
+   verify the purchase authorization on `complete_checkout` ([protocol](features/protocol.md) §3).
+
+### 4.3 Adding a store to the allowlist
+
+The agent requests, the user approves in the bank app, the platform adds. Full design in
+[features/mandate.md](features/mandate.md) §4 and [ADR 004](adr/004-allowlist-grows-only-by-bank-approval.md).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as Shopper
+  participant AG as MCP host
+  participant MCP as MCP server
+  participant MW as Mandate web
+  participant PEY as Pey API
+  participant BK as Bank app
+  AG->>MCP: pay_with_codi → refused MERCHANT_NOT_ALLOWED (+ add_store_url)
+  AG->>MCP: request_store_access(store_id, mandate_code)
+  MCP-->>AG: {request_id, url, message_es}
+  AG-->>U: "¿Agregar Tienda X? Abre este enlace"
+  U->>MW: open /m/{id}/stores/add?req=…  → "Aprobar"
+  MW->>PEY: POST /codi/pn $0.01 to the mandate's phone, "Agregar tienda AR2P"
+  PEY->>BK: push
+  U->>BK: Pagar
+  PEY-->>MW: codi.pn.payment_received (or poll GET /transaction/{id})
+  MW->>MW: add store to merchants.allow, re-sign JWS, request APPROVED
+  AG->>MCP: get_spending_rules → store allowed → pay_with_codi
+```
+
+## 5. Money, phone, references
+
+- **Money.** UCP uses integer minor units; Pey takes a JSON number in MXN. Convert once with `Decimal`:
+  `centavos = int((Decimal(s) * 100).quantize(Decimal(1), ROUND_HALF_UP))`. Send Pey `centavos / 100` with 2
+  decimals. Never `float`.
+  - Reject any currency other than MXN.
+  - Reject amounts ≤ 0 or > 1,000,000 MXN (the Pey max for `/codi/pn`).
+- **Phone.** Normalize to the 10 national digits Pey requires (`^[0-9]{10}$`): strip spaces and dashes, a leading
+  `+52` or `52`, and a legacy `1` after 52. Reject anything else. Store it only where needed (KMS-encrypted), log it
+  masked as `55******78`.
+- **numRef** (Pey, 1–7 digits). **Always send it**: banks have rejected charges without it. Use an atomic counter per
+  Pey key (mod 10^7, skipping 0).
+- **concept.** Pey sanitizes it, so build it from ASCII letters, digits and spaces, ≤ 40 chars. Never reconcile by
+  concept; use `transactionId` and `metadata`.
+- **metadata** sent to Pey: scalars only, no PII. Always includes `chargeId` (the id we look the push up by after a
+  timeout; for platform pushes, the verification or store-request id).
+
+## 6. Data model (DynamoDB, on-demand, PITR in prod)
+
+| Table | PK | SK | Key attributes |
+|-------|----|----|----------------|
+| `Mandates` | `mandateId` (ULID) | — | `codeHash` (Argon2id), `codePrefix` (first 4 chars, GSI for lookup), `phoneEnc`†, `phoneMasked`, `status` (`PENDING_VERIFICATION`/`ACTIVE`/`REVOKED`/`EXPIRED`), `rules` (JSON, [protocol](features/protocol.md) §3.2), `jws`, `version`, `createdAt`, `expiresAt`, `verifyTxnId` |
+| `Spends` | `mandateId` | `spend#<spendId>` and one counter row per period: `cap#day#2026-12-06`, `cap#week#2026-W49`, `cap#month#2026-12` | spend rows: `ts`, `merchant`, `amountCentavos`, `state` (`RESERVED`/`CONFIRMED`/`RELEASED`), `expiresAt`, `periods`; counter rows: `used` = RESERVED + CONFIRMED centavos, updated in the same transaction as the spend with a `≤ cap` condition (PR #6) |
+| `Merchants` | `merchantId` (handler id) | — | `name`, `profileUrl`, `ucpEndpoint`, `handlerId`, `verified` |
+| `StoreRequests` (planned) | `requestId` (random, ≥ 128 bits) | — | `mandateId`, `storeId`, `status` (`PENDING`/`PUSH_SENT`/`APPROVED`/`DECLINED`/`EXPIRED`), `pushCount`, `peyTransactionId`, `createdAt`, `expiresAt` (TTL 24 h); GSI `byMandate` (mandateId, createdAt) |
+
+† = KMS envelope-encrypted attribute.
+
+**Spend accounting.**
+
+- A purchase *reserves* its amount before the push (`RESERVED`, expiring with the charge).
+- It becomes `CONFIRMED` on `completed`, and `RELEASED` on expiry or failure.
+- Period caps count `RESERVED + CONFIRMED` inside the period window, in Mexico City time.
+- The reservation is one conditional transaction, so two parallel requests can't both pass a cap.
+
+## 7. Environments and deployment
+
+| Stage | Purpose | Pey |
+|-------|---------|-----|
+| `local` | unit + contract tests, Pey simulator, DynamoDB Local | mock only |
+| `dev` | deployed CDK stack | simulator by default; live **only** via the live-test script with $0.01 to `CODI_TEST_PHONE` |
+| `prod` | public platform | live |
+
+- One AWS account, region `us-east-2` (Q-REGION, decided Dec 1), CLI profile `ar2p`. AWS budget alarm.
+- Custom domain optional; otherwise the API Gateway default URL.
+- CI (GitHub Actions): lint, type checks, unit and contract tests, `cdk synth`, gitleaks. Deploys are manual
+  (`cdk deploy`) by a maintainer.
+
+## 8. Observability
+
+- Lambda Powertools (Python) for structured JSON logs, metrics and tracing. Phones masked, no codes, keys or CLABEs.
+- MCP server: per tool call, log the tool name, a hash of the mandate id, the store id, the reason code and the
+  latency. Metrics `PayRequested`, `PayRefused{reason}`, `PayCompleted`, `SecondsToPaid`.
+- Alarms: DLQ depth > 0 on any queue; Lambda errors on the MCP server and mandate web.
