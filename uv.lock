@@ -40,6 +40,7 @@ source = { editable = "packages/py/ar2p" }
 dependencies = [
     { name = "argon2-cffi" },
     { name = "boto3" },
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "pydantic" },
     { name = "standardwebhooks" },
@@ -50,6 +51,7 @@ dependencies = [
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=23.1" },
     { name = "boto3", specifier = ">=1.35" },
+    { name = "cryptography", specifier = ">=44" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "standardwebhooks", specifier = ">=1.0" },
@@ -76,13 +78,21 @@ name = "ar2p-mcp"
 version = "0.0.0"
 source = { editable = "services/mcp" }
 dependencies = [
+    { name = "ar2p" },
+    { name = "boto3" },
+    { name = "httpx" },
     { name = "mcp" },
+    { name = "pydantic" },
     { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "ar2p", editable = "packages/py/ar2p" },
+    { name = "boto3", specifier = ">=1.35" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = ">=2.3" },
+    { name = "pydantic", specifier = ">=2.9" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 

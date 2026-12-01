@@ -8,7 +8,8 @@ import pytest
 import uvicorn
 from mcp_smoke import smoke
 
-from ar2p_mcp.server import GET_CHECKOUT_STATUS, INSTRUCTIONS, create_app
+from ar2p_mcp.server import INSTRUCTIONS, create_app
+from ar2p_mcp.tools import D_STATUS
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +55,7 @@ def test_wrong_host_is_421_even_with_platform_host_as_suffix(server_url: str) ->
 
 
 def test_tool_description_says_when_not_to_use_it() -> None:
-    assert "Do not use" in GET_CHECKOUT_STATUS
+    assert "Do not use" in D_STATUS
 
 
 def test_instructions_name_the_p0_flow() -> None:

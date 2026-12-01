@@ -9,12 +9,15 @@ import aws_cdk as cdk
 import jsii
 from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_kms as kms
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from constructs import Construct
 
 REPO = Path(__file__).resolve().parents[2]
 MCP_SERVICE = REPO / "services" / "mcp"
+AR2P_LIB = REPO / "packages" / "py" / "ar2p"
 
 # AWS Lambda Web Adapter v1.1.0 (runs uvicorn inside the function). See docs/spikes/S05-mcp-on-lambda.md.
 LWA_LAYER = "arn:aws:lambda:{region}:753240598075:layer:LambdaAdapterLayerArm64:30"
@@ -38,8 +41,10 @@ class UvBundling:
         subprocess.run([*export, "-q", "-o", str(requirements)], cwd=REPO, check=True)  # noqa: S603
         install = [uv, "pip", "install", "-q", "--target", output_dir, "-r", str(requirements)]
         # Linux arm64 wheels only; workspace members (no wheel on PyPI) are built from source.
-        platform = ["--python-platform", "aarch64-manylinux2014", "--python-version", "3.12"]
-        wheels = ["--only-binary", ":all:", "--no-binary", self.package]
+        # manylinux_2_28: the python3.12 runtime is Amazon Linux 2023 (glibc 2.34), and
+        # argon2-cffi-bindings ships no manylinux2014 aarch64 wheel.
+        platform = ["--python-platform", "aarch64-manylinux_2_28", "--python-version", "3.12"]
+        wheels = ["--only-binary", ":all:", "--no-binary", self.package, "--no-binary", "ar2p"]
         subprocess.run([*install, *platform, *wheels], cwd=REPO, check=True)  # noqa: S603
         requirements.unlink()
         # /var/task is read-only, so without shipped .pyc every cold start recompiles (~2 s measured locally).
@@ -77,6 +82,25 @@ class PlatformStack(cdk.Stack):
             auto_deploy=True,
             throttle=apigw.ThrottleSettings(rate_limit=10, burst_limit=20),
         )
+        tables = self._tables(stage)
+        # Purchase authorizations (protocol.md §3.5) are signed in KMS; the private key never leaves it.
+        signing_key = kms.Key(
+            self,
+            "SigningKey",
+            description="AR2P purchase authorization signing key (ES256)",
+            key_spec=kms.KeySpec.ECC_NIST_P256,
+            key_usage=kms.KeyUsage.SIGN_VERIFY,
+            removal_policy=self._removal(stage),
+        )
+        # Encrypts PII attributes (the mandate's phone, `phoneEnc`); the mandate id is the encryption context.
+        data_key = kms.Key(
+            self,
+            "DataKey",
+            description="AR2P DynamoDB attribute encryption (phones)",
+            enable_key_rotation=True,
+            removal_policy=self._removal(stage),
+        )
+
         # The SDK answers 421 to any other Host (DNS rebinding protection). Default execute-api host for now.
         platform_host = f"{api.api_id}.execute-api.{self.region}.{self.url_suffix}"
 
@@ -89,7 +113,7 @@ class PlatformStack(cdk.Stack):
             code=lambda_.Code.from_asset(
                 str(MCP_SERVICE),
                 asset_hash_type=cdk.AssetHashType.CUSTOM,
-                asset_hash=_source_hash(MCP_SERVICE),
+                asset_hash=_source_hash(MCP_SERVICE, AR2P_LIB),
                 bundling=cdk.BundlingOptions(
                     # Never pulled: local bundling always succeeds or raises.
                     image=lambda_.Runtime.PYTHON_3_12.bundling_image,
@@ -107,6 +131,11 @@ class PlatformStack(cdk.Stack):
                 "AWS_LAMBDA_EXEC_WRAPPER": "/opt/bootstrap",
                 "AWS_LWA_PORT": "8080",
                 "PLATFORM_HOST": platform_host,
+                "STAGE": stage,
+                "SIGNING_KEY_ID": signing_key.key_arn,
+                "SIGNING_KID": "ar2p-platform-1",
+                "DATA_KEY_ID": data_key.key_arn,
+                **{env: t.table_name for env, t in tables.items()},
             },
             log_group=logs.LogGroup(
                 self,
@@ -116,10 +145,71 @@ class PlatformStack(cdk.Stack):
             ),
         )
 
+        for env, table in tables.items():
+            if env == "MANDATES_TABLE":
+                table.grant_read_data(mcp_fn)  # the mandate web owns mandate writes
+            else:
+                table.grant_read_write_data(mcp_fn)
+        signing_key.grant(mcp_fn, "kms:Sign", "kms:GetPublicKey")
+        data_key.grant_decrypt(mcp_fn)
+
         integration = integrations.HttpLambdaIntegration("McpIntegration", mcp_fn)
         # GET is routed only so the app can answer 405 ("no SSE stream"); API Gateway would say 404.
         api.add_routes(
             path="/mcp", methods=[apigw.HttpMethod.POST, apigw.HttpMethod.GET], integration=integration
         )
 
+        # UCP platform profile with the public JWK that merchants verify purchase authorizations against.
+        api.add_routes(path="/.well-known/ucp", methods=[apigw.HttpMethod.GET], integration=integration)
+
         cdk.CfnOutput(self, "McpUrl", value=f"https://{platform_host}/mcp")
+        cdk.CfnOutput(self, "MerchantsTable", value=tables["MERCHANTS_TABLE"].table_name)
+
+    @staticmethod
+    def _removal(stage: str) -> cdk.RemovalPolicy:
+        return cdk.RemovalPolicy.RETAIN if stage == "prod" else cdk.RemovalPolicy.DESTROY
+
+    def _tables(self, stage: str) -> dict[str, dynamodb.Table]:
+        """architecture.md §6. Key schemas match scripts/local_tables.py (checked by the infra tests)."""
+        S = dynamodb.AttributeType.STRING
+
+        def table(
+            name: str,
+            pk: str,
+            sk: str | None = None,
+            *,
+            ttl: bool = False,
+            gsis: dict[str, tuple[str, str | None]],
+        ) -> dynamodb.Table:
+            t = dynamodb.Table(
+                self,
+                name,
+                partition_key=dynamodb.Attribute(name=pk, type=S),
+                sort_key=dynamodb.Attribute(name=sk, type=S) if sk else None,
+                billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+                point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
+                    point_in_time_recovery_enabled=stage == "prod"
+                ),
+                time_to_live_attribute="ttl" if ttl else None,
+                removal_policy=self._removal(stage),
+            )
+            for g, (gp, gs) in gsis.items():
+                t.add_global_secondary_index(
+                    index_name=g,
+                    partition_key=dynamodb.Attribute(name=gp, type=S),
+                    sort_key=dynamodb.Attribute(name=gs, type=S) if gs else None,
+                )
+            return t
+
+        return {
+            "MANDATES_TABLE": table("Mandates", "mandateId", gsis={"byCodePrefix": ("codePrefix", None)}),
+            "SPENDS_TABLE": table("Spends", "mandateId", "sk", gsis={}),
+            "MERCHANTS_TABLE": table("Merchants", "merchantId", gsis={}),
+            "CHECKOUTS_TABLE": table(
+                "AgentCheckouts", "checkoutId", ttl=True, gsis={"byMandate": ("mandateId", None)}
+            ),
+            "STORE_REQUESTS_TABLE": table(
+                "StoreRequests", "requestId", ttl=True, gsis={"byMandate": ("mandateId", "createdAt")}
+            ),
+            "RATE_LIMITS_TABLE": table("RateLimits", "key", ttl=True, gsis={}),
+        }

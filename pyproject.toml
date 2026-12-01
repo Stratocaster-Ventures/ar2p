@@ -36,6 +36,9 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106"]
+# Prose the model reads (tool descriptions, server instructions quoted word for word from the spec).
+"services/mcp/src/ar2p_mcp/tools.py" = ["E501"]
+"services/mcp/src/ar2p_mcp/server.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
