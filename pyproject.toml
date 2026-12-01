@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["packages/py/ar2p", "services/mcp", "infra"]
+members = ["packages/py/ar2p", "services/mcp", "infra", "tools/pey_sim"]
 
 [tool.uv.sources]
 ar2p = { workspace = true }
@@ -23,6 +23,7 @@ dev = [
   "respx>=0.21",
   "jsonschema>=4.23",
   "openapi-core>=0.19",
+  "boto3>=1.35",  # DynamoDB Local tests for the webhook dedupe store
 ]
 
 [tool.ruff]
@@ -39,16 +40,19 @@ ignore = ["S101"]  # assert is fine in tests
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["ar2p", "ar2p_mcp"]
-mypy_path = "packages/py/ar2p/src:services/mcp/src"
+packages = ["ar2p", "ar2p_mcp", "pey_sim"]
+mypy_path = "packages/py/ar2p/src:services/mcp/src:tools/pey_sim/src"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py/ar2p/tests", "services/mcp/tests", "infra/tests", "spec/tests"]
+testpaths = ["packages/py/ar2p/tests", "services/mcp/tests", "infra/tests", "spec/tests", "tools/pey_sim/tests"]
 pythonpath = ["infra", "scripts"]
 addopts = "-q --strict-markers"
-markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]
+markers = [
+  "live: hits the real Pey API; never runs in CI (needs Jose's go)",
+  "prism: needs the Prism mock of the Pey OpenAPI on localhost:4010 (`make up`); skips if absent",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff.lint.isort]
-known-first-party = ["ar2p", "ar2p_infra", "ar2p_mcp"]
+known-first-party = ["ar2p", "ar2p_infra", "ar2p_mcp", "pey_sim"]
