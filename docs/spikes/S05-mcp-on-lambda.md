@@ -1,6 +1,7 @@
 # S05: MCP server (`mcp` 2.3) on Lambda behind API Gateway HTTP API
 
-Nov 30, 2026. Synth only: nothing deployed (no AWS account tonight).
+Nov 30, 2026. Synth only: nothing deployed (no AWS account tonight). Measured on a deployed stage Dec 1, 2026 (see the
+last update).
 
 ## Question
 
@@ -91,3 +92,12 @@ After `cdk deploy`: `AR2P_SMOKE_ALLOW_REMOTE=1 uv run python scripts/mcp_smoke.p
 (argon2-cffi) in the bundle, `argon2-cffi-bindings` 26.2.0 has no manylinux2014 aarch64 wheel; the python3.12
 runtime is Amazon Linux 2023 (glibc 2.34), so 2_28 wheels load. `ar2p` is in `--no-binary` too. The bundle grew to
 ~80 MB unzipped (boto3, cryptography, argon2); re-measure cold start (Q-MCP-COLDSTART).
+
+**Update (#9):** workspace packages are installed `--no-editable`. The first dev deploy failed at init with
+`ModuleNotFoundError: No module named 'ar2p'` because `uv pip install --target` had installed `ar2p` as an editable
+`.pth` pointing at the build machine. Synth now fails if the bundle has an editable `.pth` or lacks
+`ar2p/__init__.py`.
+
+**Update (Dec 1, 2026, deployed dev):** the MCP function (Python 3.12 arm64, 512 MB, the 10 P0 tools) cold-started
+with Init Duration ~1545 ms and used 141 MB at most. `scripts/mcp_smoke.py` against the deployed URL passed (10 tools
+listed). That's under the 3 s threshold, so memory stays at 512 MB (Q-MCP-COLDSTART answered).

@@ -30,7 +30,7 @@ flowchart LR
   subgraph Core["AR2P platform (AWS, CDK)"]
     MCP["MCP server<br/>API GW + Lambda (Py)"]
     MW["Mandate web<br/>API GW + Lambda (Py)"]
-    MDB[("DynamoDB<br/>Mandates, Spends,<br/>Merchants, StoreRequests")]
+    MDB[("DynamoDB<br/>Mandates, Spends, Merchants,<br/>AgentCheckouts, StoreRequests,<br/>RateLimits, Approvals, Events")]
     SCH["Published schemas<br/>ar2p.dev"]
   end
   MER["UCP business<br/>(merchant, own Pey key)"]
@@ -169,8 +169,10 @@ sequenceDiagram
 |-------|----|----|----------------|
 | `Mandates` | `mandateId` (`mdt_…`) | — | `codeHash` (Argon2id), `codePrefix` (first 4 chars, GSI for lookup; absent until the code is revealed), `phoneEnc`†, `phoneMasked`, `ownerHash` (creating browser), `status` (`PENDING_VERIFICATION`/`ACTIVE`/`REVOKED`/`EXPIRED`), `rules` (JSON, [protocol](features/protocol.md) §3.2), `jws`, `version`, `lastApproval`, `createdAt`, `expiresAt`. Written only by the mandate web; the MCP server reads it |
 | `Spends` | `mandateId` | `spend#<spendId>` and one counter row per period: `cap#day#2026-12-06`, `cap#week#2026-W49`, `cap#month#2026-12` | spend rows: `ts`, `merchant`, `amountCentavos`, `state` (`RESERVED`/`CONFIRMED`/`RELEASED`), `expiresAt`, `periods`; counter rows: `used` = RESERVED + CONFIRMED centavos, updated in the same transaction as the spend with a `≤ cap` condition (PR #6) |
-| `Merchants` | `merchantId` (handler id) | — | `name`, `profileUrl`, `ucpEndpoint`, `handlerId`, `verified` |
-| `StoreRequests` | `requestId` (random, ≥ 128 bits) | — | `mandateId`, `storeId`, `status` (`PENDING`/`PUSH_SENT`/`APPROVED`/`DECLINED`/`EXPIRED`), `pushCount`, `peyTransactionId`, `createdAt`, `expiresAt` (TTL 24 h); GSI `byMandate` (mandateId, createdAt) |
+| `Merchants` | `merchantId` (handler id) | — | `name`, `profileUrl`, `ucpEndpoint`, `handlerId`, `url`, `verified` (written by `scripts/register_merchant.py`) |
+| `AgentCheckouts` | `checkoutId` (the merchant's) | — | one per cart made by `create_checkout`: `doc` (JSON record: store, `quoted_total`, state, attempt, spend id, UCP idempotency key, Action), `version` (conditional writes), `state` (`NEW`/`PAYING`/`AWAITING`/`PAID`/`EXPIRED`/`FAILED`/`CANCELED`), `mandateId` (set at the first claim; sparse GSI `byMandate`), TTL 30 d. MCP server only ([ADR 006](adr/006-one-payment-request-per-checkout.md)) |
+| `StoreRequests` | `requestId` (random, 192 bits) | — | `mandateId`, `storeId`, `storeName`, `status` (`PENDING`/`PUSH_SENT`/`APPROVED`/`DECLINED`/`EXPIRED`), `pushCount`, `createdAt`, `expiresAt` (24 h after creation), `ttl` (`expiresAt` + 7 d); GSI `byMandate` (mandateId, createdAt). Also one pointer item per (mandate, store), `requestId = active#<mandateId>#<storeId>` with `current` = the live request id, written in the same transaction so creates are idempotent |
+| `RateLimits` | `key` (the window is part of the key, e.g. `badcode#<prefix>#<window>`, `pay#<mandateId>#<day>`) | — | `n` (count), `ttl` (window end) |
 | `Approvals` | `approvalId` (= Pey `metadata.chargeId`) | — | one per platform $0.01 push: `doc` (`kind` verify/store/change, `status` CLAIMED/SENT/PAID/EXPIRED/FAILED, `txnId`, proposed rules for `change`), `version`, TTL 30 d; plus the item `counter#numref` (platform `numRef` counter). Mandate web only |
 | `Events` | `eventKey` (`pey#<webhook-id>`) | — | webhook dedupe lease (`ar2p.webhooks`), TTL 7 d. Mandate web only (platform key webhook) |
 
@@ -198,7 +200,10 @@ sequenceDiagram
 
 ## 8. Observability
 
-- Lambda Powertools (Python) for structured JSON logs, metrics and tracing. Phones masked, no codes, keys or CLABEs.
-- MCP server: per tool call, log the tool name, a hash of the mandate id, the store id, the reason code and the
-  latency. Metrics `PayRequested`, `PayRefused{reason}`, `PayCompleted`, `SecondsToPaid`.
-- Alarms: DLQ depth > 0 on any queue; Lambda errors on the MCP server and mandate web.
+- Now: structured JSON logs from stdlib `logging` with a whitelist formatter (`ar2p_mcp.deps.JsonFormatter`). Phones
+  masked, no codes, keys or CLABEs.
+- MCP server: per tool call, log the tool name, the store id, the reason code and the latency; refusals also log a
+  hash of the mandate id ([mcp-server](features/mcp-server.md) §9).
+- Planned: Lambda Powertools metrics and tracing (`PayRequested`, `PayRefused{reason}`, `PayCompleted`,
+  `SecondsToPaid`), the mandate hash on every tool-call log, and alarms (DLQ depth > 0 on any queue; Lambda errors on
+  the MCP server and mandate web).

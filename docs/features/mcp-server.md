@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Runtime spike S5 (stateless server on Lambda Web Adapter behind HTTP API, one stub tool): in PR #4 (`spike/s5-mcp-lambda`). P0 tools, widgets, platform profile: planned. Store-access tools (§4, ADR 004): planned. |
-| **Code** | `services/mcp/` (`src/ar2p_mcp/server.py`, `run.sh`), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` (PR #4) |
-| **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-COLDSTART |
+| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Widgets (§5), OAuth (S20), per-IP limits and metrics (§9): planned. |
+| **Code** | `services/mcp/` (`src/ar2p_mcp/`: `server.py`, `tools.py`, `service.py`, `payments.py`, `stores.py`, `dynamo.py`; [README](../../services/mcp/README.md)), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`, `scripts/mcp_agentic.py`, `scripts/register_merchant.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` |
+| **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [006](../adr/006-one-payment-request-per-checkout.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-REFUSAL-ISERROR, Q-UCP-FULFILLMENT, Q-UCP-ITEM-ID, Q-UCP-COMPLETE-FAIL, Q-RESERVATION-SWEEPER, Q-BAD-CODE-WINDOW |
 
 ## 1. Runtime
 
@@ -18,7 +18,11 @@
 - **Lambda Web Adapter** (decided in spike S5, PR #4): uvicorn runs the unchanged ASGI app, locally and on Lambda
   (`uvicorn ar2p_mcp.server:app`). Mangum was rejected: its per-invocation lifespan fails on warm invocations
   (`StreamableHTTPSessionManager .run() can only be called once per instance`). Packaging is a uv export + Linux arm64
-  wheels + precompiled `.pyc` (`unchecked-hash`), built by CDK local bundling without Docker.
+  wheels (`aarch64-manylinux_2_28`) + precompiled `.pyc` (`unchecked-hash`), built by CDK local bundling without
+  Docker. Workspace packages are installed `--no-editable`, and synth fails if the bundle has an editable `.pth` or
+  lacks `ar2p/__init__.py` (#9).
+- **Cold start** (deployed dev, Dec 1 2026; Python 3.12 arm64, 512 MB): Init Duration ~1545 ms, max memory used
+  141 MB. 512 MB stays (S05 update).
 - `GET /mcp` answers 405 in our middleware (stateless mode would otherwise open a never-ending SSE stream;
   Q-MCP-STATELESS-GET).
 - **Host allowlist:** `TransportSecuritySettings(allowed_hosts=[PLATFORM_HOST, PLATFORM_HOST+":*"])`. Without it,
@@ -34,7 +38,8 @@
     *"Mi código de ar2p es MDT-XXXX-XXXX"*.
   - Tools that touch money or the mandate require `mandate_code`.
   - The server looks up the mandate by `codePrefix` and verifies the Argon2id hash (constant time).
-  - Wrong codes are rate-limited (5 per 10 min per prefix, then a 15-min lock).
+  - Wrong codes are rate-limited: 5 failures per fixed 15-minute window per code prefix (`RateLimits`) return
+    `CODE_LOCKED` until the window ends (Q-BAD-CODE-WINDOW).
 - **Why this is acceptable.** The code only lets an agent *ask* for payments:
   - to the mandate's own verified phone
   - within its caps
@@ -72,22 +77,68 @@ Money tools get `destructiveHint: false, idempotentHint: false, openWorldHint: t
 confirm write tools will do so here, which is desirable.
 
 Every tool returns **structured content** (pydantic models give an output schema) plus a short text summary. Errors are
-returned as tool results with `isError: true` and a `reason` code. Don't raise opaque exceptions.
+returned as tool results with `isError: true` and a `reason` code. Don't raise opaque exceptions. A `pay_with_codi` or
+`resend_codi_request` result with status `refused` or `failed` is also `isError: true` (Q-MCP-REFUSAL-ISERROR).
+Unknown arguments (an injected `phone` or `amount`) are rejected by schema (`additionalProperties: false`).
 
 ### P0 tools
 
 | Tool | Kind | Input | Output (structured) | Notes |
 |------|------|-------|---------------------|-------|
 | `list_stores` | read | `{mandate_code?}` | `{stores: [{id, name, url, currency, handler_id, allowed?}]}` | Known UCP merchants with `dev.ar2p.codi_push`, from the `Merchants` table. With a valid `mandate_code`, each store has `allowed: bool` (in `merchants.allow`); without one, `allowed` is omitted. |
-| `search_products` | read | `{store_id: str, query: str, limit?: int≤10}` | `{products: [{id, title, variant_id, variant_title, price: {amount, currency}, image_url, available}]}` | Calls the merchant's UCP `POST /catalog/search`. Mark all text as untrusted, and strip HTML and markdown links. |
-| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, status, line_items, totals: [{type, display_text, amount}], currency, expires_at}` | Calls UCP `POST /checkout-sessions`. Renders the **cart widget**. Shipping is required for physical goods. |
+| `search_products` | read | `{store_id: str, query: str, limit?: int≤10}` | `{store_id, products: [{id, title, description?, variant_id, variant_title, price: {amount, currency, display}, image_url, available}]}` | Calls the merchant's UCP `POST /catalog/search`. Mark all text as untrusted, and strip HTML and markdown links. `description` is cleaned and capped at 300 chars. |
+| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. Renders the **cart widget** (planned). Shipping is required for physical goods. |
 | `update_checkout` | write (no money) | `{checkout_id, items?, shipping_address?}` | same as `create_checkout` | UCP `PUT /checkout-sessions/{id}` |
-| `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget**. When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
-| `get_checkout_status` | read | `{checkout_id}` | `{status: "awaiting_bank_approval" \| "paid" \| "expired" \| "failed" \| "canceled", order?: {name, id, url?}, seconds_left?}` | UCP `GET /checkout-sessions/{id}`. On `paid`, confirms the spend in the ledger. On `expired`, releases the reservation. |
+| `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{checkout_id, status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, message?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget** (planned). When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
+| `get_checkout_status` | read | `{checkout_id}` | `{checkout_id, status: "awaiting_bank_approval" \| "paid" \| "expired" \| "failed" \| "canceled", order?: {name, id, url?}, seconds_left?, message?}` | UCP `GET /checkout-sessions/{id}`. On `paid`, confirms the spend in the ledger. On `expired`, `failed` or `canceled`, releases the reservation. Before any `pay_with_codi`: `NOT_STARTED`. |
 | `resend_codi_request` | write (money request) | `{checkout_id, mandate_code}` | same as `pay_with_codi` | Only when the status is `expired`. Re-evaluates the mandate first. |
 | `get_spending_rules` | read | `{mandate_code?}` | `{status, limits, spent: {day, week, month}, remaining, stores, pending_store_requests: [{request_id, store_id, store_name, status, url, expires_at}], expires_at, edit_url}`, or `{create_url}` without a code | Amounts are formatted in MXN. `stores` is the allowlist; it's the only truth for "is this store allowed". |
 | `request_rules_change` | read | `{mandate_code?}` | `{url, message}` | **The agent never edits rules.** It gets a link that the user opens. |
 | `request_store_access` | write (no money) | `{store_id, mandate_code}` | `{request_id, url, message_es, status: "pending" \| "push_sent" \| "already_allowed", expires_at}` | Creates a pending store request (TTL 24 h) or returns the existing one for the same mandate and store (idempotent). Max 3 new requests per mandate per day (`RATE_LIMITED`). Unknown store → `STORE_UNKNOWN`. Never adds the store: the user approves a $0.01 push in their bank app ([mandate.md](mandate.md) §4). |
+
+### Reason codes
+
+Besides the mandate reasons of [protocol.md](protocol.md) §3.6 (`MANDATE_NOT_FOUND`, `MANDATE_NOT_ACTIVE`,
+`MANDATE_EXPIRED`, `CURRENCY_MISMATCH`, `MERCHANT_NOT_ALLOWED`, `HANDLER_NOT_ALLOWED`, `OVER_PER_PURCHASE`,
+`OVER_PER_DAY`, `OVER_PER_WEEK`, `OVER_PER_MONTH`, `RATE_LIMITED`), the tools return these `reason` codes:
+
+| Reason | When |
+|--------|------|
+| `CODE_LOCKED` | Too many wrong mandate codes for this prefix (§2) |
+| `STORE_UNKNOWN` | `store_id` isn't a verified store from `list_stores` |
+| `STORE_NO_CODI` | The checkout doesn't offer `dev.ar2p.codi_push` with the registered store's handler id |
+| `CHECKOUT_UNKNOWN` | `checkout_id` wasn't created by `create_checkout` on this server |
+| `CHECKOUT_IN_USE` | The checkout is being paid under another mandate |
+| `CHECKOUT_LOCKED` | `update_checkout` after a payment request was sent |
+| `CHECKOUT_NOT_READY` | The merchant's checkout isn't `ready_for_complete` (its messages are returned as `notes`) |
+| `CHECKOUT_CANCELED` | The merchant canceled the checkout |
+| `CONFLICT` | `update_checkout` lost a race with another write; check the status and retry |
+| `PRICE_CHANGED` | The merchant's total differs from the total last shown; `new_total` is returned and no request is sent |
+| `OVER_MERCHANT_MAX` | The total is above the handler's `max_amount` |
+| `ALREADY_PAID` | `pay_with_codi` on a paid checkout |
+| `IN_PROGRESS` | A request for this checkout is being sent; poll `get_checkout_status` |
+| `REQUEST_EXPIRED` | `pay_with_codi` after the request expired; ask the user, then `resend_codi_request` |
+| `NOT_EXPIRED` | `resend_codi_request` while the request isn't expired |
+| `NOT_STARTED` | `get_checkout_status` before any `pay_with_codi` |
+| `OUTCOME_UNKNOWN` | `complete` timed out or got a 5xx; a push may be out. Never re-sent; `get_checkout_status` reconciles |
+| `MERCHANT_REFUSED` | The merchant rejected `complete` (status `failed`; the reservation is released) |
+| `MERCHANT_UNAVAILABLE` | The merchant didn't answer a read |
+| `MERCHANT_ERROR` | The merchant refused a cart write or returned an inconsistent checkout |
+| `TRY_AGAIN` | The spend reservation failed; nothing was sent |
+| `INTERNAL` | Anything unexpected; nothing was paid |
+
+### Acceptance criteria (P0 tools)
+
+The per-story criteria are in [user-stories.md](../user-stories.md) (US-01 to US-11). These hold across stories:
+
+- **Retries.** A second `pay_with_codi` for the same checkout (sequential or 5 in parallel) returns the same Action or
+  `IN_PROGRESS`, never a second `complete`. A `complete` that times out returns `OUTCOME_UNKNOWN` and is never re-sent;
+  `get_checkout_status` reconciles it from the merchant ([ADR 006](../adr/006-one-payment-request-per-checkout.md)).
+- **Price.** If the merchant's total differs from the total `create_checkout`/`update_checkout` showed,
+  `pay_with_codi` refuses `PRICE_CHANGED` with the new total and stores it; the next call (after the user saw it)
+  proceeds.
+- **Never "paid" falsely.** `paid` only when the merchant returns `completed` with an `order`. Every other status
+  says "NOT paid" in its `message`, and every `pay_with_codi` text summary says "NOT paid".
 
 ### P1/P2 tools
 
@@ -122,38 +173,39 @@ per the instructions (Q-MCP-APPS). Don't fetch our API directly from the iframe 
 
 When the client doesn't support apps, `client_supports_apps(ctx)` is false, so return text only.
 
-## 6. Server-side flow for `pay_with_codi` (pseudo)
+## 6. Server-side flow for `pay_with_codi`
 
-```python
-@apps.tool(resource_uri="ui://ar2p/pay.html", annotations=MONEY)
-async def pay_with_codi(checkout_id: str, mandate_code: str, ctx: Context) -> PayResult:
-    m = mandates.verify_code(mandate_code)  # MANDATE_NOT_FOUND / rate limit
-    co = await ucp.get_checkout(checkout_id)  # authoritative totals from merchant
-    req = PurchaseRequest(merchant=co.handler_id, handler=NS_CODI, amount=co.total, currency=co.currency)
-    decision = evaluate(m, ledger.entries(m.id), req, now_mx())
-    if not decision.allow:
-        add_url = (
-            store_requests.get_or_create(m, co.handler_id).url
-            if decision.reason == MERCHANT_NOT_ALLOWED
-            else None
-        )
-        return PayResult.refused(decision.reason, rules_url=edit_url(m), add_store_url=add_url)
-    with ledger.reserve(m.id, checkout_id, co.total, ttl=co.handler_config.request_expiration_seconds + 120):
-        auth = jws.sign_purchase(m, co)  # protocol.md §3.5
-        instrument = codi_phone_instrument(co.handler_id, m.phone)  # phone decrypted only here
-        res = await ucp.complete(checkout_id, instrument, auth)  # → complete_in_progress + Action
-    return PayResult.awaiting(res.action)
+`services/mcp/src/ar2p_mcp/payments.py`; idempotency per [ADR 006](../adr/006-one-payment-request-per-checkout.md).
+
+```
+pay_with_codi(checkout_id, mandate_code)
+  record = AgentCheckouts[checkout_id]            # only carts made by create_checkout; retries replay here
+  mandate = verify code (Argon2; 5 wrong per 15-min window per prefix)
+  co = merchant GET /checkout-sessions/{id}       # authoritative total, handler id, binding
+  total != quoted_total -> PRICE_CHANGED          # the user sees the new total first
+  reconcile this mandate's expired requests       # an abandoned request stops holding the cap
+  evaluate(mandate, ledger, request) -> refusal?  # no complete, no Pey
+  ≤ 10 requests per mandate per Mexico City day   # else RATE_LIMITED
+  claim record NEW|FAILED|EXPIRED -> PAYING (version-conditional)  # concurrent callers lose here
+  spends.reserve(spend_id = checkout#attempt)
+  phone = KMS-decrypt(mandate.phoneEnc); check phone_binding
+  complete(instrument, JWS) with Idempotency-Key  -> AWAITING + Action | FAILED + release | timeout: keep claim
+get_checkout_status: merchant GET -> paid (confirm spend) | expired/failed/canceled (release) | awaiting
 ```
 
-A refusal never calls the merchant or Pey.
+A refusal never calls the merchant's `complete` or Pey. It does read the checkout first (`GET`), because the total
+and handler come only from the merchant.
 
 ## 7. Merchant registry
 
-- The `Merchants` table holds `{id: handler_id, name, ucpEndpoint, profileUrl}`.
-- Merchant apps register a shop that enables agent sales by calling a **platform registration endpoint** with a
-  signed request (planned). Until then, a maintainer adds rows with a CLI script.
-- The MCP server fetches each merchant profile and caches it for 5 min. It refuses a merchant whose profile doesn't
-  advertise `dev.ar2p.codi_push` or `dev.ar2p.codi_approval`.
+- The `Merchants` table holds `{merchantId (= handler id), handlerId, name, ucpEndpoint, profileUrl, url?, verified}`.
+  `list_stores` and every tool show only `verified` stores.
+- A maintainer adds or updates a store with `scripts/register_merchant.py`. It trusts only the store's UCP profile:
+  the store is written `verified` only if the profile advertises `dev.ar2p.codi_push` with that handler id and exactly
+  one https REST `dev.ucp.shopping` endpoint, and the endpoint is taken from the profile, never typed by hand.
+- At checkout time the server also checks that the merchant's checkout offers `dev.ar2p.codi_push` with the
+  registered handler id (`STORE_NO_CODI` otherwise).
+- Planned: a **platform registration endpoint** that merchant apps call with a signed request.
 
 ## 8. Platform profile
 
@@ -167,11 +219,13 @@ The UCP platform profile is served at `https://{PLATFORM_HOST}/.well-known/ucp`,
 
 ## 9. Observability and limits
 
-- Log per tool call: the tool name, a hash of the mandate id, the store id, the reason code and the latency. Never log
-  the code, phone or address.
-- Global limits: 60 tool calls per minute per IP (API Gateway throttling plus an in-app token bucket), and ≤ 10
-  `pay_with_codi` calls per day per mandate.
-- Metrics: `PayRequested`, `PayRefused{reason}`, `PayCompleted`, `SecondsToPaid`, `StoreAccessRequested`,
+- Log per tool call (JSON, `event: tool.call`): the tool name, the store id, the reason code (or status) and the
+  latency. Refusals also log a hash of the mandate id; the per-call log doesn't yet. Never log the code, phone or
+  address.
+- Limits now: stage-wide API Gateway throttling (10 rps, burst 20); ≤ 10 payment requests per mandate per Mexico City
+  day (`RATE_LIMITED`); ≤ 3 new store requests per mandate per day; the wrong-code limit (§2).
+- Planned: 60 tool calls per minute per IP (WAF or an in-app token bucket), the mandate hash on every tool-call log,
+  and metrics `PayRequested`, `PayRefused{reason}`, `PayCompleted`, `SecondsToPaid`, `StoreAccessRequested`,
   `StoreAccessApproved`.
 
 ## 10. Setup in MCP clients
@@ -183,7 +237,7 @@ before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
 - **ChatGPT**: Plugins → "Add custom MCP server" → URL → "No authentication". Renders MCP Apps widgets
   (`_meta.ui.resourceUri`). Write tools ask the user to confirm.
 - **Cursor, Claude Code, MCP Inspector**: work as plain MCP clients (no widgets).
-- Local: the same ASGI app under uvicorn (`services/mcp/run.sh`), driven by `scripts/mcp_smoke.py` (PR #4).
+- Local: the same ASGI app under uvicorn (`services/mcp/run.sh`), driven by `scripts/mcp_smoke.py`.
 
 ## Edge cases
 
@@ -196,9 +250,21 @@ before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
 
 ## Tests
 
-- PR #4: `services/mcp/tests/test_server.py` (official client lists and calls a tool; wrong host → 421, even with the
-  platform host as a suffix; any `Origin` → 403; `GET /mcp` → 405; tool description says when not to use it;
-  instructions name the P0 flow, so the §3 text change updates that test), `infra/tests/test_platform_stack.py`.
-- Planned: tool-description lint (each says when *not* to use it; `pay_with_codi` says the user approves in the bank
-  app; the `instructions` text contains the store-access rule), scripted MCP client scenarios E5 to E9, E13 and the
-  red-team prompts in [reference/testing.md](../reference/testing.md) §4.
+- `services/mcp/tests/test_server.py`: the official client lists and calls tools; wrong host → 421, even with the
+  platform host as a suffix; any `Origin` → 403; `GET /mcp` → 405; the `instructions` name the P0 flow.
+- `test_pay.py`: happy path (push phone and amount asserted); retry replay; 5 concurrent pays → 1 `complete`; over
+  per-purchase and over-day; revoked; injected args; price change; expiry → release → resend once; status never
+  "paid" early; `complete` timeout → no second push; abandoned request releases its reservation.
+- `test_tools.py`: tool contract (names, annotations, "Do not" in every description, no phone or amount property in
+  any input schema, `additionalProperties: false`, output schemas), store access idempotency and rate limit,
+  spending rules, rules link. `test_properties.py`: hypothesis over hostile extra args and merchant prices.
+- `test_contract.py`: requests and fake-merchant responses validate against the vendored UCP 2026-08-25 schemas and
+  our schemas. `test_stores.py`: one contract run against memory and DynamoDB Local (conditional saves under a
+  thread race, store request idempotency, limiter window). `test_register_merchant.py`: the profile checks of §7.
+- `infra/tests/test_platform_stack.py`: KMS key specs and grants, tables match `scripts/local_tables.py`, prod
+  RETAIN + PITR, `Mandates` read-only for the MCP role, no IAM `*`.
+- `scripts/mcp_agentic.py`: the real server over HTTP with two fake UCP merchants, the Pey simulator and DynamoDB
+  Local (steps in `services/mcp/README.md`). `scripts/mcp_smoke.py`: the 10 tools listed in both protocol eras,
+  locally or against a deployed URL.
+- Planned: scripted scenarios E5 to E9, E13 and the red-team prompts in
+  [reference/testing.md](../reference/testing.md) §4 against a deployed stage.

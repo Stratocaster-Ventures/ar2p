@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Engine, spend store and codes: shipped (#6). Mandate web pages, phone verification, `Mandates` writes and JWS signing, edits (§5, [ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md)) and store approval (§4): in PR (`feat/mandate-web`). |
+| **Status** | Engine, spend store and codes (#6), and the mandate web pages, phone verification, `Mandates` writes and JWS signing, edits (§5, [ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md)) and store approval (§4) (#10): shipped (2026-12-01). |
 | **Code** | `packages/py/ar2p/src/ar2p/mandate/` (`engine.py`, `spends.py`, `codes.py`, `README.md`); `services/mandate_web/` (pages, flows; [README](../../services/mandate_web/README.md) has routes, state machine and design tokens) |
 | **Related** | [protocol.md](protocol.md) §3 (document, signing, evaluation table); [mcp-server.md](mcp-server.md); ADRs [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [007](../adr/007-widening-a-mandate-needs-bank-approval.md); stories US-02, US-03, US-05, US-06, US-07 to US-11, US-15; Q-MANDATE-CODE-LEN, Q-SPENDS-MODEL, Q-LATE-PAID, Q-PEY-KEYS, Q-STORE-ADD-CONCEPT |
 

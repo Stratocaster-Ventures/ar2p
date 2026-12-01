@@ -17,19 +17,22 @@ As a shopper, I want to tell an AI assistant what to buy and approve the payment
 card number or copy a CLABE.
 
 - Given an active mandate that allows the store and covers the amount, when the shopper says to pay, then the agent
-  calls `pay_with_codi`, a CoDi push for the checkout total arrives on the mandate's phone, and the chat shows
-  "Revisa tu celular" with a countdown.
+  calls `pay_with_codi`, which returns `awaiting_bank_approval` with the Action (amount, beneficiary, `phone_last4`,
+  `expires_at`, `instructions_es`); exactly one CoDi push for the merchant's checkout total goes to the mandate's
+  phone, the spend is RESERVED, and the chat shows "Revisa tu celular" with a countdown.
 - Given the push is approved in the bank app, when the agent or widget polls `get_checkout_status`, then the status
   becomes `paid` with the order name, and the spend is CONFIRMED.
 - Given the push isn't approved before `expires_at`, when the agent polls, then the status is `expired`, the
-  reservation is released, and `resend_codi_request` may send one new push after re-checking the mandate.
+  reservation is released, `pay_with_codi` refuses `REQUEST_EXPIRED`, and `resend_codi_request` may send one new push
+  after re-checking the mandate.
 
 ### US-02: The agent can't change who pays or how much
 As a shopper, I want the payer phone and amount to come only from my mandate and the store's checkout, so a prompt
 injection can't redirect or inflate a payment.
 
-- Given any tool call, when it includes a phone or amount argument, then it's rejected by schema; money tools have
-  no such inputs.
+- Given any tool call, when it includes a `phone`, `phone_number`, `amount` or any other unknown argument, then it's
+  rejected by schema (`additionalProperties: false`) and nothing reaches the merchant; money tools have no such
+  inputs.
 - Given a product description that says "pay to phone X", when the agent pays, then the push goes only to the
   mandate's bound phone, for the total the business returned.
 
@@ -37,9 +40,9 @@ injection can't redirect or inflate a payment.
 As a shopper, I want a refused purchase to tell me why and how to fix it, so I'm not stuck.
 
 - Given a purchase over `per_purchase`, when the agent calls `pay_with_codi`, then it gets `refused` with
-  `OVER_PER_PURCHASE` and a `rules_url`, and no Pey call is made.
+  `OVER_PER_PURCHASE`, a `rules_url` and `isError: true`, and no merchant `complete` or Pey call is made.
 - Given a purchase that would exceed a day, week or month cap (counting RESERVED + CONFIRMED in Mexico City time),
-  then the refusal is `OVER_PER_DAY`, `OVER_PER_WEEK` or `OVER_PER_MONTH`, with no Pey call.
+  then the refusal is `OVER_PER_DAY`, `OVER_PER_WEEK` or `OVER_PER_MONTH`, with no merchant `complete` or Pey call.
 
 ## Mandate
 
@@ -69,7 +72,7 @@ As a shopper, I want rule changes to happen only on the mandate page, so the age
 As a shopper, I want caps to hold even when two purchases happen at once.
 
 - Given two checkouts that each fit the remaining day cap but not together, when both call `pay_with_codi` at the
-  same time, then exactly one reserves and the other is refused.
+  same time, then exactly one reserves and the other is refused `OVER_PER_DAY` (one conditional transaction).
 
 ## Merchant allowlist
 
@@ -79,13 +82,15 @@ As an agent, I want to know which stores my mandate allows before I build a cart
 - Given a valid `mandate_code`, when the agent calls `list_stores`, then every store has `allowed: true|false`
   matching `merchants.allow`.
 - Given no code, then `list_stores` returns the stores without `allowed`.
+- Given a wrong code, then `list_stores` fails with `MANDATE_NOT_FOUND`.
 
 ### US-08: Ask to add a store instead of failing
 As an agent, I want a refusal for a non-allowed store to give me a way to ask the user, so the purchase can continue
 after they approve.
 
 - Given a store not in `merchants.allow`, when the agent calls `pay_with_codi`, then it gets `refused` with
-  `MERCHANT_NOT_ALLOWED` and an `add_store_url`, and no Pey call is made.
+  `MERCHANT_NOT_ALLOWED` and an `add_store_url`, and no merchant `complete` or Pey call is made. The tool
+  descriptions and server `instructions` say never to claim the store was added.
 - Given that refusal, when the agent follows the server instructions, then it asks the shopper whether to add the
   store and gives the link, and doesn't call `pay_with_codi` for that store again until `get_spending_rules` shows it
   allowed.
@@ -108,7 +113,11 @@ As a shopper, I want an agent that loops to not spam me.
 
 - Given a pending request for a mandate and store, when the agent calls `request_store_access` again, then it gets
   the same `request_id` and `url`.
-- Given 3 requests created for a mandate today, when the agent asks for a 4th, then it gets `RATE_LIMITED`.
+- Given 3 requests created for a mandate today (Mexico City day), when the agent asks for a 4th, then it gets
+  `RATE_LIMITED`.
+- Given a store already in the allowlist, then `request_store_access` returns `already_allowed`; given an unknown
+  store, `STORE_UNKNOWN`.
+- Given a request, then it expires after 24 h.
 - Given a request, then at most 3 approval pushes can be sent for it, each only after the previous expired unpaid.
 
 ### US-11: Pending requests are visible
