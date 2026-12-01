@@ -22,7 +22,7 @@
   "properties": {
     "iss": { "type": "string", "format": "uri" },
     "aud": { "type": "string", "minLength": 1, "description": "The business's codi_push handler instance id." },
-    "sub": { "type": "string", "pattern": "^mdt_[0-9A-Za-z]+$", "description": "Mandate id." },
+    "sub": { "type": "string", "pattern": "^mdt_[0-9A-Za-z]+(?!\\n)$", "description": "Mandate id." },
     "jti": { "type": "string", "minLength": 1, "description": "Unique per authorization; the business rejects a replay." },
     "iat": { "type": "integer" },
     "exp": { "type": "integer", "description": "exp - iat MUST be at most 600 seconds." },
