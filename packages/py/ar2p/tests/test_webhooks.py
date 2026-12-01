@@ -12,6 +12,7 @@ from standardwebhooks.webhooks import Webhook
 from ar2p.webhooks import (
     DynamoDedupeStore,
     InMemoryDedupeStore,
+    Outcome,
     PnPaymentReceived,
     QrPaymentReceived,
     WebhookError,
@@ -150,25 +151,79 @@ def test_signature_failure_log_never_contains_the_secret(caplog: pytest.LogCaptu
     assert secret not in logged and secret.removeprefix("whsec_") not in logged
 
 
+def test_amount_never_passes_through_float() -> None:
+    # 9007199254740993.01 has no exact float; via f64 it would come back as ...992.
+    secret = new_secret()
+    body = raw(PN_BODY).replace(b'"amount": 150.1', b'"amount": 9007199254740993.01')
+    assert b"9007199254740993.01" in body
+    event = verify_and_parse(secret, body, signed(secret, body)).event
+    assert event is not None
+    assert event.amount == Decimal("9007199254740993.01")
+
+
+def test_two_decimal_amount_is_exact() -> None:
+    secret = new_secret()
+    body = raw(PN_BODY).replace(b'"amount": 150.1', b'"amount": 0.29')
+    event = verify_and_parse(secret, body, signed(secret, body)).event
+    assert event is not None
+    assert event.amount == Decimal("0.29")
+    assert str(event.amount) == "0.29"
+
+
 # ---- dedupe ---------------------------------------------------------------------------------------------
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _crash() -> None:
+    raise RuntimeError("queue down")
 
 
 def test_same_webhook_twice_has_one_effect() -> None:
     store, effects = InMemoryDedupeStore(), []
-    assert process_once(store, "msg_1", lambda: effects.append(1)) is True
-    assert process_once(store, "msg_1", lambda: effects.append(1)) is False
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.DUPLICATE
     assert effects == [1]
 
 
 def test_failed_effect_releases_the_claim_so_redelivery_retries() -> None:
     store, effects = InMemoryDedupeStore(), []
-
-    def boom() -> None:
-        raise RuntimeError("queue down")
-
     with pytest.raises(RuntimeError):
-        process_once(store, "msg_1", boom)
-    assert process_once(store, "msg_1", lambda: effects.append(1)) is True
+        process_once(store, "msg_1", _crash)
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert effects == [1]
+
+
+class CrashingReleaseStore(InMemoryDedupeStore):
+    """A process that dies mid-effect: its release never lands, so only the lease can free the claim."""
+
+    def release(self, key: str) -> None:
+        raise ConnectionError("lambda died / DynamoDB unreachable")
+
+
+def test_release_failure_is_logged_and_original_error_propagates(caplog: pytest.LogCaptureFixture) -> None:
+    store = CrashingReleaseStore(clock=Clock())
+    with pytest.raises(RuntimeError, match="queue down"):
+        process_once(store, "msg_1", _crash)
+    assert any(getattr(r, "event", None) == "webhook.release_failed" for r in caplog.records)
+
+
+def test_crash_mid_effect_is_in_flight_within_lease_and_reprocessed_after() -> None:
+    clock, effects = Clock(), []
+    store = CrashingReleaseStore(lease_seconds=60, clock=clock)
+    with pytest.raises(RuntimeError):
+        process_once(store, "msg_1", _crash)
+    clock.now += 30
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.IN_FLIGHT
+    clock.now += 31
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert process_once(store, "msg_1", lambda: effects.append(1)) is Outcome.DUPLICATE
     assert effects == [1]
 
 
@@ -181,10 +236,13 @@ def _dynamodb_local_up() -> bool:
 
 
 @pytest.fixture
-def dynamo_store():  # type: ignore[no-untyped-def]
+def dynamo():  # type: ignore[no-untyped-def]
     if not _dynamodb_local_up():
+        if os.environ.get("CI"):
+            pytest.fail("DynamoDB Local must run in CI (service on localhost:8000)")
         pytest.skip("DynamoDB Local not reachable on localhost:8000 (run `make up`)")
-    boto3 = pytest.importorskip("boto3")
+    import boto3
+
     # DynamoDB Local ignores credentials; these are obviously fake placeholders.
     client = boto3.client(
         "dynamodb",
@@ -200,22 +258,45 @@ def dynamo_store():  # type: ignore[no-untyped-def]
         AttributeDefinitions=[{"AttributeName": "eventKey", "AttributeType": "S"}],
         BillingMode="PAY_PER_REQUEST",
     )
-    yield DynamoDedupeStore(client, table), client, table
+    yield client, table
     client.delete_table(TableName=table)
 
 
-def test_dynamo_store_dedupes_with_conditional_put(dynamo_store) -> None:  # type: ignore[no-untyped-def]
-    store, client, table = dynamo_store
-    effects: list[int] = []
-    assert process_once(store, "msg_dyn", lambda: effects.append(1)) is True
-    assert process_once(store, "msg_dyn", lambda: effects.append(1)) is False
+def test_dynamo_store_dedupes_with_conditional_put(dynamo) -> None:  # type: ignore[no-untyped-def]
+    client, table = dynamo
+    store, effects = DynamoDedupeStore(client, table), []
+    assert process_once(store, "msg_dyn", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert process_once(store, "msg_dyn", lambda: effects.append(1)) is Outcome.DUPLICATE
     assert effects == [1]
     item = client.get_item(TableName=table, Key={"eventKey": {"S": "pey#msg_dyn"}})["Item"]
+    assert item["state"]["S"] == "DONE"
     assert int(item["ttl"]["N"]) - int(item["receivedAt"]["N"]) == 7 * 24 * 3600
 
 
-def test_dynamo_store_release_allows_retry(dynamo_store) -> None:  # type: ignore[no-untyped-def]
-    store, _, _ = dynamo_store
-    assert store.claim("pey#msg_rel") is True
-    store.release("pey#msg_rel")
-    assert store.claim("pey#msg_rel") is True
+class CrashingDynamoStore(DynamoDedupeStore):
+    def release(self, key: str) -> None:
+        raise ConnectionError("lambda died")
+
+
+def test_dynamo_crash_mid_effect_uses_lease(dynamo) -> None:  # type: ignore[no-untyped-def]
+    client, table = dynamo
+    clock, effects = Clock(), []
+    crashed = CrashingDynamoStore(client, table, lease_seconds=60, clock=clock)
+    with pytest.raises(RuntimeError):
+        process_once(crashed, "msg_crash", _crash)
+    store = DynamoDedupeStore(client, table, lease_seconds=60, clock=clock)
+    clock.now += 30
+    assert process_once(store, "msg_crash", lambda: effects.append(1)) is Outcome.IN_FLIGHT
+    clock.now += 31
+    assert process_once(store, "msg_crash", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert process_once(store, "msg_crash", lambda: effects.append(1)) is Outcome.DUPLICATE
+    assert effects == [1]
+
+
+def test_dynamo_failed_effect_release_allows_immediate_retry(dynamo) -> None:  # type: ignore[no-untyped-def]
+    client, table = dynamo
+    store, effects = DynamoDedupeStore(client, table), []
+    with pytest.raises(RuntimeError):
+        process_once(store, "msg_rel", _crash)
+    assert process_once(store, "msg_rel", lambda: effects.append(1)) is Outcome.PROCESSED
+    assert effects == [1]

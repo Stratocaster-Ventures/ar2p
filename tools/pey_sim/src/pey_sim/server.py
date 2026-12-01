@@ -50,7 +50,7 @@ def _log(message: str, event: str, **context: Any) -> None:
 @dataclass
 class Config:
     webhook_url: str | None = None
-    webhook_secret: str = field(default_factory=lambda: "whsec_" + secrets.token_urlsafe(24))
+    webhook_secret: str = field(default_factory=lambda: "whsec_" + secrets.token_urlsafe(24), repr=False)
     pay_after: float = 3.0  # seconds until a payable request is paid
     slow_seconds: float = 15.0  # how long knob 0006 stalls its first response (longer than a client timeout)
 

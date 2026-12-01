@@ -285,3 +285,9 @@ def test_responses_match_openapi_schemas(env: Env) -> None:
     jsonschema.validate(env.push("0005").json(), _schema("/codi/pn", "post", 503))
     missing = env.client.get("/transaction/01NOTATRANSACTION000000000").json()
     jsonschema.validate(missing, _schema("/transaction/{id}", "get", 404))
+
+
+def test_config_repr_hides_webhook_secret() -> None:
+    secret = "whsec_" + base64.b64encode(secrets.token_bytes(24)).decode()
+    assert "whsec_" not in repr(Config(webhook_secret=secret))
+    assert "whsec_" not in repr(Config())
