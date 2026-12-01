@@ -46,4 +46,4 @@ on the default. Add new ones in the same PR that hits them.
 
 | ID | Question | How we answer | Default until answered |
 |----|----------|---------------|------------------------|
-| Q-REGION | `us-east-1` or `mx-central-1`? A Mexico region helps latency and data residency, if Lambda, HTTP API, DynamoDB, EventBridge Scheduler, SQS, KMS and Secrets Manager are all available there. | `aws ssm get-parameters-by-path --path /aws/service/global-infrastructure/regions/mx-central-1/services` | `us-east-1`. |
+| Q-REGION | `us-east-1` or `mx-central-1`? A Mexico region helps latency and data residency, if Lambda, HTTP API, DynamoDB, EventBridge Scheduler, SQS, KMS and Secrets Manager are all available there. | `aws ssm get-parameters-by-path --path /aws/service/global-infrastructure/regions/mx-central-1/services` | **Decided Dec 1: `us-east-2`.** The AWS project uses the new AWS experience, which fixes one Region per project (us-east-2). All our services are on its free plan; cross-Region features are not. |

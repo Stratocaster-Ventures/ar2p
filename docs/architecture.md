@@ -189,7 +189,7 @@ sequenceDiagram
 | `dev` | deployed CDK stack | simulator by default; live **only** via the live-test script with $0.01 to `CODI_TEST_PHONE` |
 | `prod` | public platform | live |
 
-- One AWS account, region `us-east-1` until Q-REGION is answered. AWS budget alarm.
+- One AWS account, region `us-east-2` (Q-REGION, decided Dec 1), CLI profile `ar2p`. AWS budget alarm.
 - Custom domain optional; otherwise the API Gateway default URL.
 - CI (GitHub Actions): lint, type checks, unit and contract tests, `cdk synth`, gitleaks. Deploys are manual
   (`cdk deploy`) by a maintainer.
