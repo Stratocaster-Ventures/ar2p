@@ -1,0 +1,29 @@
+[project]
+name = "ar2p-mandate-web"
+version = "0.0.0"
+description = "AR2P mandate web pages: create, verify, edit and revoke a spending mandate; approve stores"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+  "ar2p",
+  "ar2p-mcp",  # shares the Mandates/StoreRequests/RateLimits record shapes and stores (one source of truth)
+  "boto3>=1.35",
+  "httpx>=0.27",
+  "jinja2>=3.1",
+  "pydantic>=2.9",
+  "python-multipart>=0.0.9",
+  "standardwebhooks>=1.0",
+  "starlette>=0.40",
+  "uvicorn>=0.30",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ar2p_mandate_web"]
+
+[tool.uv.sources]
+ar2p = { workspace = true }
+ar2p-mcp = { workspace = true }

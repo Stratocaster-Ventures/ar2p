@@ -238,6 +238,21 @@ class MemoryStoreRequests:
         """Test helper standing in for the mandate web (it owns status changes)."""
         self._rows[request_id] = self._rows[request_id].model_copy(update={"status": status})
 
+    def get(self, request_id: str) -> StoreRequest | None:
+        return self._rows.get(request_id)
+
+    def transition(
+        self, cur: StoreRequest, status: StoreRequestStatus, push_count: int
+    ) -> StoreRequest | None:
+        """Mandate web: write `status`/`push_count` only if the row still has `cur`'s; else None."""
+        with self._lock:
+            row = self._rows.get(cur.request_id)
+            if row is None or (row.status, row.push_count) != (cur.status, cur.push_count):
+                return None
+            new = row.model_copy(update={"status": status, "push_count": push_count})
+            self._rows[cur.request_id] = new
+            return new
+
 
 class MemoryLimiter:
     def __init__(self) -> None:

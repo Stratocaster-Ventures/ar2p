@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["packages/py/ar2p", "services/mcp", "infra", "tools/pey_sim"]
+members = ["packages/py/ar2p", "services/mcp", "services/mandate_web", "infra", "tools/pey_sim"]
 
 [tool.uv.sources]
 ar2p = { workspace = true }
@@ -36,6 +36,8 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106"]
+"scripts/mandate_web_e2e.py" = ["E501"]  # scenario evidence strings
+"services/mandate_web/tests/**" = ["S105", "S106", "E501", "F401", "F811"]  # long asserts; `world` fixture imported
 # Prose the model reads (tool descriptions, server instructions quoted word for word from the spec).
 "services/mcp/src/ar2p_mcp/tools.py" = ["E501"]
 "services/mcp/src/ar2p_mcp/server.py" = ["E501"]
@@ -43,11 +45,18 @@ ignore = ["S101"]  # assert is fine in tests
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["ar2p", "ar2p_mcp", "pey_sim"]
-mypy_path = "packages/py/ar2p/src:services/mcp/src:tools/pey_sim/src"
+packages = ["ar2p", "ar2p_mcp", "ar2p_mandate_web", "pey_sim"]
+mypy_path = "packages/py/ar2p/src:services/mcp/src:services/mandate_web/src:tools/pey_sim/src"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py/ar2p/tests", "services/mcp/tests", "infra/tests", "spec/tests", "tools/pey_sim/tests"]
+testpaths = [
+  "packages/py/ar2p/tests",
+  "services/mcp/tests",
+  "services/mandate_web/tests",
+  "infra/tests",
+  "spec/tests",
+  "tools/pey_sim/tests",
+]
 pythonpath = ["infra", "scripts"]
 addopts = "-q --strict-markers"
 markers = [
@@ -58,4 +67,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff.lint.isort]
-known-first-party = ["ar2p", "ar2p_infra", "ar2p_mcp", "pey_sim"]
+known-first-party = ["ar2p", "ar2p_infra", "ar2p_mandate_web", "ar2p_mcp", "pey_sim"]

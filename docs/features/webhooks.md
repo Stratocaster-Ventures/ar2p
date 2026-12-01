@@ -40,12 +40,15 @@ Pey signs webhooks with Standard Webhooks and documents no retry policy, so hand
 - Matching a payment to our record is the caller's job: find it by `transactionId`, then assert
   `externalMetadata.chargeId`, `amount` and `apiKeyId` match. A mismatch never marks paid.
 
-### Platform webhook (planned)
+### Platform webhook (`POST /webhooks/pey/platform`, mandate web)
 
-The platform's own key (phone verification and store approval) gets one webhook endpoint in the mandate web service.
-It routes by `metadata.externalMetadata.chargeId` to the verification or the store request, then applies the
-transition in [mandate.md](mandate.md). If the platform key can't have its own webhook (Q-PEY-KEYS), polling
-`GET /transaction/{id}` is the only path.
+The platform's own key (phone verification, store approval, widening edits) has one endpoint in the mandate web
+service. It verifies the Standard Webhooks signature (secret in Secrets Manager `/{stage}/ar2p/pey-webhook-secret`),
+handles only `codi.pn.payment_received`, finds the push by `metadata.externalMetadata.chargeId` (= `Approvals`
+`approvalId`), and runs the effect through `process_once` (table `Events`). The effect checks amount = 0.01 and the
+transaction id, then applies the transition in [mandate.md](mandate.md) with a conditional write, so a redelivery or a
+different `webhook-id` for the same payment applies once. Unknown `chargeId` → 200 "ignored"; bad signature → 400. If
+the platform key can't have its own webhook (Q-PEY-KEYS), the pages' poll of `GET /transaction/{id}` settles it.
 
 ### Pey simulator (test double, `tools/pey_sim`)
 

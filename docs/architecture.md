@@ -13,7 +13,7 @@ Protocol details are in [features/protocol.md](features/protocol.md); decisions 
 packages/py/ar2p/        pip package: Pey client, money/phone, mandate engine, webhooks
 packages/ts/sdk/         @ar2p/sdk (planned): schema types, validators, mandate evaluator, UCP client
 services/mcp/            MCP server (Lambda)
-services/mandate_web/    mandate pages (Lambda, server-rendered HTML) (planned)
+services/mandate_web/    mandate pages + platform Pey webhook (Lambda, server-rendered HTML)
 spec/                    handler + mandate JSON Schemas, shared test vectors, pinned pey-openapi.json
 tools/pey_sim/           Pey simulator (test double)
 infra/                   CDK (Python) stack AR2PPlatform-{stage}
@@ -167,10 +167,12 @@ sequenceDiagram
 
 | Table | PK | SK | Key attributes |
 |-------|----|----|----------------|
-| `Mandates` | `mandateId` (ULID) | — | `codeHash` (Argon2id), `codePrefix` (first 4 chars, GSI for lookup), `phoneEnc`†, `phoneMasked`, `status` (`PENDING_VERIFICATION`/`ACTIVE`/`REVOKED`/`EXPIRED`), `rules` (JSON, [protocol](features/protocol.md) §3.2), `jws`, `version`, `createdAt`, `expiresAt`, `verifyTxnId` |
+| `Mandates` | `mandateId` (`mdt_…`) | — | `codeHash` (Argon2id), `codePrefix` (first 4 chars, GSI for lookup; absent until the code is revealed), `phoneEnc`†, `phoneMasked`, `ownerHash` (creating browser), `status` (`PENDING_VERIFICATION`/`ACTIVE`/`REVOKED`/`EXPIRED`), `rules` (JSON, [protocol](features/protocol.md) §3.2), `jws`, `version`, `lastApproval`, `createdAt`, `expiresAt`. Written only by the mandate web; the MCP server reads it |
 | `Spends` | `mandateId` | `spend#<spendId>` and one counter row per period: `cap#day#2026-12-06`, `cap#week#2026-W49`, `cap#month#2026-12` | spend rows: `ts`, `merchant`, `amountCentavos`, `state` (`RESERVED`/`CONFIRMED`/`RELEASED`), `expiresAt`, `periods`; counter rows: `used` = RESERVED + CONFIRMED centavos, updated in the same transaction as the spend with a `≤ cap` condition (PR #6) |
 | `Merchants` | `merchantId` (handler id) | — | `name`, `profileUrl`, `ucpEndpoint`, `handlerId`, `verified` |
-| `StoreRequests` (planned) | `requestId` (random, ≥ 128 bits) | — | `mandateId`, `storeId`, `status` (`PENDING`/`PUSH_SENT`/`APPROVED`/`DECLINED`/`EXPIRED`), `pushCount`, `peyTransactionId`, `createdAt`, `expiresAt` (TTL 24 h); GSI `byMandate` (mandateId, createdAt) |
+| `StoreRequests` | `requestId` (random, ≥ 128 bits) | — | `mandateId`, `storeId`, `status` (`PENDING`/`PUSH_SENT`/`APPROVED`/`DECLINED`/`EXPIRED`), `pushCount`, `peyTransactionId`, `createdAt`, `expiresAt` (TTL 24 h); GSI `byMandate` (mandateId, createdAt) |
+| `Approvals` | `approvalId` (= Pey `metadata.chargeId`) | — | one per platform $0.01 push: `doc` (`kind` verify/store/change, `status` CLAIMED/SENT/PAID/EXPIRED/FAILED, `txnId`, proposed rules for `change`), `version`, TTL 30 d; plus the item `counter#numref` (platform `numRef` counter). Mandate web only |
+| `Events` | `eventKey` (`pey#<webhook-id>`) | — | webhook dedupe lease (`ar2p.webhooks`), TTL 7 d. Mandate web only (platform key webhook) |
 
 † = KMS envelope-encrypted attribute.
 

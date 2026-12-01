@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Agregar tienda{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge">Solicitud de tu agente</span>
+  <h1>¿Agregar {{ req.store_name }}?</h1>
+  <p class="lede">Tu agente pidió permiso para comprar en esta tienda. Solo tú puedes aprobarlo, desde la app de tu banco.</p>
+</section>
+<div class="card">
+  <dl class="facts">
+    <div><dt>Tienda</dt><dd>{{ req.store_name }}</dd></div>
+    {% if store and (store.url or store.profile_url) %}<div><dt>Sitio</dt><dd class="mono break">{{ store.url or store.profile_url }}</dd></div>{% endif %}
+    <div><dt>Celular</dt><dd class="mono">{{ m.phone_masked }}</dd></div>
+    <div><dt>Vence</dt><dd>{{ req.expires_at.astimezone(tz).strftime("%d/%m/%Y %H:%M") if tz else req.expires_at }}</dd></div>
+  </dl>
+</div>
+{% if req.status == S.PENDING and m.status.value == "ACTIVE" and not expired %}
+<div class="card notice">
+  <p><strong>Se te cobrará $0.01 para confirmar. Este cobro no se reembolsa.</strong></p>
+  <p class="hint">Al tocar Aprobar te llegará una solicitud CoDi “Agregar tienda AR2P” a {{ m.phone_masked }}. La tienda se agrega solo cuando la apruebes en tu banco.
+  {% if req.push_count %}Te quedan {{ max_pushes - req.push_count }} intentos.{% endif %}</p>
+</div>
+<form class="actions" method="post" action="/m/{{ m.mandate_id }}/stores/add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="req" value="{{ req.request_id }}">
+  <button class="btn btn-lg" type="submit" name="action" value="approve"{{ " disabled" if req.push_count >= max_pushes }}>Aprobar</button>
+  <button class="btn btn-ghost btn-lg" type="submit" name="action" value="decline">Rechazar</button>
+</form>
+{% elif req.status == S.PUSH_SENT and current %}
+<p class="lede">Ya enviamos la solicitud a tu celular.</p>
+<p><a class="btn" href="/m/{{ m.mandate_id }}/a/{{ current.approval_id }}">Ver estado</a></p>
+<form method="post" action="/m/{{ m.mandate_id }}/stores/add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="req" value="{{ req.request_id }}">
+  <button class="btn btn-ghost" type="submit" name="action" value="decline">Rechazar</button>
+</form>
+{% elif req.status == S.APPROVED %}
+<p class="lede"><span class="badge badge-ok">Aprobada</span> Esta tienda ya está en tus tiendas permitidas.</p>
+{% elif req.status == S.DECLINED %}
+<p class="lede"><span class="badge badge-err">Rechazada</span> No agregamos la tienda.</p>
+{% else %}
+<p class="lede"><span class="badge badge-err">Expirada</span> Esta solicitud ya no es válida. Pide a tu agente que la solicite de nuevo.</p>
+{% endif %}
+{% endblock %}

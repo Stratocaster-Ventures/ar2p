@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Crea tus reglas de gasto{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge">Pagos con CoDi</span>
+  <h1>Tus reglas,<br>tu agente.</h1>
+  <p class="lede">Define cuánto y dónde puede pedir pagos tu agente de IA. Cada pago lo apruebas tú en la app de tu banco.</p>
+</section>
+<form class="stack" method="post" action="/m/new" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="nonce" value="{{ nonce }}">
+  <fieldset class="card">
+    <legend>Tu celular con CoDi</legend>
+    <div class="field{{ ' has-error' if errors.phone }}">
+      <label for="phone">Número celular</label>
+      <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="55 XXXX XXXX" value="{{ values.phone or '' }}"{% if errors.phone %} aria-invalid="true" aria-describedby="phone-err"{% else %} aria-describedby="phone-hint"{% endif %}>
+      <p class="hint" id="phone-hint">10 dígitos. Es el número ligado a CoDi en tu banco.</p>
+      {% if errors.phone %}<p class="err" id="phone-err">{{ errors.phone }}</p>{% endif %}
+    </div>
+  </fieldset>
+  {% include "_fields.html" %}
+  <div class="card notice{{ ' has-error' if errors.consent }}">
+    <p><strong>Se te cobrará $0.01 para verificar tu número. Este cobro no se reembolsa.</strong></p>
+    <p class="hint">Te llegará una solicitud de cobro CoDi “Verificacion AR2P”. Apruébala en la app de tu banco.</p>
+    <label class="check"><input type="checkbox" name="consent" value="yes" required{% if errors.consent %} aria-invalid="true" aria-describedby="consent-err"{% endif %}><span>Entiendo y acepto el cobro de $0.01.</span></label>
+    {% if errors.consent %}<p class="err" id="consent-err">{{ errors.consent }}</p>{% endif %}
+  </div>
+  <button class="btn btn-lg" type="submit">Verificar mi número</button>
+</form>
+{% endblock %}

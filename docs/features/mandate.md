@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Engine, spend store and codes: in PR #6 (`feat/mandate-engine`). JWS signing, `Mandates` repository, mandate web pages, phone verification, wrong-code rate limit: planned. Store approval (§4): planned (designed in [ADR 004](../adr/004-allowlist-grows-only-by-bank-approval.md)). |
-| **Code** | `packages/py/ar2p/src/ar2p/mandate/` (`engine.py`, `spends.py`, `codes.py`, `README.md`); planned: `services/mandate_web/` |
-| **Related** | [protocol.md](protocol.md) §3 (document, signing, evaluation table); [mcp-server.md](mcp-server.md); ADRs [004](../adr/004-allowlist-grows-only-by-bank-approval.md); stories US-02, US-03, US-05, US-06, US-07 to US-11, US-15; Q-MANDATE-CODE-LEN, Q-SPENDS-MODEL, Q-LATE-PAID, Q-PEY-KEYS, Q-STORE-ADD-CONCEPT |
+| **Status** | Engine, spend store and codes: shipped (#6). Mandate web pages, phone verification, `Mandates` writes and JWS signing, edits (§5, [ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md)) and store approval (§4): in PR (`feat/mandate-web`). |
+| **Code** | `packages/py/ar2p/src/ar2p/mandate/` (`engine.py`, `spends.py`, `codes.py`, `README.md`); `services/mandate_web/` (pages, flows; [README](../../services/mandate_web/README.md) has routes, state machine and design tokens) |
+| **Related** | [protocol.md](protocol.md) §3 (document, signing, evaluation table); [mcp-server.md](mcp-server.md); ADRs [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [007](../adr/007-widening-a-mandate-needs-bank-approval.md); stories US-02, US-03, US-05, US-06, US-07 to US-11, US-15; Q-MANDATE-CODE-LEN, Q-SPENDS-MODEL, Q-LATE-PAID, Q-PEY-KEYS, Q-STORE-ADD-CONCEPT |
 
 A spending mandate limits which purchase requests an agent may send for a user: per-purchase and per-period caps, a
 merchant allowlist, a bound phone and an expiry. It never moves money; the payer's bank approval still does. The
@@ -71,12 +71,21 @@ Table `Spends` (PK `mandateId`, SK `sk`):
 - `verify_code` normalizes what users paste (case, spaces, dashes, Crockford look-alikes `O/I/L`) and returns `False`
   on anything malformed. On a prefix miss, `verify_code(code, None)` still runs Argon2 against a dummy hash, so an
   unknown prefix and a wrong code take the same time.
-- Wrong codes are rate-limited by the caller: 5 per 10 min per prefix, then a 15-min lock (planned, not in this
-  package). Never log a code.
-- Lifecycle (planned, mandate web): create on `/m/new` → `PENDING_VERIFICATION` → $0.01 push to the entered phone from
-  the platform key (concept "Verificacion AR2P", [protocol.md](protocol.md) §3.4) → paid → `ACTIVE`, code shown once.
-  Edit on `/m/{id}/edit` with the code; revoke → `REVOKED`; `expires_at` passed → `EXPIRED`. Every change re-signs the
-  JWS and bumps `version`.
+- Wrong codes are rate-limited by the callers, not this package: 5 per fixed 15-min window per pasted prefix (MCP
+  server and mandate web share the counter), plus per mandate on the web (ADR 007). Never log a code.
+- Lifecycle (mandate web, `services/mandate_web/`):
+  - `/m/new`: phone, caps (per purchase required; day, week, month optional; each ≥ per purchase), stores from the
+    registry, expiry (tomorrow to 90 days, 23:59:59 Mexico City). The page says "Se te cobrará $0.01 para verificar tu
+    número. Este cobro no se reembolsa." and needs a consent checkbox. Submit creates the mandate
+    `PENDING_VERIFICATION` and sends a $0.01 push to the entered phone from the platform key (concept "Verificacion
+    AR2P", [protocol.md](protocol.md) §3.4). A double submit (same form `nonce`) is one mandate and one push.
+  - Paid (webhook or `GET /transaction/{id}`) → `ACTIVE`, `payer.verified_at` set, JWS signed, `version` + 1. Unpaid
+    after 10 min → the page offers another push (max 3).
+  - The **code is generated when it's revealed**, once, by a POST from the browser that created the mandate (an
+    HttpOnly owner cookie whose hash is on the row). Before that the row has no `codePrefix`, so the MCP server can't
+    find it. A second reveal is refused (410); a lost code means a new mandate (Q-CODE-LOST).
+  - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated
+    as expired everywhere (no sweeper flips the row yet). Every change re-signs the JWS and bumps `version`.
 
 ## 4. Store approval: the allowlist grows only by bank approval
 
@@ -142,6 +151,21 @@ When the push is paid (Pey `codi.pn.payment_received` on the platform webhook, o
 Redelivered webhooks and concurrent polls are deduped (`webhook-id`, then the request's state). Two store approvals
 for one mandate landing at once both apply: the loser of the `version` condition re-reads and retries.
 
+## 5. Editing: the code narrows, the bank widens
+
+Decision: [ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md). Every edit needs the mandate code (checked
+with the MCP server's wrong-code lock). Then `widens(old, new)` decides:
+
+| Edit | Needs |
+|------|-------|
+| Lower `per_purchase` or a period cap, add a cap, remove a store, earlier expiry | Code only; applied at once |
+| Revoke | Code only |
+| Higher `per_purchase` or period cap, remove a cap, add a store, later expiry (any one of them) | Code **and** the creating browser (owner cookie) **and** a $0.01 push "Cambio reglas AR2P" to the bound phone, paid in the bank app; the waiting page shows the proposed vs current rules |
+
+The proposed rules are kept with the push and applied when it's paid, only if the mandate is still `ACTIVE` and at the
+same `version`; otherwise nothing changes ("Tus reglas cambiaron mientras esperábamos tu aprobación"). Adding a store
+through the edit form is a widening like any other; the store-request flow (§4) is the agent-initiated path.
+
 ## Edge cases
 
 - **Agent claims it added a store.** It can't; the server `instructions` forbid the claim, and `get_spending_rules` is
@@ -165,7 +189,12 @@ for one mandate landing at once both apply: the loser of the `version` condition
 
 - PR #6: `test_mandate_engine.py` (every evaluation row), `test_mandate_vectors.py` (all shared vectors),
   `test_mandate_spends.py` (reserve/confirm/release, idempotency, concurrency on one counter), `test_mandate_codes.py`.
-- Planned for store approval: create twice → one request; 4th request in a day → `RATE_LIMITED`; unknown store →
+- Mandate web (`services/mandate_web/tests/`): `test_web_create.py` (create → verify → code once, double submit,
+  webhook twice, bad signature/amount, webhook before the create response, guards, CSRF, rate limits, headers, no
+  phone in logs), `test_web_edit_store.py` (narrow, every widening kind refused without the bank, stale edit, wrong
+  code lock, revoke, store approve/decline/late payment/expiry/retries, two approvals landing), `test_web_dynamo.py`
+  (repos on memory and DynamoDB Local; the MCP reader reads what the web writes). E2E: `scripts/mandate_web_e2e.py`.
+- Store approval (planned list, now covered as above): create twice → one request; 4th request in a day → `RATE_LIMITED`; unknown store →
   `STORE_UNKNOWN`; paid webhook delivered twice → one allowlist entry and one `version` bump; decline then late
   payment → not added; two approvals racing on one mandate → both stores present; no Pey call on any refusal.
 - End to end: E6 to E9 and E13 in [reference/testing.md](../reference/testing.md).

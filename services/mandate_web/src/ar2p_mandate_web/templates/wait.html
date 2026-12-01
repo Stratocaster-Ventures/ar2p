@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% set st = a.status.value %}
+{% set kind = a.kind.value %}
+{% block title %}{{ {"SENT": "Revisa tu celular", "CLAIMED": "Revisa tu celular", "PAID": "Aprobado", "EXPIRED": "Solicitud expirada", "FAILED": "No se pudo enviar"}[st] }}{% endblock %}
+{% block main %}
+<section class="hero" {% if st in ("SENT", "CLAIMED") %}data-poll="/m/{{ a.mandate_id }}/a/{{ a.approval_id }}/status"{% endif %}>
+{% if st in ("SENT", "CLAIMED") %}
+  <span class="badge badge-wait"><span class="pulse" aria-hidden="true"></span>Esperando aprobación</span>
+  <h1>Revisa tu celular</h1>
+  <p class="lede">Enviamos una solicitud de cobro CoDi de <strong>$0.01</strong> a <strong class="mono">{{ phone }}</strong>.
+    Ábrela en la app de tu banco y apruébala.</p>
+  <div class="card">
+    <dl class="facts">
+      <div><dt>Concepto</dt><dd>{{ {"verify": "Verificacion AR2P", "store": "Agregar tienda AR2P", "change": "Cambio reglas AR2P"}[kind] }}</dd></div>
+      <div><dt>Para</dt><dd>{{ {"verify": "Verificar tu número", "store": "Agregar " ~ (store_name or "la tienda"), "change": "Aplicar tus nuevos límites"}[kind] }}</dd></div>
+      <div><dt>Monto</dt><dd>$0.01 MXN, no reembolsable</dd></div>
+    </dl>
+  </div>
+  {% if proposed %}
+  <div class="card">
+    <p><strong>Al aprobar, tus reglas quedan así:</strong></p>
+    <dl class="facts">
+      {% for key, label in [("per_purchase", "Por compra"), ("per_day", "Por día"), ("per_week", "Por semana"), ("per_month", "Por mes")] %}
+      <div><dt>{{ label }}</dt><dd>{{ "$" ~ proposed.limits[key] if proposed.limits[key] else "Sin límite" }}{% if proposed.limits[key] != current.limits[key] %} <span class="hint">(antes {{ "$" ~ current.limits[key] if current.limits[key] else "sin límite" }})</span>{% endif %}</dd></div>
+      {% endfor %}
+      <div><dt>Vencen el</dt><dd>{{ proposed.expires_on }}{% if proposed.expires_on != current.expires_on %} <span class="hint">(antes {{ current.expires_on }})</span>{% endif %}</dd></div>
+      <div><dt>Tiendas</dt><dd>{% for st in proposed.stores %}{{ st.name }}{{ ", " if not loop.last }}{% endfor %}</dd></div>
+    </dl>
+    <p class="hint">Si no pediste este cambio, no apruebes el cobro en tu banco.</p>
+  </div>
+  {% endif %}
+  <p class="hint" role="status" aria-live="polite" id="poll-status">Esta página se actualiza sola cuando apruebes el cobro.</p>
+  <p><a class="btn btn-ghost" href="">Ya lo aprobé, actualizar</a></p>
+{% elif st == "PAID" %}
+  {% if a.note %}
+  <span class="badge badge-err">Pago recibido, sin cambios</span>
+  <h1>No aplicamos el cambio</h1>
+  <p class="lede">
+    {% if a.note == "request_declined" %}Rechazaste esta solicitud antes de pagarla, así que no agregamos la tienda.
+    {% elif a.note == "stale_edit" %}Tus reglas cambiaron mientras esperábamos tu aprobación. Vuelve a editarlas.
+    {% else %}Estas reglas ya no están activas, así que no cambiamos nada.{% endif %}
+    El cobro de $0.01 no se reembolsa.</p>
+  <p><a class="btn" href="/m/{{ a.mandate_id }}">Ver mis reglas</a></p>
+  {% elif kind == "verify" %}
+  <span class="badge badge-ok">Número verificado</span>
+  <h1>Listo, tus reglas están activas</h1>
+  {% if m.code_hash %}
+  <p class="lede">Tu código ya se mostró una vez. Si lo perdiste, crea reglas nuevas.</p>
+  <p><a class="btn" href="/m/{{ a.mandate_id }}">Ver mis reglas</a></p>
+  {% elif is_owner %}
+  <p class="lede">Ahora verás tu <strong>código de reglas</strong>. Se muestra <strong>una sola vez</strong>: tenlo a la mano para pegarlo en tu chat.</p>
+  <form method="post" action="/m/{{ a.mandate_id }}/code">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-lg" type="submit">Ver mi código</button>
+  </form>
+  {% else %}
+  <p class="lede">Abre esta página en el navegador donde creaste tus reglas para ver tu código.</p>
+  {% endif %}
+  {% elif kind == "store" %}
+  <span class="badge badge-ok">Aprobado</span>
+  <h1>Tienda agregada</h1>
+  <p class="lede"><strong>{{ store_name }}</strong> ya está en tus tiendas permitidas. Dile a tu agente que lo intente de nuevo.</p>
+  <p><a class="btn" href="/m/{{ a.mandate_id }}">Ver mis reglas</a></p>
+  {% else %}
+  <span class="badge badge-ok">Aprobado</span>
+  <h1>Cambios aplicados</h1>
+  <p class="lede">Tus nuevas reglas ya aplican para tu agente.</p>
+  <p><a class="btn" href="/m/{{ a.mandate_id }}">Ver mis reglas</a></p>
+  {% endif %}
+{% elif st == "EXPIRED" %}
+  <span class="badge badge-err">Expiró</span>
+  <h1>La solicitud expiró</h1>
+  <p class="lede">No recibimos tu aprobación a tiempo. No se hizo ningún cambio.</p>
+  {% if kind == "verify" and is_owner %}
+  <form method="post" action="/m/{{ a.mandate_id }}/resend">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" type="submit">Enviar otra solicitud de $0.01</button>
+  </form>
+  <p class="hint">Máximo {{ max_pushes }} solicitudes.</p>
+  {% elif kind == "store" %}
+  <p><a class="btn" href="/m/{{ a.mandate_id }}/stores/add?req={{ a.request_id }}">Volver a intentar</a></p>
+  {% elif kind == "change" %}
+  <p><a class="btn" href="/m/{{ a.mandate_id }}/edit">Editar de nuevo</a></p>
+  {% endif %}
+{% else %}
+  <span class="badge badge-err">Error</span>
+  <h1>No pudimos enviar la solicitud</h1>
+  <p class="lede">{% if a.note == "rate_limited" %}Enviamos demasiadas solicitudes a este número. Inténtalo más tarde.{% else %}Revisa que el número tenga CoDi activo en tu banco e inténtalo de nuevo.{% endif %}</p>
+  <p><a class="btn" href="/m/new">Empezar de nuevo</a></p>
+{% endif %}
+</section>
+{% endblock %}

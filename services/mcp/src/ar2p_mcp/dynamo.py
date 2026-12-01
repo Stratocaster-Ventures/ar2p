@@ -259,6 +259,32 @@ class DynamoStoreRequests:
             raise
         return req
 
+    def get(self, request_id: str) -> StoreRequest | None:
+        it = self._get({"requestId": {"S": request_id}})
+        return None if it is None or "mandateId" not in it else self._rec(it)
+
+    def transition(
+        self, cur: StoreRequest, status: StoreRequestStatus, push_count: int
+    ) -> StoreRequest | None:
+        """Mandate web: write `status`/`push_count` only if the row still has `cur`'s; else None."""
+        try:
+            self._db.update_item(
+                TableName=self._t,
+                Key={"requestId": {"S": cur.request_id}},
+                UpdateExpression="SET #s = :s, pushCount = :n",
+                ConditionExpression="#s = :cs AND pushCount = :cn",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":s": {"S": status.value},
+                    ":n": {"N": str(push_count)},
+                    ":cs": {"S": cur.status.value},
+                    ":cn": {"N": str(cur.push_count)},
+                },
+            )
+        except self._db.exceptions.ConditionalCheckFailedException:
+            return None
+        return cur.model_copy(update={"status": status, "push_count": push_count})
+
     def for_mandate(self, mandate_id: str) -> list[StoreRequest]:
         res = self._db.query(
             TableName=self._t,

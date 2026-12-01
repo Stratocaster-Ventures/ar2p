@@ -60,6 +60,10 @@ As a shopper, I want rule changes to happen only on the mandate page, so the age
   and the rules don't change.
 - Given the shopper revokes on the page, when the agent next calls a money tool, then it's refused with
   `MANDATE_NOT_ACTIVE`.
+- Given the mandate code, when anyone lowers a cap, removes a store or revokes on `/m/{id}/edit`, then it applies at
+  once ([ADR 007](adr/007-widening-a-mandate-needs-bank-approval.md)).
+- Given the mandate code, when anyone raises or removes a cap, adds a store or extends the expiry, then nothing
+  changes until a $0.01 push "Cambio reglas AR2P" to the bound phone is paid in the bank app.
 
 ### US-06: Parallel purchases can't beat the caps
 As a shopper, I want caps to hold even when two purchases happen at once.
