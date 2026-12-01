@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ar2p.dev/test-vectors/mandate_eval.schema.json",
+  "title": "Mandate Evaluation Test Vectors",
+  "description": "Shared vectors for evaluate(mandate, ledger, request, now) -> Decision. Every Python and TS engine must pass all of them.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": ["name", "now", "mandate", "ledger", "request", "expect"],
+    "additionalProperties": false,
+    "properties": {
+      "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+      "note": { "type": "string" },
+      "now": { "type": "string", "format": "date-time" },
+      "mandate": { "$ref": "https://ar2p.dev/mandate/schema.json" },
+      "ledger": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["ts", "amount", "state"],
+          "additionalProperties": false,
+          "properties": {
+            "ts": { "type": "string", "format": "date-time" },
+            "amount": { "$ref": "https://ucp.dev/2026-08-25/schemas/common/types/amount.json" },
+            "state": { "enum": ["RESERVED", "CONFIRMED", "RELEASED"] }
+          }
+        }
+      },
+      "request": {
+        "type": "object",
+        "required": ["merchant", "handler", "amount", "currency"],
+        "additionalProperties": false,
+        "properties": {
+          "merchant": { "type": "string", "description": "The business's handler instance id." },
+          "handler": { "type": "string", "description": "The handler name, e.g. dev.ar2p.codi_push." },
+          "amount": { "$ref": "https://ucp.dev/2026-08-25/schemas/common/types/amount.json" },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+        }
+      },
+      "expect": {
+        "type": "object",
+        "required": ["decision", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "decision": { "enum": ["ALLOW", "DENY"] },
+          "reason": {
+            "enum": [
+              "ALLOW",
+              "MANDATE_NOT_FOUND",
+              "MANDATE_NOT_ACTIVE",
+              "MANDATE_EXPIRED",
+              "CURRENCY_MISMATCH",
+              "MERCHANT_NOT_ALLOWED",
+              "HANDLER_NOT_ALLOWED",
+              "OVER_PER_PURCHASE",
+              "OVER_PER_DAY",
+              "OVER_PER_WEEK",
+              "OVER_PER_MONTH",
+              "RATE_LIMITED"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
