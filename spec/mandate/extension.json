@@ -12,7 +12,7 @@
   "$defs": {
     "compact_jws": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+(?!\\n)$",
       "description": "Compact JWS (RFC 7515), ES256, whose payload follows purchase_authorization.json."
     },
     "authorization_envelope": {

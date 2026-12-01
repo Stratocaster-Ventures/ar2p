@@ -25,7 +25,7 @@
     },
     "currency": { "const": "MXN" },
     "beneficiary_name": { "type": "string", "minLength": 1, "maxLength": 60 },
-    "phone_last4": { "type": "string", "pattern": "^[0-9X]{4}$" },
+    "phone_last4": { "type": "string", "pattern": "^[0-9X]{4}$", "minLength": 4, "maxLength": 4 },
     "requested_at": { "type": "string", "format": "date-time" },
     "expires_at": {
       "type": "string",

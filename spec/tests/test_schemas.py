@@ -273,3 +273,38 @@ def test_no_real_phone_numbers_in_spec_data() -> None:
     for path in all_example_files() | {SPEC / "test-vectors" / "mandate_eval.json"}:
         for phone in re.findall(r'"phone_number":\s*"([^"]*)"', path.read_text()):
             assert re.fullmatch(r"0{9}[0-9]", phone), f"{path.name}: non-placeholder phone"
+
+
+# --- Python's re.search lets "$" match before a trailing newline -----------------------------------
+
+
+def patterned_nodes(node: Any) -> list[dict[str, Any]]:
+    if isinstance(node, dict):
+        own = [node] if isinstance(node.get("pattern"), str) else []
+        return own + [n for v in node.values() for n in patterned_nodes(v)]
+    if isinstance(node, list):
+        return [n for v in node for n in patterned_nodes(v)]
+    return []
+
+
+@pytest.mark.parametrize("path", own_schema_files(), ids=lambda p: str(p.relative_to(SPEC)))
+def test_every_pattern_is_closed_against_a_trailing_newline(path: Path) -> None:
+    for node in patterned_nodes(load(path)):
+        assert "maxLength" in node or node["pattern"].endswith("(?!\\n)$"), node["pattern"]
+
+
+def test_trailing_newline_is_rejected_at_trust_boundaries() -> None:
+    body = load(EX / "complete_checkout_request.json")
+    instrument = body["payment"]["instruments"][0]
+    rejects(
+        HANDLER + "payment_instrument",
+        {**instrument, "credential": {"type": "codi_phone", "phone_number": "0000000000\n"}},
+    )
+    rejects(HANDLER + "payment_instrument", {**instrument, "display": {"phone_last4": "XX00\n"}})
+    jws = body["dev.ar2p.spending_mandate"]["authorization"] + "\n"
+    rejects(OUR_HOST + "mandate/extension.json#/$defs/authorization_envelope", {"authorization": jws})
+    claims = load(MEX / "purchase_authorization_claims.json")
+    for field in ("sub", "phone_binding"):
+        rejects(OUR_HOST + "mandate/purchase_authorization.json", {**claims, field: claims[field] + "\n"})
+    mandate = load(MEX / "mandate.json")
+    rejects(OUR_HOST + "mandate/schema.json", {**mandate, "id": mandate["id"] + "\n"})

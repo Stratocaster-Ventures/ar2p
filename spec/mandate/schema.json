@@ -15,6 +15,8 @@
     "phone_binding": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71,
       "description": "\"sha256:\" + hex(SHA-256(mandate.id + \":\" + phone10)). Lets a business match the instrument phone without the mandate exposing it."
     }
   },
@@ -38,7 +40,7 @@
   "properties": {
     "type": { "const": "spending_mandate" },
     "version": { "const": "2026-12-01" },
-    "id": { "type": "string", "pattern": "^mdt_[0-9A-Za-z]+$" },
+    "id": { "type": "string", "pattern": "^mdt_[0-9A-Za-z]+(?!\\n)$" },
     "issuer": { "type": "string", "format": "uri", "description": "Origin of the platform that signs the mandate." },
     "created_at": { "type": "string", "format": "date-time" },
     "expires_at": { "type": "string", "format": "date-time" },
@@ -48,7 +50,7 @@
       "required": ["phone_binding", "phone_last4", "verification"],
       "properties": {
         "phone_binding": { "$ref": "#/$defs/phone_binding" },
-        "phone_last4": { "type": "string", "pattern": "^[0-9X]{4}$" },
+        "phone_last4": { "type": "string", "pattern": "^[0-9X]{4}$", "minLength": 4, "maxLength": 4 },
         "verified_at": {
           "type": ["string", "null"],
           "format": "date-time",
