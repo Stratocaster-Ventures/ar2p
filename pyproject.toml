@@ -43,10 +43,13 @@ packages = ["ar2p", "ar2p_mcp"]
 mypy_path = "packages/py/ar2p/src:services/mcp/src"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py/ar2p/tests", "services/mcp/tests", "infra/tests"]
+testpaths = ["packages/py/ar2p/tests", "services/mcp/tests", "infra/tests", "spec/tests"]
 pythonpath = ["infra", "scripts"]
 addopts = "-q --strict-markers"
-markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]
+markers = [
+  "live: hits the real Pey API; never runs in CI (needs Jose's go)",
+  "prism: needs the Prism mock of the Pey OpenAPI on localhost:4010 (`make up`); skips if absent",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
