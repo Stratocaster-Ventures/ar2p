@@ -86,3 +86,8 @@ The fallback Docker image in `BundlingOptions` is never used: local bundling eit
 - Claude / ChatGPT connectors against the URL (Q-MCP-ORIGIN, Q-MCP-STATELESS-GET).
 
 After `cdk deploy`: `AR2P_SMOKE_ALLOW_REMOTE=1 uv run python scripts/mcp_smoke.py <McpUrl output>`.
+
+**Update (feat/mcp-p0-tools):** the platform tag is now `aarch64-manylinux_2_28`. With the `ar2p` library
+(argon2-cffi) in the bundle, `argon2-cffi-bindings` 26.2.0 has no manylinux2014 aarch64 wheel; the python3.12
+runtime is Amazon Linux 2023 (glibc 2.34), so 2_28 wheels load. `ar2p` is in `--no-binary` too. The bundle grew to
+~80 MB unzipped (boto3, cryptography, argon2); re-measure cold start (Q-MCP-COLDSTART).
