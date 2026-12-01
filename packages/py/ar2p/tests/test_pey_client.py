@@ -2,6 +2,7 @@
 
 import json
 import logging
+import random
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
@@ -394,6 +395,13 @@ def test_qr_timeout_with_existing_payment_is_outcome_unknown(make_client: Make) 
     assert post.call_count == 1
 
 
+class MaxJitter(random.Random):
+    """Jitter always at its upper bound, so the deadline cap is what decides the sleep."""
+
+    def uniform(self, a: float, b: float) -> float:
+        return b
+
+
 class FakeClock:
     def __init__(self) -> None:
         self.now = float(NOW)
@@ -456,7 +464,7 @@ def test_backoff_is_capped_by_the_deadline(make_client: Make, sleeps: list[float
 
     respx.post(f"{FAKE_BASE}/codi/pn").mock(side_effect=rejected)
     with pytest.raises(PeyOutcomeUnknown, match="DEADLINE_EXCEEDED"):
-        push(make_client(clock=clock, sleep=lambda d: (sleeps.append(d), clock.advance(d))))
+        push(make_client(clock=clock, rng=MaxJitter(), sleep=lambda d: (sleeps.append(d), clock.advance(d))))
     assert len(sleeps) == 1 and sleeps[0] <= 0.1 + 1e-9
 
 

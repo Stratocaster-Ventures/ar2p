@@ -72,6 +72,7 @@ class PeyClient:
         resend_after_lookup_miss: bool = False,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.time,
+        rng: random.Random | None = None,
     ) -> None:
         if not isinstance(api_key, SecretStr):
             raise TypeError("api_key must be a pydantic SecretStr")
@@ -89,6 +90,7 @@ class PeyClient:
         )
         self._sleep = sleep
         self._clock = clock
+        self._rng = rng or random.Random()  # noqa: S311 backoff jitter, not crypto
         self._timeout = timeout
         self._create_deadline = create_deadline
         self._resend_after_lookup_miss = resend_after_lookup_miss
@@ -361,7 +363,7 @@ class PeyClient:
     def _backoff(
         self, path: str, attempt: int, status: int | None, charge_id: str | None, deadline: float | None
     ) -> None:
-        delay = random.uniform(0, min(4.0, 0.5 * 2**attempt))  # noqa: S311 full jitter, not crypto
+        delay = self._rng.uniform(0, min(4.0, 0.5 * 2**attempt))  # full jitter
         logger.warning(
             "retrying Pey call",
             extra={

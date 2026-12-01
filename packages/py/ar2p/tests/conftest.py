@@ -1,4 +1,5 @@
 import os
+import random
 from collections.abc import Callable, Iterator
 from decimal import Decimal
 from typing import Any
@@ -35,6 +36,7 @@ def make_client(sleeps: list[float]) -> Iterator[Callable[..., PeyClient]]:
             "allowed_phones": {PHONE},
             "sleep": sleeps.append,
             "clock": lambda: 1_790_000_000.0,
+            "rng": random.Random(0),  # noqa: S311 deterministic jitter for tests
         }
         kwargs.update(overrides)
         c = PeyClient(SecretStr(FAKE_KEY), **kwargs)
