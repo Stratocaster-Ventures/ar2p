@@ -36,6 +36,7 @@ ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S105", "S106"]
+"scripts/mandate_web_e2e.py" = ["E501"]  # scenario evidence strings
 "services/mandate_web/tests/**" = ["S105", "S106", "E501", "F401", "F811"]  # long asserts; `world` fixture imported
 # Prose the model reads (tool descriptions, server instructions quoted word for word from the spec).
 "services/mcp/src/ar2p_mcp/tools.py" = ["E501"]

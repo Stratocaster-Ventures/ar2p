@@ -10,7 +10,7 @@ Shopify app) depend on this repo, never the reverse. Docs live in this repo: sta
 
 ```
 packages/py/ar2p/   library: Pey client, money/phone, mandate engine, webhooks (mypy --strict)
-services/           Lambda services: mcp/ (MCP server), mandate_web/ (planned)
+services/           Lambda services: mcp/ (MCP server), mandate_web/ (mandate pages + platform Pey webhook)
 spec/               handler + mandate JSON Schemas, test vectors, pinned pey-openapi.json
 tools/pey_sim/      Pey simulator (test double)
 infra/              CDK app, stack AR2PPlatform-{stage}
@@ -38,7 +38,7 @@ make secrets     gitleaks over the git history
   with `test -n "$PEY_API_KEY" && echo set`; never run `env` or `printenv`.
 - **Phones.** No real number anywhere: `0000000000` in tests, `55XXXXXXXX` in prose, `55******78` in logs.
 - **The mandate decides, not the model.** Caps and the payer phone come from the stored mandate, never tool input.
-  The agent can't widen its own mandate: new stores need bank approval (ADR 004).
+  The agent can't widen its own mandate: new stores and any widening edit need bank approval (ADR 004, 007).
 - **Money** is `Decimal` in Python, integer centavos at boundaries, never `float`. Pey takes MXN with 2 decimals.
 - **No invented APIs.** Pey fields only from `spec/pey-openapi.json` and `docs/reference/pey-api.md`; UCP fields from
   ucp.dev `2026-08-25`. Can't verify it? Add it to `docs/open-questions.md` and use the safe default.

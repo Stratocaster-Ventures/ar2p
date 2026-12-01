@@ -257,10 +257,12 @@ That gives two independent consent layers:
 1. **Mandate**: "this agent may *ask* for ≤ $1,000 per purchase, ≤ $3,000 a month, only at these stores, until Feb 28."
 2. **Bank approval**: "yes, pay this $649 to Tienda Demo now."
 
-The agent can't change the mandate. Changes happen only on the mandate web page, which requires the mandate code (P0)
-or OAuth (P2). P2 adds a passkey signature. Adding a store to `merchants.allow` additionally requires the user to approve a $0.01 CoDi
-push in their bank app, because the agent holds the mandate code ([ADR 004](../adr/004-allowlist-grows-only-by-bank-approval.md),
-[mandate.md](mandate.md) §4). The schema is unchanged by that rule.
+The agent can't widen the mandate. Changes happen only on the mandate web page, which requires the mandate code (P0)
+or OAuth (P2). P2 adds a passkey signature. Any change that widens it (a higher or removed cap, a later expiry, a store
+added to `merchants.allow`) additionally requires the user to approve a $0.01 CoDi push in their bank app, because
+the agent holds the mandate code ([ADR 004](../adr/004-allowlist-grows-only-by-bank-approval.md),
+[ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md), [mandate.md](mandate.md) §4–§5). The code alone may
+only narrow or revoke. The schema is unchanged by these rules.
 
 ### 3.2 Mandate document (`mandate/schema.json`)
 
