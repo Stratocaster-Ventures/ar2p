@@ -44,7 +44,7 @@ packages = ["ar2p", "pey_sim"]
 mypy_path = "packages/py/ar2p/src:tools/pey_sim/src"
 
 [tool.pytest.ini_options]
-testpaths = ["packages/py/ar2p/tests", "infra/tests", "tools/pey_sim/tests"]
+testpaths = ["packages/py/ar2p/tests", "infra/tests", "spec/tests", "tools/pey_sim/tests"]
 pythonpath = ["infra"]
 addopts = "-q --strict-markers"
 markers = ["live: hits the real Pey API; never runs in CI (needs Jose's go)"]
