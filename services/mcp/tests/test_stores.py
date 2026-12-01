@@ -175,6 +175,11 @@ def test_store_request_is_one_per_mandate_and_store(stores: dict[str, Any]) -> N
     [t.join() for t in threads]
     assert len({r.request_id for r in out}) == 1
 
+    if isinstance(rq, DynamoStoreRequests):  # the pointer expires with the request it points to
+        ptr = rq._get({"requestId": {"S": f"active#{mid}#s1"}})
+        req_item = rq._get({"requestId": {"S": later.request_id}})
+        assert ptr is not None and req_item is not None and ptr["ttl"] == req_item["ttl"]
+
 
 def test_terminal_request_lets_a_new_one_through(stores: dict[str, Any]) -> None:
     rq = stores["requests"]

@@ -224,11 +224,16 @@ class DynamoStoreRequests:
         )
         if old_id is not None:
             cond["ExpressionAttributeNames"] = {"#c": "current"}
+        ttl = _ttl(req.expires_at + timedelta(days=7))
         items = [
             {
                 "Put": {
                     "TableName": self._t,
-                    "Item": {**_pointer(req.mandate_id, req.store_id), "current": {"S": req.request_id}},
+                    "Item": {
+                        **_pointer(req.mandate_id, req.store_id),
+                        "current": {"S": req.request_id},
+                        "ttl": ttl,  # expires with the request it points to, so pointers don't pile up
+                    },
                     **cond,
                 }
             },
@@ -244,7 +249,7 @@ class DynamoStoreRequests:
                         "pushCount": {"N": str(req.push_count)},
                         "createdAt": {"S": req.created_at.isoformat()},
                         "expiresAt": {"S": req.expires_at.isoformat()},
-                        "ttl": _ttl(req.expires_at + timedelta(days=7)),
+                        "ttl": ttl,
                     },
                     "ConditionExpression": "attribute_not_exists(requestId)",
                 }
