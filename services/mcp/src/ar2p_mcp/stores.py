@@ -28,7 +28,7 @@ class MerchantRecord(BaseModel):
 
 
 class MandateRecord(BaseModel):
-    """The `Mandates` row as the MCP server reads it. Written by the mandate web (planned)."""
+    """The `Mandates` row as the MCP server reads it. Written by the mandate web."""
 
     model_config = _Rec
     mandate_id: str
