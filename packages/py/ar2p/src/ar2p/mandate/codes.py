@@ -6,6 +6,7 @@ Never log a code: `NewCode.code` is a `SecretStr`.
 """
 
 import secrets
+from functools import cache
 from typing import NamedTuple
 
 from argon2 import PasswordHasher
@@ -55,12 +56,23 @@ def code_prefix(raw: str) -> str | None:
     return None if body is None else body[:PREFIX_CHARS]
 
 
-def verify_code(raw: str, stored_hash: str) -> bool:
-    """Constant-time check (argon2's verify compares in constant time). False on any malformed input."""
+@cache
+def _dummy_hash() -> str:
+    return _hasher.hash(secrets.token_hex(16))
+
+
+def verify_code(raw: str, stored_hash: str | None) -> bool:
+    """True only if `raw` is the code behind `stored_hash`. argon2's verify compares in constant time.
+
+    Pass `stored_hash=None` when the prefix lookup found no mandate: Argon2 still runs (on a dummy hash),
+    so an unknown prefix and a wrong code take the same time and don't reveal which prefixes exist.
+    Callers must still rate-limit attempts (MCP_SERVER.md §2: 5 per 10 min per prefix, then a 15-min lock).
+    Malformed input returns False without hashing; its shape is public, so timing reveals nothing.
+    """
     body = normalize_code(raw)
     if body is None:
         return False
     try:
-        return _hasher.verify(stored_hash, body)
+        return _hasher.verify(stored_hash or _dummy_hash(), body) and stored_hash is not None
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False

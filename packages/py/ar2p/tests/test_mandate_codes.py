@@ -34,3 +34,14 @@ def test_malformed_codes_never_verify() -> None:
         assert code_prefix(bad) is None
         assert not verify_code(bad, h)
     assert not verify_code(generate_code().code.get_secret_value(), "not-a-hash")
+
+
+def test_unknown_prefix_still_runs_argon2_and_fails() -> None:
+    import time
+
+    code = generate_code().code.get_secret_value()
+    verify_code(code, None)  # warm the dummy hash
+    t0 = time.perf_counter()
+    assert not verify_code(code, None)
+    miss = time.perf_counter() - t0
+    assert miss > 0.005  # an Argon2 verify ran; a bare `return False` takes microseconds

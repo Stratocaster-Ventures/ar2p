@@ -13,7 +13,7 @@ payment, and account for what it has asked for. It never moves money; the payer'
 
 ```python
 m = lookup_by_prefix(code_prefix(code))  # Mandates GSI on codePrefix (not in this package)
-mandate = m.rules if m and verify_code(code, m.code_hash) else None
+mandate = m.rules if verify_code(code, m.code_hash if m else None) else None
 req = PurchaseRequest(
     merchant=co.handler_id, handler="dev.ar2p.codi_push", amount=co.total, currency=co.currency
 )
@@ -31,7 +31,9 @@ if d.allow:
   Monday, calendar month. `period_keys(ts, tz)` is the single definition both the engine and the stores use, so a
   spend at 23:59 local (05:59Z next day) lands in the right day.
 - **Rate limit:** at most 3 ledger rows (any state) in the 10 minutes before `now`; a 4th request is
-  `RATE_LIMITED`. The window is `(now − 10 min, now]`.
+  `RATE_LIMITED`. The window is `(now − 10 min, now]`. **Known limit:** this is checked on the snapshot only, not
+  inside the reserve transaction, so parallel requests can exceed 3 per 10 minutes by the concurrency level. The
+  caps are still atomic.
 
 ## Spend accounting
 
@@ -47,7 +49,8 @@ Table `Spends` (PK `mandateId`, SK `sk`):
 | `spend#<spendId>` | `ts`, `merchant`, `amountCentavos`, `state`, `expiresAt`, `periods` (the counter keys it touched) |
 | `cap#day#2026-12-06`, `cap#week#2026-W49`, `cap#month#2026-12` | `used`: RESERVED + CONFIRMED centavos |
 
-- `spendId` should be the charge id: `reserve` is idempotent per id (a retry doesn't count twice).
+- `spendId` should be the charge id: `reserve` is idempotent per id (a retry doesn't count twice). A reused id
+  with a different amount or merchant raises `SpendConflictError`.
 - `release` subtracts from the counters the spend was *reserved* in, not today's.
 - Forbidden transitions raise `SpendStateError`: releasing a CONFIRMED spend, confirming or re-reserving a
   RELEASED one. Counters are kept for uncapped periods too, so a later cap edit sees real usage.
@@ -59,6 +62,10 @@ Table `Spends` (PK `mandateId`, SK `sk`):
 `generate_code()` returns the code once as a `SecretStr` plus the `prefix` and `hash` to store. `verify_code`
 normalizes what users paste (case, spaces, dashes, Crockford look-alikes `O/I/L`) and returns `False` on anything
 malformed. Never log a code.
+
+On a prefix miss call `verify_code(code, None)`: it still runs Argon2 against a dummy hash, so an unknown prefix
+and a wrong code take the same time. Callers must rate-limit attempts (MCP_SERVER.md §2: 5 per 10 min per prefix,
+then a 15-min lock); that limiter isn't in this package.
 
 ## Not here yet
 

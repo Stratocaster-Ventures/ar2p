@@ -32,6 +32,10 @@ class SpendStateError(RuntimeError):
     """An illegal transition, e.g. releasing a CONFIRMED spend or confirming a RELEASED one."""
 
 
+class SpendConflictError(SpendStateError):
+    """A spend id reused with a different amount or merchant: a bug or tampering, never a retry."""
+
+
 class SpendStore(Protocol):
     def entries(self, mandate_id: str) -> list[LedgerEntry]: ...
 
@@ -40,8 +44,9 @@ class SpendStore(Protocol):
     ) -> Decision:
         """ALLOW, or OVER_PER_DAY/WEEK/MONTH if the reservation would break a cap right now.
 
-        Idempotent per `spend_id` (use the charge id): a retry of a live reservation returns ALLOW without
-        counting twice. Re-reserving a RELEASED spend id raises `SpendStateError`; a resend is a new charge.
+        Idempotent per `spend_id` (use the charge id): a retry of a live reservation with the same amount and
+        merchant returns ALLOW without counting twice; different ones raise `SpendConflictError`.
+        Re-reserving a RELEASED spend id raises `SpendStateError`; a resend is a new charge.
         """
         ...
 
@@ -70,6 +75,16 @@ def _over(mandate: Mandate, used: dict[Period, int], amount: int) -> Reason | No
 _ALLOW = Decision(allow=True, reason=Reason.ALLOW)
 
 
+def _same_retry(
+    state: SpendState, amount: int, merchant: str, want_amount: int, want_merchant: str
+) -> Decision:
+    if (amount, merchant) != (want_amount, want_merchant):
+        raise SpendConflictError("spend id already reserved with a different amount or merchant")
+    if state is SpendState.RELEASED:
+        raise SpendStateError("spend was released; reserve a new spend id")
+    return _ALLOW
+
+
 # --- in-memory (tests, local dev) -------------------------------------------------------------------------
 
 
@@ -77,6 +92,7 @@ _ALLOW = Decision(allow=True, reason=Reason.ALLOW)
 class _Spend:
     ts: datetime
     amount: int
+    merchant: str
     state: SpendState
     keys: dict[Period, str]
 
@@ -101,14 +117,12 @@ class InMemorySpendStore:
         keys = period_keys(now, mandate.timezone)
         with self._lock:
             spends = self._spends.setdefault(mandate.id, {})
-            if (existing := spends.get(spend_id)) is not None:
-                if existing.state is SpendState.RELEASED:
-                    raise SpendStateError("spend was released; reserve a new spend id")
-                return _ALLOW
+            if (e := spends.get(spend_id)) is not None:
+                return _same_retry(e.state, e.amount, e.merchant, amount, merchant)
             used = {p: self._used.get((mandate.id, keys[p]), 0) for p in Period}
             if (reason := _over(mandate, used, amount)) is not None:
                 return Decision(allow=False, reason=reason)
-            spends[spend_id] = _Spend(now, amount, SpendState.RESERVED, keys)
+            spends[spend_id] = _Spend(now, amount, merchant, SpendState.RESERVED, keys)
             for p in Period:
                 self._used[(mandate.id, keys[p])] = used[p] + amount
         return _ALLOW
@@ -143,6 +157,7 @@ class InMemorySpendStore:
 # No TTL on this table: CONFIRMED rows are the spend history.
 
 _ATTEMPTS = 6  # TransactionConflict retries: concurrent transactions on one counter cancel each other
+_RELEASE_ATTEMPTS = 3  # re-reads after the spend row changed under a release
 
 
 class DynamoSpendStore:
@@ -236,11 +251,12 @@ class DynamoSpendStore:
         codes = self._transact(items)
         if codes is None:
             return _ALLOW
-        if codes and codes[0] == "ConditionalCheckFailed":  # spend id already exists: idempotent retry
-            existing = self._spend(mandate.id, spend_id)
-            if existing is not None and existing["state"]["S"] == SpendState.RELEASED:
-                raise SpendStateError("spend was released; reserve a new spend id")
-            return _ALLOW
+        if codes and codes[0] == "ConditionalCheckFailed":  # spend id already exists: maybe a retry
+            e = self._spend(mandate.id, spend_id)
+            if e is None:  # deleted between the two calls; never happens in normal operation
+                raise RuntimeError("spend reservation cancelled and the spend row is gone")
+            state, stored = SpendState(e["state"]["S"]), int(e["amountCentavos"]["N"])
+            return _same_retry(state, stored, e["merchant"]["S"], amount, merchant)
         for p, code in zip(Period, codes[1:], strict=False):
             if code == "ConditionalCheckFailed":
                 return Decision(allow=False, reason=OVER_PERIOD[p])
@@ -265,14 +281,25 @@ class DynamoSpendStore:
             raise SpendStateError("cannot confirm a released spend") from None
 
     def release(self, mandate_id: str, spend_id: str) -> None:
-        item = self._spend(mandate_id, spend_id)
-        if item is None:
-            raise SpendNotFoundError(spend_id)
-        state = SpendState(item["state"]["S"])
-        if state is SpendState.CONFIRMED:
-            raise SpendStateError("cannot release a confirmed spend")
-        if state is SpendState.RELEASED:
-            return
+        for attempt in range(_RELEASE_ATTEMPTS):
+            item = self._spend(mandate_id, spend_id)
+            if item is None:
+                raise SpendNotFoundError(spend_id)
+            state = SpendState(item["state"]["S"])
+            if state is SpendState.CONFIRMED:
+                raise SpendStateError("cannot release a confirmed spend")
+            if state is SpendState.RELEASED:
+                return
+            codes = self._transact(self._release_items(mandate_id, spend_id, item))
+            if codes is None:
+                return
+            if not codes or codes[0] != "ConditionalCheckFailed":
+                raise RuntimeError(f"spend release cancelled: {codes}")
+            # The spend's state changed under us (a concurrent confirm/release): re-read and decide again.
+            self._sleep(random.uniform(0, 0.02 * 2**attempt))  # noqa: S311 (jitter, not crypto)
+        raise RuntimeError("spend release kept racing; retry the request")
+
+    def _release_items(self, mandate_id: str, spend_id: str, item: dict[str, Any]) -> list[dict[str, Any]]:
         neg = {"N": str(-int(item["amountCentavos"]["N"]))}
         items: list[dict[str, Any]] = [
             {
@@ -300,5 +327,4 @@ class DynamoSpendStore:
                     }
                 }
             )
-        if self._transact(items) is not None:  # lost a race with confirm or another release
-            self.release(mandate_id, spend_id)
+        return items

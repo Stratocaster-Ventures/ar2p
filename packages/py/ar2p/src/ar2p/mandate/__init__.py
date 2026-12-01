@@ -16,6 +16,7 @@ from ar2p.mandate.engine import (
 from ar2p.mandate.spends import (
     DynamoSpendStore,
     InMemorySpendStore,
+    SpendConflictError,
     SpendNotFoundError,
     SpendStateError,
     SpendStore,
@@ -32,6 +33,7 @@ __all__ = [
     "Period",
     "PurchaseRequest",
     "Reason",
+    "SpendConflictError",
     "SpendNotFoundError",
     "SpendState",
     "SpendStateError",

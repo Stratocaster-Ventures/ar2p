@@ -1,7 +1,7 @@
 """Spend reservation store: state machine, idempotency, the cap invariant, and the two-checkout race.
 
 DynamoDB tests run against DynamoDB Local on localhost:8000 (`make up`) with dummy credentials, in a throwaway
-table named after the branch; they skip only if it's unreachable. Nothing here can reach real AWS.
+table named after the branch. Unreachable: skip locally, FAIL when `CI` is set. Never reaches real AWS.
 """
 
 import contextlib
@@ -24,6 +24,7 @@ from ar2p.mandate import (
     Mandate,
     Period,
     Reason,
+    SpendConflictError,
     SpendNotFoundError,
     SpendState,
     SpendStateError,
@@ -72,6 +73,8 @@ def ddb_table() -> Iterator[tuple[Any, str]]:
     try:
         client.list_tables(Limit=1)
     except BotoCoreError:
+        if os.environ.get("CI"):
+            pytest.fail(f"DynamoDB Local must run in CI (service at {DDB_ENDPOINT})")
         pytest.skip(f"DynamoDB Local not reachable at {DDB_ENDPOINT} (run `make up`)")
     name = f"{TABLE_PREFIX}-spends-{uuid.uuid4().hex[:8]}"
     client.create_table(
@@ -123,6 +126,16 @@ def test_reserve_twice_counts_once(make_store: StoreFactory) -> None:
         assert s.reserve(m, "c1", "codi_push_tienda_demo", 100000, NOW, LATER).allow
     assert [e.amount for e in s.entries(m.id)] == [100000]
     assert s.reserve(m, "c2", "codi_push_tienda_demo", 50000, NOW, LATER).allow  # 150000: day cap not doubled
+
+
+def test_reserve_retry_with_other_amount_or_merchant_is_refused(make_store: StoreFactory) -> None:
+    s, m = make_store(), mandate()
+    s.reserve(m, "c1", "codi_push_tienda_demo", 1000, NOW, LATER)
+    with pytest.raises(SpendConflictError):
+        s.reserve(m, "c1", "codi_push_tienda_demo", 99999, NOW, LATER)
+    with pytest.raises(SpendConflictError):
+        s.reserve(m, "c1", "codi_push_otra_tienda", 1000, NOW, LATER)
+    assert [e.amount for e in s.entries(m.id)] == [1000]
 
 
 def test_confirm_and_release_are_idempotent_and_guarded(make_store: StoreFactory) -> None:
@@ -237,3 +250,43 @@ def test_cap_invariant_in_memory(ops: list[tuple[str, int, int]]) -> None:
 def test_cap_invariant_dynamodb(ddb_table: tuple[Any, str], ops: list[tuple[str, int, int]]) -> None:
     client, table = ddb_table
     _check_ops(DynamoSpendStore(client, table), ops)
+
+
+# --- release() under DynamoDB errors (stubbed: DynamoDB Local can't be made to throttle) ---
+
+
+class _Canceled(Exception):
+    def __init__(self, codes: list[str]) -> None:
+        self.response = {"CancellationReasons": [{"Code": c} for c in codes]}
+
+
+class _StubClient:
+    class exceptions:
+        TransactionCanceledException = _Canceled
+        ConditionalCheckFailedException = type("ConditionalCheckFailedException", (Exception,), {})
+
+    def __init__(self, codes: list[str]) -> None:
+        self.codes = codes
+        self.transacts = 0
+
+    def get_item(self, **_: Any) -> dict[str, Any]:
+        item = {"state": {"S": "RESERVED"}, "amountCentavos": {"N": "1000"}}
+        return {"Item": item | {"periods": {"L": [{"S": "day#x"}]}}}
+
+    def transact_write_items(self, **_: Any) -> None:
+        self.transacts += 1
+        raise _Canceled(self.codes)
+
+
+def test_release_raises_on_throttling_without_retrying() -> None:
+    client = _StubClient(["ThrottlingError", "None"])
+    with pytest.raises(RuntimeError, match="ThrottlingError"):
+        DynamoSpendStore(client, "t", sleep=lambda _: None).release("mdt_x", "c1")
+    assert client.transacts == 1
+
+
+def test_release_retries_a_lost_race_a_bounded_number_of_times() -> None:
+    client = _StubClient(["ConditionalCheckFailed", "None"])  # reads RESERVED, write keeps failing
+    with pytest.raises(RuntimeError, match="kept racing"):
+        DynamoSpendStore(client, "t", sleep=lambda _: None).release("mdt_x", "c1")
+    assert client.transacts == 3
