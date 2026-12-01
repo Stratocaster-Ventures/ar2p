@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Tu código{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge badge-ok">Solo se muestra una vez</span>
+  <h1>Tu código de reglas</h1>
+  <p class="lede">Guárdalo ahora. No lo volveremos a mostrar y no podemos recuperarlo.</p>
+  <div class="card code-card">
+    <p class="code mono" id="code">{{ code }}</p>
+    <button class="btn" type="button" data-copy="Mi código de ar2p es {{ code }}" hidden>Copiar mensaje</button>
+    <p class="hint copy-ok" role="status" aria-live="polite"></p>
+  </div>
+  <div class="card">
+    <p><strong>Pégalo en tu chat:</strong></p>
+    <p class="quote">Mi código de ar2p es <span class="mono">{{ code }}</span></p>
+    <p class="hint">Con este código tu agente puede <em>pedir</em> pagos dentro de tus límites. Cada pago lo apruebas en tu banco.</p>
+  </div>
+  <p><a class="link" href="/m/{{ mid }}">Ver mis reglas</a></p>
+</section>
+{% endblock %}

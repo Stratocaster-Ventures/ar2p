@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Editar tus reglas{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge">Celular {{ m.phone_masked }}</span>
+  <h1>Edita tus reglas</h1>
+  <p class="lede">Bajar límites, quitar tiendas o acortar la vigencia aplica al instante con tu código.</p>
+</section>
+<div class="card notice">
+  <p><strong>Subir un límite, agregar una tienda o extender la vigencia requiere tu aprobación en el banco.</strong></p>
+  <p class="hint">Te enviaremos una solicitud CoDi de $0.01 a {{ m.phone_masked }}. Este cobro no se reembolsa. Así tu agente, que conoce tu código, no puede ampliar sus propios límites.</p>
+</div>
+<form class="stack" method="post" action="/m/{{ m.mandate_id }}/edit" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="nonce" value="{{ nonce }}">
+  <input type="hidden" name="action" value="save">
+  <fieldset class="card">
+    <legend>Tu código</legend>
+    <div class="field{{ ' has-error' if errors.code }}">
+      <label for="code">Código de reglas</label>
+      <input id="code" name="code" class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="MDT-XXXX-XXXX"{% if errors.code %} aria-invalid="true" aria-describedby="code-err"{% endif %}>
+      {% if errors.code %}<p class="err" id="code-err">{{ errors.code }}</p>{% endif %}
+    </div>
+  </fieldset>
+  {% include "_fields.html" %}
+  <button class="btn btn-lg" type="submit">Guardar cambios</button>
+</form>
+<form class="stack danger-zone" method="post" action="/m/{{ m.mandate_id }}/edit" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="revoke">
+  <fieldset class="card">
+    <legend>Revocar</legend>
+    <p class="hint">Tu agente dejará de poder pedir pagos con este código. No se puede deshacer.</p>
+    <div class="field">
+      <label for="code_revoke">Código de reglas</label>
+      <input id="code_revoke" name="code" class="mono" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="MDT-XXXX-XXXX">
+    </div>
+    <button class="btn btn-danger" type="submit">Revocar mis reglas</button>
+  </fieldset>
+</form>
+{% endblock %}

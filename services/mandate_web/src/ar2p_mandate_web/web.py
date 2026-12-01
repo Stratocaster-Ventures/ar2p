@@ -1,0 +1,123 @@
+"""HTTP plumbing: security headers, CSRF (double submit + Origin), cookies, client IP, templates, logging."""
+
+import hmac
+import json
+import logging
+import secrets
+import sys
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, Response
+
+from ar2p_mcp.deps import JsonFormatter
+
+HERE = Path(__file__).resolve().parent
+CSRF = "__Host-ar2p_csrf"
+OWNER = "__Host-ar2p_owner"  # proves "this browser created the mandate": only it can reveal the code
+OWNER_AGE = 30 * 24 * 3600
+
+CSP = "; ".join(
+    [
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self' https://fonts.googleapis.com",
+        "font-src https://fonts.gstatic.com",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+    ]
+)
+HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    # The store-approval URL carries the request token: never leak it to another origin.
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), clipboard-write=(self)",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+templates = Environment(
+    loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]), auto_reload=False
+)
+
+
+class SecurityHeaders(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        resp = await call_next(request)
+        resp.headers.update(HEADERS)
+        if not request.url.path.startswith("/static/"):
+            resp.headers["Cache-Control"] = "no-store"  # pages show codes, masked phones and request state
+        return resp
+
+
+def client_ip(request: Request) -> str:
+    """API Gateway appends the caller's IP last to X-Forwarded-For; earlier entries are caller-supplied."""
+    xff = request.headers.get("x-forwarded-for", "")
+    last = xff.split(",")[-1].strip()
+    return last or (request.client.host if request.client else "unknown")
+
+
+def csrf_token(request: Request) -> tuple[str, bool]:
+    """The browser's CSRF token and whether it is new (then the response must set the cookie)."""
+    tok = request.cookies.get(CSRF)
+    return (tok, False) if tok and len(tok) >= 32 else (secrets.token_urlsafe(32), True)
+
+
+def csrf_ok(request: Request, form_token: str) -> bool:
+    origin = request.headers.get("origin")
+    if origin and origin != "null" and urlsplit(origin).netloc != request.headers.get("host"):
+        return False
+    cookie = request.cookies.get(CSRF, "")
+    return bool(cookie) and hmac.compare_digest(cookie.encode(), form_token.encode())
+
+
+def set_cookie(resp: Response, name: str, value: str, max_age: int | None = None) -> None:
+    resp.set_cookie(name, value, max_age=max_age, path="/", secure=True, httponly=True, samesite="strict")
+
+
+def page(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLResponse:
+    tok, new = csrf_token(request)
+    html = templates.get_template(name).render(csrf=tok, **ctx)
+    resp = HTMLResponse(html, status_code=status)
+    if new:
+        set_cookie(resp, CSRF, tok)
+    return resp
+
+
+class WebJson(JsonFormatter):
+    _KEYS = (  # type: ignore[assignment]
+        "event",
+        "mandate",
+        "chargeId",
+        "transactionId",
+        "kind",
+        "via",
+        "reason",
+        "phone",
+        "status",
+        "path",
+    )
+
+
+def configure_logging() -> None:
+    log = logging.getLogger("ar2p.web")
+    if not any(isinstance(h.formatter, WebJson) for h in log.handlers):
+        h = logging.StreamHandler(sys.stdout)
+        h.setFormatter(WebJson())
+        log.addHandler(h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+
+
+def dumps(obj: Any) -> str:
+    return json.dumps(obj, separators=(",", ":"))

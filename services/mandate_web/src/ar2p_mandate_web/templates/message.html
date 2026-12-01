@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge {{ 'badge-ok' if tone == 'ok' else 'badge-err' }}">{{ 'Listo' if tone == 'ok' else 'Atención' }}</span>
+  <h1>{{ title }}</h1>
+  <p class="lede">{{ body }}</p>
+  {% if link %}<p><a class="btn" href="{{ link[0] }}">{{ link[1] }}</a></p>{% endif %}
+</section>
+{% endblock %}

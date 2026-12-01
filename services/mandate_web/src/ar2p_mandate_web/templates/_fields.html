@@ -1,0 +1,42 @@
+{# Caps, stores and expiry: shared by new.html and edit.html. `options` is [(id, name)]. #}
+<fieldset class="card">
+  <legend>Límites</legend>
+  <p class="hint">En pesos mexicanos. Tu agente no podrá pedir más que esto.</p>
+  <div class="field{{ ' has-error' if errors.per_purchase }}">
+    <label for="per_purchase">Por compra <span class="req">(obligatorio)</span></label>
+    <div class="money"><span aria-hidden="true">$</span><input id="per_purchase" name="per_purchase" inputmode="decimal" autocomplete="off" required value="{{ values.per_purchase or '' }}"{% if errors.per_purchase %} aria-invalid="true" aria-describedby="per_purchase-err"{% endif %}></div>
+    {% if errors.per_purchase %}<p class="err" id="per_purchase-err">{{ errors.per_purchase }}</p>{% endif %}
+  </div>
+  <div class="grid3">
+  {% for name, label in [("per_day", "Por día"), ("per_week", "Por semana"), ("per_month", "Por mes")] %}
+    <div class="field{{ ' has-error' if errors[name] }}">
+      <label for="{{ name }}">{{ label }} <span class="opt">(opcional)</span></label>
+      <div class="money"><span aria-hidden="true">$</span><input id="{{ name }}" name="{{ name }}" inputmode="decimal" autocomplete="off" placeholder="Sin límite" value="{{ values[name] or '' }}"{% if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-err"{% endif %}></div>
+      {% if errors[name] %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+</fieldset>
+
+<fieldset class="card{{ ' has-error' if errors.stores }}"{% if errors.stores %} aria-describedby="stores-err"{% endif %}>
+  <legend>Tiendas permitidas</legend>
+  <p class="hint">Tu agente solo podrá pedir pagos a estas tiendas.</p>
+  {% if errors.stores %}<p class="err" id="stores-err">{{ errors.stores }}</p>{% endif %}
+  <ul class="checks">
+  {% for id, name in options %}
+    <li><label class="check"><input type="checkbox" name="stores" value="{{ id }}"{{ ' checked' if id in picked }}{% if errors.stores %} aria-invalid="true"{% endif %}><span>{{ name }}</span></label></li>
+  {% else %}
+    <li class="hint">Aún no hay tiendas registradas.</li>
+  {% endfor %}
+  </ul>
+</fieldset>
+
+<fieldset class="card">
+  <legend>Vigencia</legend>
+  <div class="field{{ ' has-error' if errors.expires_on }}">
+    <label for="expires_on">Vencen el</label>
+    <input id="expires_on" name="expires_on" type="date" required min="{{ min_date }}" max="{{ max_date }}" value="{{ values.expires_on or default_date }}"{% if errors.expires_on %} aria-invalid="true" aria-describedby="expires_on-err"{% endif %}>
+    <p class="hint">Máximo 90 días.</p>
+    {% if errors.expires_on %}<p class="err" id="expires_on-err">{{ errors.expires_on }}</p>{% endif %}
+  </div>
+</fieldset>
