@@ -10,7 +10,7 @@
     "required": ["name", "now", "mandate", "ledger", "request", "expect"],
     "additionalProperties": false,
     "properties": {
-      "name": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+      "name": { "type": "string", "pattern": "^[a-z0-9_]+(?!\\n)$" },
       "note": { "type": "string" },
       "now": { "type": "string", "format": "date-time" },
       "mandate": { "$ref": "https://ar2p.dev/mandate/schema.json" },
@@ -35,7 +35,7 @@
           "merchant": { "type": "string", "description": "The business's handler instance id." },
           "handler": { "type": "string", "description": "The handler name, e.g. dev.ar2p.codi_push." },
           "amount": { "$ref": "https://ucp.dev/2026-08-25/schemas/common/types/amount.json" },
-          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "minLength": 3, "maxLength": 3 }
         }
       },
       "expect": {
