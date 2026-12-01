@@ -39,7 +39,8 @@ class UvBundling:
         export = [uv, "export", "--package", self.package, "--no-dev", "--frozen", "--no-editable"]
         export += ["--no-hashes"]
         subprocess.run([*export, "-q", "-o", str(requirements)], cwd=REPO, check=True)  # noqa: S603
-        install = [uv, "pip", "install", "-q", "--target", output_dir, "-r", str(requirements)]
+        install = [uv, "pip", "install", "-q", "--no-editable", "--target", output_dir]
+        install += ["-r", str(requirements)]
         # Linux arm64 wheels only; workspace members (no wheel on PyPI) are built from source.
         # manylinux_2_28: the python3.12 runtime is Amazon Linux 2023 (glibc 2.34), and
         # argon2-cffi-bindings ships no manylinux2014 aarch64 wheel.
@@ -47,6 +48,12 @@ class UvBundling:
         wheels = ["--only-binary", ":all:", "--no-binary", self.package, "--no-binary", "ar2p"]
         subprocess.run([*install, *platform, *wheels], cwd=REPO, check=True)  # noqa: S603
         requirements.unlink()
+        # Workspace members otherwise land as an editable .pth pointing at this machine's source tree,
+        # which Lambda can't import (dev deploy, Dec 1: ModuleNotFoundError: ar2p). Fail synth, not deploy.
+        out = Path(output_dir)
+        editable = sorted(p.name for p in out.glob("*.pth") if "editable" in p.name)
+        if editable or not (out / "ar2p" / "__init__.py").is_file():
+            raise RuntimeError(f"Lambda bundle would not import ar2p (editable: {editable})")
         # /var/task is read-only, so without shipped .pyc every cold start recompiles (~2 s measured locally).
         # unchecked-hash: the asset zip resets mtimes, which would invalidate timestamp-based .pyc.
         assert sys.version_info[:2] == (3, 12), "bytecode must match the Lambda runtime"
