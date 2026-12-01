@@ -88,13 +88,17 @@ def test_a_widening_paid_after_another_edit_is_not_applied(world: World) -> None
 
 def test_wrong_codes_are_refused_then_locked(world: World) -> None:
     mid, code = world.active()
-    other = "MDT-" + ("ZZZZ" if code[4:8] != "ZZZZ" else "YYYY") + "-0000"
-    for _ in range(5):
-        r = _edit(world, mid, other, per_purchase="10")
+    for i in range(5):  # a different prefix each time: the per-mandate counter still locks
+        r = _edit(world, mid, f"MDT-{'ABCDE'[i]}000-0000", per_purchase="10")
         assert r.status_code == 422 and "no coincide" in r.text
-    locked = _edit(world, mid, other, per_purchase="10")
+    locked = _edit(world, mid, code, per_purchase="10")  # even the right code waits out the lock
     assert locked.status_code == 429
     assert world.flows.mandates.get(mid).rules["limits"]["per_purchase"] == 100000
+    form = world.form(f"/m/{mid}/edit")
+    wrong = world.client.post(f"/m/{mid}/edit", data={**form, "action": "revoke", "code": "MDT-ZZZZ-ZZZZ"})
+    assert wrong.status_code == 422  # a wrong code still can't revoke
+    revoked = world.client.post(f"/m/{mid}/edit", data={**form, "action": "revoke", "code": code})
+    assert "Reglas revocadas" in revoked.text  # the lock never stops the owner from revoking
 
 
 def test_revoke_with_the_code_is_final_and_visible_to_the_mcp_server(world: World) -> None:

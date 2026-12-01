@@ -235,15 +235,18 @@ class Flows:
 
     # --- edit + revoke --------------------------------------------------------------------------------------
 
-    def check_code(self, m: WebMandate, code: str) -> None:
-        """The mandate code, with the MCP server's wrong-code lock (shared counter per prefix)."""
+    def check_code(self, m: WebMandate, code: str, *, lock: bool = True) -> None:
+        """The mandate code. Wrong codes count against this mandate AND the pasted prefix (the MCP server's
+        counter), so varying the prefix doesn't dodge the lock. Argon2 always runs (no prefix timing hint)."""
         now = self.clock()
-        prefix = code_prefix(code) or "-"
-        key = f"badcode#{prefix}#{int(now.timestamp()) // int(BAD_CODE_WINDOW.total_seconds())}"
-        if self.limiter.count(key, now) >= BAD_CODE_LIMIT:
+        window = int(now.timestamp()) // int(BAD_CODE_WINDOW.total_seconds())
+        keys = [f"badcode#{code_prefix(code) or '-'}#{window}", f"badcode#{m.mandate_id}#{window}"]
+        if lock and any(self.limiter.count(k, now) >= BAD_CODE_LIMIT for k in keys):
             raise WebFail("CODE_LOCKED", "Demasiados códigos incorrectos. Espera 15 minutos.", 429)
-        if not (prefix == m.code_prefix and verify_code(code, m.code_hash)):
-            self.limiter.hit(key, 10_000, BAD_CODE_WINDOW, now)
+        ok = verify_code(code, m.code_hash)  # compares the whole code (prefix included) in constant time
+        if not ok:
+            for k in keys:
+                self.limiter.hit(k, 10_000, BAD_CODE_WINDOW, now)
             raise FormError("code", "El código no coincide con estas reglas.")
 
     def edit(
@@ -274,7 +277,8 @@ class Flows:
         m = self.mandate(mandate_id)
         if m.status is Status.REVOKED:
             return
-        self.check_code(m, code)
+        # No lock: someone spamming wrong codes must not stop the owner revoking (revoking only narrows).
+        self.check_code(m, code, lock=False)
         for _ in range(3):
             if self._write(m, m.rules, Status.REVOKED) is not None:
                 logger.info(

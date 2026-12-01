@@ -26,8 +26,10 @@ An edit on `/m/{id}/edit` always needs the mandate code. Then:
   made against. When the push is paid (webhook or `GET /transaction/{id}`), they're applied only if the mandate is
   still `ACTIVE` and still at that `version`; otherwise nothing changes and the page asks the user to edit again.
   Applying re-signs the JWS and bumps `version`.
-- The code is checked with the MCP server's wrong-code lock (same counter, per code prefix): 5 wrong codes in the
-  window lock the prefix for the rest of it.
+- Wrong codes count against two counters: the MCP server's (per pasted prefix) and one per mandate, so varying the
+  prefix doesn't dodge it. 5 wrong in the window lock edits for the rest of it. Argon2 always runs (no timing hint
+  about the prefix). **Revoke ignores the lock** (a correct code still revokes): otherwise whoever holds the mandate
+  id could keep the owner from revoking by spamming wrong codes, and revoking can only narrow.
 
 The rule lives in one pure function, `widens(old, new)` in `services/mandate_web/src/ar2p_mandate_web/rules.py`.
 
