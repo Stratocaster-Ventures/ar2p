@@ -44,7 +44,7 @@ Stories: US-07, US-08, US-09, US-10, US-11 ([user stories](../user-stories.md)).
   holding the link (the agent included) can trigger a push, but only the phone owner can pay it.
 - The platform key now sends two kinds of $0.01 push: phone verification and store approval. This amends
   [ADR 002](002-each-merchant-uses-its-own-pey-key.md) ("used only for the phone-verification push"). It also
-  depends on Q-PEY-KEYS (a platform key separate from any store's key); see [open questions](../open-questions.md).
+  relies on a platform key separate from any store's key, which Pey allows (Q-PEY-KEYS, answered Dec 2, 2026).
 - Re-signing changes the mandate JWS. Purchase authorizations already issued stay valid until their own `exp`
   (≤ 600 s); new ones carry the new mandate version.
 - The MCP server `instructions` change: when a store isn't allowed, ask the user whether to add it and give the link;

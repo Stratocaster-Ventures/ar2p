@@ -61,8 +61,9 @@ flowchart LR
   ([ADR 002](adr/002-each-merchant-uses-its-own-pey-key.md)).
 - **The platform has its own Pey key**, used only for $0.01 pushes to the user's own phone: phone verification and
   store approval ([ADR 004](adr/004-allowlist-grows-only-by-bank-approval.md)). It should be separate from any store's
-  key, since Pey allows one webhook per key. If one account can't hold several keys, the platform runs without a
-  webhook and confirms by polling `GET /transaction/{id}` (Q-PEY-KEYS).
+  key, since Pey allows one webhook per key. One account can hold several keys (Q-PEY-KEYS, answered Dec 2), so the
+  platform key has its own webhook (`/webhooks/pey/platform`); the pages still poll `GET /transaction/{id}` as a backup.
+  Live Pey outside prod only by explicit opt-in ([ADR 008](adr/008-live-pey-outside-prod-only-by-opt-in.md)).
 - Secrets at rest: platform key in Secrets Manager `/{stage}/ar2p/pey-api-key`; encrypted DynamoDB attributes use a
   KMS CMK per stage. Locally the key is read from `PEY_API_KEY` and never printed.
 

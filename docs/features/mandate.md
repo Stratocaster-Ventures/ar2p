@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Engine, spend store and codes (#6), and the mandate web pages, phone verification, `Mandates` writes and JWS signing, edits (§5, [ADR 007](../adr/007-widening-a-mandate-needs-bank-approval.md)) and store approval (§4) (#10): shipped (2026-12-01). |
 | **Code** | `packages/py/ar2p/src/ar2p/mandate/` (`engine.py`, `spends.py`, `codes.py`, `README.md`); `services/mandate_web/` (pages, flows; [README](../../services/mandate_web/README.md) has routes, state machine and design tokens) |
-| **Related** | [protocol.md](protocol.md) §3 (document, signing, evaluation table); [mcp-server.md](mcp-server.md); ADRs [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [007](../adr/007-widening-a-mandate-needs-bank-approval.md); stories US-02, US-03, US-05, US-06, US-07 to US-11, US-15; Q-MANDATE-CODE-LEN, Q-SPENDS-MODEL, Q-LATE-PAID, Q-PEY-KEYS, Q-STORE-ADD-CONCEPT |
+| **Related** | [protocol.md](protocol.md) §3 (document, signing, evaluation table); [mcp-server.md](mcp-server.md); ADRs [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [007](../adr/007-widening-a-mandate-needs-bank-approval.md), [008](../adr/008-live-pey-outside-prod-only-by-opt-in.md); stories US-02, US-03, US-05, US-06, US-07 to US-11, US-15; Q-MANDATE-CODE-LEN, Q-SPENDS-MODEL, Q-LATE-PAID, Q-PEY-KEYS, Q-STORE-ADD-CONCEPT |
 
 A spending mandate limits which purchase requests an agent may send for a user: per-purchase and per-period caps, a
 merchant allowlist, a bound phone and an expiry. It never moves money; the payer's bank approval still does. The
@@ -180,8 +180,8 @@ through the edit form is a widening like any other; the store-request flow (§4)
   the request was `DECLINED`. Paid after `DECLINED`: not added, logged for follow-up; the $0.01 isn't refunded.
 - **Mandate revoked or expired while a request is pending:** the request can't be approved; payment is logged, the
   allowlist isn't touched.
-- **Platform key has no webhook** (Q-PEY-KEYS): the page's poll of `GET /transaction/{id}` is the only path; a
-  5-min sweeper also checks `PUSH_SENT` requests.
+- **Platform webhook delivery lost:** the page's poll of `GET /transaction/{id}` settles it; a 5-min sweeper also
+  checks `PUSH_SENT` requests. (The platform key does have its own webhook: Q-PEY-KEYS, answered Dec 2.)
 - **Purchase authorizations already issued** stay valid until their own `exp` (≤ 600 s); they don't depend on the
   allowlist change.
 
