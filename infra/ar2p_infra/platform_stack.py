@@ -262,6 +262,7 @@ class PlatformStack(cdk.Stack):
                 "PEY_KEY_SECRET_ARN": pey_key.secret_arn,
                 "PEY_WEBHOOK_SECRET_ARN": hook_secret.secret_arn,
                 **{env: tables[env].table_name for env in WEB_TABLES},
+                **self._pey_live_env(stage),
             },
             log_group=logs.LogGroup(
                 self,
@@ -286,6 +287,18 @@ class PlatformStack(cdk.Stack):
         cdk.CfnOutput(self, "MandateWebUrl", value=f"https://{platform_host}/m/new")
         cdk.CfnOutput(self, "PlatformWebhookUrl", value=f"https://{platform_host}/webhooks/pey/platform")
         return fn
+
+    def _pey_live_env(self, stage: str) -> dict[str, str]:
+        """Live Pey outside prod only by explicit opt-in (ADR 008): `-c peyLive=true -c codiTestPhone=...`.
+
+        The phone is passed at deploy time and never committed; the PeyClient guards still cap every
+        charge at $0.01 and allow only that phone."""
+        if stage == "prod" or str(self.node.try_get_context("peyLive")).lower() != "true":
+            return {}
+        phone = str(self.node.try_get_context("codiTestPhone") or "")
+        if not phone.isdigit() or len(phone) != 10:
+            raise ValueError("peyLive=true needs -c codiTestPhone=<10 digits> (your CODI_TEST_PHONE)")
+        return {"PEY_LIVE": "1", "CODI_TEST_PHONE": phone}
 
     @staticmethod
     def _removal(stage: str) -> cdk.RemovalPolicy:

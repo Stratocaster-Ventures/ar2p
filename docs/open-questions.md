@@ -14,7 +14,7 @@ on the default. Add new ones in the same PR that hits them.
 | Q-PEY-RETRY | Webhook retry policy (attempts, backoff) and ordering. | Ask Pey support, observe live | At-least-once, unordered, possibly never. Polling covers it. |
 | Q-PEY-EXPIRY | What does the payer see when a push isn't approved, and does it expire on Pey's side? There's no expiry event. | Live L4 | Our own expiry plus a poll. |
 | Q-PEY-CONCEPT | Exactly how Pey sanitizes `concept` (accents, ñ, symbols). | Live L1 | ASCII-only concept, built by us; never reconcile on it. |
-| Q-PEY-KEYS | Can one Pey account hold several API keys? The platform's $0.01 pushes (phone verification, store approval, [ADR 004](adr/004-allowlist-grows-only-by-bank-approval.md)) want a key separate from any store's, since webhooks are one per key. | Ask Pey support | A separate platform key. If that's impossible, the platform key runs without a webhook and confirms by polling `GET /transaction/{id}` plus a sweeper. |
+| Q-PEY-KEYS | **Answered (Dec 2, 2026, Pey portal):** one Pey account can hold several API keys, and each key has exactly one webhook URL (changing it regenerates the secret). So the platform uses its own key with its own webhook, and each store uses a separate key of its owner's account. | — | — |
 
 ## Protocol and UCP
 

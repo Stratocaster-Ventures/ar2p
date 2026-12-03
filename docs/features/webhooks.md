@@ -47,8 +47,9 @@ service. It verifies the Standard Webhooks signature (secret in Secrets Manager 
 handles only `codi.pn.payment_received`, finds the push by `metadata.externalMetadata.chargeId` (= `Approvals`
 `approvalId`), and runs the effect through `process_once` (table `Events`). The effect checks amount = 0.01 and the
 transaction id, then applies the transition in [mandate.md](mandate.md) with a conditional write, so a redelivery or a
-different `webhook-id` for the same payment applies once. Unknown `chargeId` → 200 "ignored"; bad signature → 400. If
-the platform key can't have its own webhook (Q-PEY-KEYS), the pages' poll of `GET /transaction/{id}` settles it.
+different `webhook-id` for the same payment applies once. Unknown `chargeId` → 200 "ignored"; bad signature → 400. The
+platform key has its own webhook (Q-PEY-KEYS, answered Dec 2); if a delivery is lost, the pages' poll of
+`GET /transaction/{id}` settles it.
 
 ### Pey simulator (test double, `tools/pey_sim`)
 
