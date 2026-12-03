@@ -40,7 +40,8 @@ class NoPey:
 
 def pey_client(env: Mapping[str, str]) -> Pey:
     """The platform key's client. A local base URL (the simulator) gets a fake key; else the key comes
-    from Secrets Manager. Live Pey only in prod; outside prod the client allows only `CODI_TEST_PHONE`."""
+    from Secrets Manager. Live Pey in prod, or outside prod only with the explicit `PEY_LIVE=1` opt-in
+    (ADR 008), where the client still allows only `CODI_TEST_PHONE` and $0.01."""
     stage = env.get("STAGE", "local")
     base = env.get("PEY_BASE_URL", "")
     test_phone = env.get("CODI_TEST_PHONE")
@@ -48,14 +49,17 @@ def pey_client(env: Mapping[str, str]) -> Pey:
     common: dict[str, Any] = {"stage": stage, "allowed_phones": allowed, "max_live_amount": Decimal("0.01")}
     if base.startswith(LOCAL_HOSTS):
         return PeyClient(SecretStr(SIM_KEY), base_url=base, **common)
-    if not base and stage != "prod":
+    opted_in = env.get("PEY_LIVE") == "1" and stage != "prod"
+    if opted_in and not test_phone:
+        raise PeyGuardError("PEY_LIVE=1 outside prod needs CODI_TEST_PHONE")
+    if not base and stage != "prod" and not opted_in:
         return NoPey()
     import boto3  # type: ignore[import-untyped]
 
     key = boto3.client("secretsmanager").get_secret_value(SecretId=env["PEY_KEY_SECRET_ARN"])["SecretString"]
     if base:
         return PeyClient(SecretStr(key), base_url=base, **common)
-    return PeyClient(SecretStr(key), live=True, **common)  # prod only (checked above)
+    return PeyClient(SecretStr(key), live=True, **common)  # prod, or the opt-in with its guards
 
 
 def memory(issuer: str, pey: Pey, clock: Callable[[], datetime] | None = None, **over: Any) -> WebDeps:

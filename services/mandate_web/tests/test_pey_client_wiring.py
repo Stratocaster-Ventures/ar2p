@@ -1,0 +1,48 @@
+"""Which Pey client each stage gets (ADR 008). No network: only construction is checked."""
+
+import sys
+import types
+from typing import Any
+
+import pytest
+
+from ar2p.pey import PeyClient, PeyGuardError
+from ar2p_mandate_web.deps import NoPey, pey_client
+
+
+@pytest.fixture
+def fake_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _SM:
+        def get_secret_value(self, SecretId: str) -> dict[str, str]:
+            return {"SecretString": "test-key-not-real"}
+
+    monkeypatch.setitem(sys.modules, "boto3", types.SimpleNamespace(client=lambda _name: _SM()))
+
+
+BASE: dict[str, Any] = {"STAGE": "dev", "PEY_KEY_SECRET_ARN": "arn:test"}
+
+
+def test_dev_without_opt_in_never_reaches_pey(fake_secrets: None) -> None:
+    assert isinstance(pey_client(BASE), NoPey)
+    assert isinstance(pey_client({**BASE, "PEY_LIVE": "0", "CODI_TEST_PHONE": "0000000000"}), NoPey)
+
+
+def test_dev_opt_in_needs_the_test_phone(fake_secrets: None) -> None:
+    with pytest.raises(PeyGuardError):
+        pey_client({**BASE, "PEY_LIVE": "1"})
+
+
+def test_dev_opt_in_builds_a_live_client_that_keeps_the_guards(fake_secrets: None) -> None:
+    c = pey_client({**BASE, "PEY_LIVE": "1", "CODI_TEST_PHONE": "0000000000"})
+    assert isinstance(c, PeyClient)
+    # Outside prod the client refuses other phones and amounts over $0.01 before any request.
+    from decimal import Decimal
+
+    with pytest.raises(PeyGuardError):
+        c.create_push(
+            amount=Decimal("0.02"), phone="0000000000", concept="t", num_ref="1", metadata={"chargeId": "c"}
+        )
+    with pytest.raises(PeyGuardError):
+        c.create_push(
+            amount=Decimal("0.01"), phone="0000000001", concept="t", num_ref="1", metadata={"chargeId": "c"}
+        )

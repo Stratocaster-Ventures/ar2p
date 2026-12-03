@@ -166,3 +166,29 @@ def test_mandate_web_least_privilege(template: Template) -> None:
     forbidden = {k for k, v in tables.items() if k.startswith(("Spends", "AgentCheckouts"))}
     for st in _statements(template, "MandateWeb"):
         assert not any(t in str(st.get("Resource")) for t in forbidden), st
+
+
+def _web_env(context: dict[str, Any]) -> dict[str, Any]:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], **context})
+    t = Template.from_stack(PlatformStack(app, "AR2PPlatform-live-test", stage="dev"))
+    env: dict[str, Any] = _fn(t, "MandateWeb")["Environment"]["Variables"]
+    return env
+
+
+def test_live_pey_is_off_by_default(template: Template) -> None:
+    env = _fn(template, "MandateWeb")["Environment"]["Variables"]
+    assert "PEY_LIVE" not in env and "CODI_TEST_PHONE" not in env
+
+
+def test_live_pey_opt_in_sets_the_guard_phone() -> None:
+    env = _web_env({"peyLive": "true", "codiTestPhone": "0000000000"})
+    assert env["PEY_LIVE"] == "1" and env["CODI_TEST_PHONE"] == "0000000000"
+
+
+@pytest.mark.parametrize("phone", [None, "", "55XXXXXXXX", "12345"])
+def test_live_pey_opt_in_without_a_valid_phone_fails_synth(phone: str | None) -> None:
+    ctx: dict[str, Any] = {"peyLive": "true"}
+    if phone is not None:
+        ctx["codiTestPhone"] = phone
+    with pytest.raises(ValueError, match="codiTestPhone"):
+        _web_env(ctx)

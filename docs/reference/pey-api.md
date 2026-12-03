@@ -133,6 +133,9 @@ Path `id` = the QR IDC. Returns 20 per page, with `items[]` fields `id`, `status
 
 Docs: docs.pey.mx → Webhooks.
 
+- **One webhook per API key** (portal, Dec 2, 2026): the ⚙ dialog holds a single URL; "Modificar webhook" changes it and
+  regenerates the secret. An account can create several keys, so each integration that needs its own webhook gets its
+  own key.
 - **Setup.** In the portal, go to Developer → the gear icon on the API key → add the URL → "Create Webhook" → copy the
   **webhook secret** (it can be rotated there).
   - **One webhook per API key.** Webhooks are tied to the API key.
