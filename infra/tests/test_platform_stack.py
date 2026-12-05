@@ -5,7 +5,7 @@ import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
 
-from ar2p_infra.platform_stack import PlatformStack
+from ar2p_infra.platform_stack import PlatformStack, stale_sources
 
 
 @pytest.fixture(scope="module")
@@ -192,3 +192,19 @@ def test_live_pey_opt_in_without_a_valid_phone_fails_synth(phone: str | None) ->
         ctx["codiTestPhone"] = phone
     with pytest.raises(ValueError, match="codiTestPhone"):
         _web_env(ctx)
+
+
+def test_stale_sources_flags_a_bundle_built_from_old_code(tmp_path: Any) -> None:
+    # uv's wheel cache once shipped last week's code under a new asset hash; synth must catch that.
+    src, out = tmp_path / "src", tmp_path / "out"
+    (src / "pkg").mkdir(parents=True)
+    (src / "pkg" / "a.py").write_text("NEW = 1\n")
+    (src / "pkg" / "b.py").write_text("x = 1\n")
+    (src / "other").mkdir()
+    (src / "other" / "c.py").write_text("y = 1\n")  # not in this bundle: ignored
+    (out / "pkg").mkdir(parents=True)
+    (out / "pkg" / "a.py").write_text("OLD = 1\n")
+    assert sorted(stale_sources(out, [src])) == ["pkg/a.py", "pkg/b.py"]
+    (out / "pkg" / "a.py").write_text("NEW = 1\n")
+    (out / "pkg" / "b.py").write_text("x = 1\n")
+    assert stale_sources(out, [src]) == []
