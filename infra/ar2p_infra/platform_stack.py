@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import aws_cdk as cdk
 import jsii
@@ -20,6 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 MCP_SERVICE = REPO / "services" / "mcp"
 WEB_SERVICE = REPO / "services" / "mandate_web"
 AR2P_LIB = REPO / "packages" / "py" / "ar2p"
+SIM_PHONE = "0000000001"  # the Pey simulator's "pays after N s" placeholder, the only phone a double charges
 
 # AWS Lambda Web Adapter v1.1.0 (runs uvicorn inside the function). See docs/spikes/S05-mcp-on-lambda.md.
 LWA_LAYER = "arn:aws:lambda:{region}:753240598075:layer:LambdaAdapterLayerArm64:30"
@@ -288,6 +290,7 @@ class PlatformStack(cdk.Stack):
                 "PEY_WEBHOOK_SECRET_ARN": hook_secret.secret_arn,
                 **{env: tables[env].table_name for env in WEB_TABLES},
                 **self._pey_live_env(stage),
+                **self._pey_double_env(stage),
             },
             log_group=logs.LogGroup(
                 self,
@@ -324,6 +327,19 @@ class PlatformStack(cdk.Stack):
         if not phone.isdigit() or len(phone) != 10:
             raise ValueError("peyLive=true needs -c codiTestPhone=<10 digits> (your CODI_TEST_PHONE)")
         return {"PEY_LIVE": "1", "CODI_TEST_PHONE": phone}
+
+    def _pey_double_env(self, stage: str) -> dict[str, str]:
+        """`-c pey_base_url=https://…`: point a non-prod stage at a Pey double (the simulator behind a
+        tunnel, for the backup demo). The client then sends a fake key and allows only the simulator phone."""
+        url = str(self.node.try_get_context("pey_base_url") or "")
+        if stage == "prod" or not url:
+            return {}
+        if str(self.node.try_get_context("peyLive")).lower() == "true":
+            raise ValueError("peyLive=true and pey_base_url are exclusive: pick live Pey or a double")
+        host = urlparse(url).hostname or ""
+        if urlparse(url).scheme != "https" or host.rstrip(".").endswith("pey.mx"):
+            raise ValueError("pey_base_url must be an https Pey double, never the live Pey API")
+        return {"PEY_BASE_URL": url, "CODI_TEST_PHONE": SIM_PHONE}
 
     @staticmethod
     def _removal(stage: str) -> cdk.RemovalPolicy:

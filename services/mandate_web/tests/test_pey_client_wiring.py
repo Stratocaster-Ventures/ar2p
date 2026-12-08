@@ -46,3 +46,26 @@ def test_dev_opt_in_builds_a_live_client_that_keeps_the_guards(fake_secrets: Non
         c.create_push(
             amount=Decimal("0.01"), phone="0000000001", concept="t", num_ref="1", metadata={"chargeId": "c"}
         )
+
+
+def test_a_pey_double_never_gets_the_real_key(fake_secrets: None) -> None:
+    c = pey_client({**BASE, "PEY_BASE_URL": "https://sim.example.test", "CODI_TEST_PHONE": "0000000001"})
+    assert isinstance(c, PeyClient)
+    auth = c._http.headers["Authorization"]
+    assert "test-key-not-real" not in auth and auth == "Bearer sim-key-not-real"
+
+
+def test_a_pey_double_keeps_the_money_guards(fake_secrets: None) -> None:
+    from decimal import Decimal
+
+    c = pey_client({**BASE, "PEY_BASE_URL": "https://sim.example.test", "CODI_TEST_PHONE": "0000000001"})
+    for amount, phone in ((Decimal("0.02"), "0000000001"), (Decimal("0.01"), "0000000002")):
+        with pytest.raises(PeyGuardError):
+            c.create_push(amount=amount, phone=phone, concept="t", num_ref="1", metadata={"chargeId": "c"})
+
+
+def test_prod_ignores_a_base_url_and_never_sends_its_key_there(fake_secrets: None) -> None:
+    c = pey_client({**BASE, "STAGE": "prod", "PEY_BASE_URL": "https://sim.example.test"})
+    assert isinstance(c, PeyClient)
+    assert str(c._http.base_url).startswith("https://api.pey.mx")
+    assert c._http.headers["Authorization"] == "Bearer test-key-not-real"

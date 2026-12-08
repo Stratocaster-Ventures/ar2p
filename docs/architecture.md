@@ -191,7 +191,7 @@ sequenceDiagram
 | Stage | Purpose | Pey |
 |-------|---------|-----|
 | `local` | unit + contract tests, Pey simulator, DynamoDB Local | mock only |
-| `dev` | deployed CDK stack | simulator by default; live **only** via the live-test script with $0.01 to `CODI_TEST_PHONE` |
+| `dev` | deployed CDK stack | off by default (`NoPey`: every push fails closed). `-c peyLive=true -c codiTestPhone=…`: live, $0.01 and that phone only ([ADR 008](adr/008-live-pey-outside-prod-only-by-opt-in.md)). `-c pey_base_url=https://…`: the simulator behind a tunnel, fake key, phone `0000000001` only ([ADR 009](adr/009-pey-double-on-a-deployed-stage.md)) |
 | `prod` | public platform | live |
 
 - One AWS account, region `us-east-2` (Q-REGION, decided Dec 1), CLI profile `ar2p`. AWS budget alarm.
