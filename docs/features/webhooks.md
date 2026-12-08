@@ -55,6 +55,9 @@ platform key has its own webhook (Q-PEY-KEYS, answered Dec 2); if a delivery is 
 
 **Not Pey.** A local fake of the CoDi API: never moves money, never calls `api.pey.mx`, binds 127.0.0.1, and marks
 every response and webhook with `X-Pey-Simulator: true`. Run it with `make sim` (port 8090).
+For a recorded demo on the deployed dev stage, `scripts/sim_demo.py` runs two of them behind cloudflared quick
+tunnels, signing with the stage's real webhook secrets so the deployed endpoints verify them unchanged; the
+Lambdas send them a fake key ([ADR 009](../adr/009-pey-double-on-a-deployed-stage.md), `reference/testing.md` §5b).
 
 - Routes: `POST /codi/pn`, `POST /codi/qr`, `GET /transaction/{id}`, `GET /transaction/api-key`, `GET /healthz`, with
   the spec's shapes and validation. Without `Authorization: Bearer …` it answers 401 with its own `UNAUTHORIZED`

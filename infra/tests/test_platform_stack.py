@@ -232,3 +232,10 @@ def test_pey_double_points_dev_at_it_with_only_the_simulator_phone() -> None:
 def test_pey_double_refuses_live_pey_and_the_live_flag(ctx: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         _web_env(ctx)
+
+
+def test_prod_ignores_a_pey_double() -> None:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "pey_base_url": "https://sim.example.test"})
+    t = Template.from_stack(PlatformStack(app, "AR2PPlatform-prod-test", stage="prod"))
+    env = _fn(t, "MandateWeb")["Environment"]["Variables"]
+    assert "PEY_BASE_URL" not in env and "CODI_TEST_PHONE" not in env
