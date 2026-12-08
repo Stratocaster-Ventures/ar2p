@@ -185,8 +185,8 @@ through the edit form is a widening like any other; the store-request flow (§4)
   the request was `DECLINED`. Paid after `DECLINED`: not added, logged for follow-up; the $0.01 isn't refunded.
 - **Mandate revoked or expired while a request is pending:** the request can't be approved; payment is logged, the
   allowlist isn't touched.
-- **Platform webhook delivery lost:** the page's poll of `GET /transaction/{id}` settles it; a 5-min sweeper also
-  checks `PUSH_SENT` requests. (The platform key does have its own webhook: Q-PEY-KEYS, answered Dec 2.)
+- **Platform webhook delivery lost:** the page's poll of `GET /transaction/{id}` settles it. There is no
+  sweeper yet: if the tab is closed too, the request stays `PUSH_SENT` (Q-APPROVAL-SWEEPER). (The platform key does have its own webhook: Q-PEY-KEYS, answered Dec 2.)
 - **Purchase authorizations already issued** stay valid until their own `exp` (≤ 600 s); they don't depend on the
   allowlist change.
 

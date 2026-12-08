@@ -256,3 +256,25 @@ def test_privacy_contact_is_deploy_config_and_required_in_prod() -> None:
     app = cdk.App(context={"aws:cdk:bundling-stacks": []})
     with pytest.raises(ValueError, match="privacyContact"):
         PlatformStack(app, "AR2PPlatform-prod-privacy", stage="prod")
+
+
+def test_webhook_route_has_its_own_throttle(template: Template) -> None:
+    stage = next(iter(template.find_resources("AWS::ApiGatewayV2::Stage").values()))
+    hook = stage["Properties"]["RouteSettings"]["POST /webhooks/pey/platform"]
+    assert hook["ThrottlingRateLimit"] > 10  # above the stage default every other route gets
+    routes = template.find_resources(
+        "AWS::ApiGatewayV2::Route", {"Properties": {"RouteKey": "POST /webhooks/pey/platform"}}
+    )
+    assert set(routes) <= set(stage.get("DependsOn", []))  # the route exists before the stage names it
+
+
+def test_alarms_notify_the_alerts_topic(template: Template) -> None:
+    alarms = template.find_resources("AWS::CloudWatch::Alarm")
+    names = {k.rstrip("0123456789ABCDEF") for k in alarms}
+    for expected in ("McpServerErrors", "MandateWebErrors", "PushNeedsAttention", "WebhookRejected"):
+        assert any(n.startswith(expected) for n in names), expected
+    topic = next(iter(template.find_resources("AWS::SNS::Topic")))
+    assert all(a["Properties"]["AlarmActions"] == [{"Ref": topic}] for a in alarms.values())
+    filters = template.find_resources("AWS::Logs::MetricFilter")
+    patterns = {f["Properties"]["FilterPattern"] for f in filters.values()}
+    assert patterns == {'{ $.event = "push.needs_attention" }', '{ $.event = "webhook.rejected" }'}
