@@ -10,11 +10,14 @@ import aws_cdk as cdk
 import jsii
 from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_cloudwatch as cloudwatch
+from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_kms as kms
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_secretsmanager as secretsmanager
+from aws_cdk import aws_sns as sns
 from constructs import Construct
 
 REPO = Path(__file__).resolve().parents[2]
@@ -134,7 +137,7 @@ class PlatformStack(cdk.Stack):
 
         api = apigw.HttpApi(self, "Api", create_default_stage=False)
         # shortcut: stage-wide throttle; MCP_SERVER.md §9 wants 60/min per IP (WAF or the in-app bucket).
-        apigw.HttpStage(
+        self._http_stage = apigw.HttpStage(
             self,
             "DefaultStage",
             http_api=api,
@@ -224,7 +227,8 @@ class PlatformStack(cdk.Stack):
         # UCP platform profile with the public JWK that merchants verify purchase authorizations against.
         api.add_routes(path="/.well-known/ucp", methods=[apigw.HttpMethod.GET], integration=integration)
 
-        self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
+        web_fn = self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
+        self._alarms(stage, api, mcp_fn, web_fn)
 
         cdk.CfnOutput(self, "McpUrl", value=f"https://{platform_host}/mcp")
         cdk.CfnOutput(self, "MerchantsTable", value=tables["MERCHANTS_TABLE"].table_name)
@@ -312,10 +316,61 @@ class PlatformStack(cdk.Stack):
         api.add_routes(path="/m/{proxy+}", methods=get_post, integration=integration)
         api.add_routes(path="/static/{proxy+}", methods=[apigw.HttpMethod.GET], integration=integration)
         post = [apigw.HttpMethod.POST]
-        api.add_routes(path="/webhooks/pey/platform", methods=post, integration=integration)
+        hook_routes = api.add_routes(path="/webhooks/pey/platform", methods=post, integration=integration)
+        # An explicit, higher limit for Pey's deliveries than the stage default the public routes get.
+        cfn_stage = self._http_stage.node.default_child
+        assert isinstance(cfn_stage, apigw.CfnStage)
+        cfn_stage.add_property_override(
+            "RouteSettings",
+            {"POST /webhooks/pey/platform": {"ThrottlingRateLimit": 20, "ThrottlingBurstLimit": 40}},
+        )
+        self._http_stage.node.add_dependency(*hook_routes)  # the stage may only name routes that exist
         cdk.CfnOutput(self, "MandateWebUrl", value=f"https://{platform_host}/m/new")
         cdk.CfnOutput(self, "PlatformWebhookUrl", value=f"https://{platform_host}/webhooks/pey/platform")
         return fn
+
+    def _alarms(
+        self, stage: str, api: apigw.HttpApi, mcp_fn: lambda_.Function, web_fn: lambda_.Function
+    ) -> None:
+        """Lambda errors and the two mandate-web log events an operator must see (architecture.md §8).
+
+        The topic has no subscription in code: Jose subscribes his email by hand (no address in the repo).
+        """
+        topic = sns.Topic(self, "Alerts", topic_name=f"ar2p-{stage}-alerts", enforce_ssl=True)
+        action = cw_actions.SnsAction(topic)
+
+        def alarm(name: str, metric: cloudwatch.IMetric, threshold: int = 0) -> None:
+            cloudwatch.Alarm(
+                self,
+                name,
+                metric=metric,
+                threshold=threshold,
+                comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+                evaluation_periods=1,
+                treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+            ).add_alarm_action(action)
+
+        five_min = cdk.Duration.minutes(5)
+        # Behind the Web Adapter an app exception is an HTTP 500, not a Lambda error: the 5xx alarm sees it;
+        # the Lambda alarms catch crashes, timeouts and out-of-memory.
+        alarm("Api5xx", api.metric_server_error(period=five_min))
+        alarm("McpServerErrors", mcp_fn.metric_errors(period=five_min))
+        alarm("MandateWebErrors", web_fn.metric_errors(period=five_min))
+        # A paid amount that doesn't match (flows.py, push.needs_attention) and webhook signature failures.
+        # One mismatch is worth a look; one bad signature is likely a scanner, so that one alarms on a spike.
+        for name, event, threshold in (
+            ("PushNeedsAttention", "push.needs_attention", 0),
+            ("WebhookRejected", "webhook.rejected", 5),
+        ):
+            mf = web_fn.log_group.add_metric_filter(
+                f"{name}Filter",
+                filter_pattern=logs.FilterPattern.string_value("$.event", "=", event),
+                metric_namespace=f"AR2P/{stage}",
+                metric_name=name,
+                metric_value="1",
+            )
+            alarm(name, mf.metric(statistic="Sum", period=five_min), threshold)
+        cdk.CfnOutput(self, "AlertsTopicArn", value=topic.topic_arn)
 
     def _pey_live_env(self, stage: str) -> dict[str, str]:
         """Live Pey outside prod only by explicit opt-in (ADR 008): `-c peyLive=true -c codiTestPhone=...`.
