@@ -248,3 +248,21 @@ def test_pey_mode_says_double_or_off_and_nothing_else(world: World, monkeypatch:
     assert r.status_code == 200 and r.json() == {"pey": "double"}  # the in-process simulator
     monkeypatch.setattr(world.flows, "pey", NoPey())
     assert world.client.get("/m/pey-mode").json() == {"pey": "off"}
+
+
+def test_privacy_notice_is_public_linked_everywhere_and_names_the_contact(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PRIVACY_RESPONSIBLE", "Operador de prueba")
+    monkeypatch.setenv("PRIVACY_CONTACT", "privacidad@example.test")
+    r = world.client.get("/m/privacidad")
+    assert r.status_code == 200
+    for must in (
+        "Aviso de privacidad",
+        "Operador de prueba",
+        "mailto:privacidad@example.test",
+        "ARCO",
+        "pey",
+    ):
+        assert must in r.text
+    assert 'href="/m/privacidad"' in world.client.get("/m/new").text  # every page's footer links it

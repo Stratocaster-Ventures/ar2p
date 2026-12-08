@@ -4,6 +4,7 @@ Routes: README.md. Every POST checks CSRF except the Pey webhook (Standard Webho
 """
 
 import logging
+import os
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -381,6 +382,11 @@ def build_app(deps: WebDeps) -> Starlette:
     async def health(request: Request) -> Response:
         return PlainTextResponse("ok")
 
+    async def privacy(request: Request) -> Response:
+        # Who answers ARCO requests is deploy config (-c privacyResponsible=… -c privacyContact=…), not code.
+        who, contact = os.environ.get("PRIVACY_RESPONSIBLE"), os.environ.get("PRIVACY_CONTACT")
+        return page(request, "privacy.html", responsible=who, contact=contact)
+
     async def pey_mode(request: Request) -> Response:
         """Which Pey this stage talks to: `off`, `double` or `live`. Scripts that create mandates check it
         first, so they never send a push to a live stage by mistake. No key, URL or phone is exposed."""
@@ -393,6 +399,7 @@ def build_app(deps: WebDeps) -> Starlette:
         Route("/", root),
         Route("/healthz", health),
         Route("/m/pey-mode", pey_mode, methods=["GET"]),  # before /m/{mid}
+        Route("/m/privacidad", privacy, methods=["GET"]),  # before /m/{mid}
         Route("/m/new", new_get, methods=["GET"]),
         Route("/m/new", new_post, methods=["POST"]),
         Route("/m/{mid}", mandate_get, methods=["GET"]),

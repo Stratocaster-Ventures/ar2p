@@ -291,6 +291,7 @@ class PlatformStack(cdk.Stack):
                 **{env: tables[env].table_name for env in WEB_TABLES},
                 **self._pey_live_env(stage),
                 **self._pey_double_env(stage),
+                **self._privacy_env(stage),
             },
             log_group=logs.LogGroup(
                 self,
@@ -327,6 +328,15 @@ class PlatformStack(cdk.Stack):
         if not phone.isdigit() or len(phone) != 10:
             raise ValueError("peyLive=true needs -c codiTestPhone=<10 digits> (your CODI_TEST_PHONE)")
         return {"PEY_LIVE": "1", "CODI_TEST_PHONE": phone}
+
+    def _privacy_env(self, stage: str) -> dict[str, str]:
+        """Who answers ARCO requests (aviso de privacidad, Reglas §16). Deploy config, never in the public
+        repo; prod refuses to synth without it."""
+        names = {"PRIVACY_RESPONSIBLE": "privacyResponsible", "PRIVACY_CONTACT": "privacyContact"}
+        env = {k: str(self.node.try_get_context(c) or "").strip() for k, c in names.items()}
+        if stage == "prod" and not all(env.values()):
+            raise ValueError("prod needs -c privacyResponsible=… -c privacyContact=… (aviso de privacidad)")
+        return {k: v for k, v in env.items() if v}
 
     def _pey_double_env(self, stage: str) -> dict[str, str]:
         """`-c pey_base_url=https://…`: point a non-prod stage at a Pey double (the simulator behind a

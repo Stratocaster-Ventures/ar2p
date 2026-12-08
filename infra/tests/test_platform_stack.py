@@ -84,8 +84,11 @@ def test_no_iam_wildcards(template: Template) -> None:
             assert not any(isinstance(v, str) and v.endswith(":*") and key == "Action" for v in values), stmt
 
 
+PRIVACY = {"privacyResponsible": "Operador", "privacyContact": "privacidad@example.test"}  # required in prod
+
+
 def _stack(stage: str) -> Template:
-    app = cdk.App(context={"aws:cdk:bundling-stacks": []})
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], **PRIVACY})
     return Template.from_stack(PlatformStack(app, f"AR2PPlatform-{stage}x", stage=stage))
 
 
@@ -235,7 +238,17 @@ def test_pey_double_refuses_live_pey_and_the_live_flag(ctx: dict[str, Any], matc
 
 
 def test_prod_ignores_a_pey_double() -> None:
-    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "pey_base_url": "https://sim.example.test"})
+    ctx = {"aws:cdk:bundling-stacks": [], "pey_base_url": "https://sim.example.test", **PRIVACY}
+    app = cdk.App(context=ctx)
     t = Template.from_stack(PlatformStack(app, "AR2PPlatform-prod-test", stage="prod"))
     env = _fn(t, "MandateWeb")["Environment"]["Variables"]
     assert "PEY_BASE_URL" not in env and "CODI_TEST_PHONE" not in env
+
+
+def test_privacy_contact_is_deploy_config_and_required_in_prod() -> None:
+    env = _web_env({"privacyResponsible": "Operador", "privacyContact": "privacidad@example.test"})
+    assert env["PRIVACY_RESPONSIBLE"] == "Operador" and env["PRIVACY_CONTACT"] == "privacidad@example.test"
+    assert "PRIVACY_CONTACT" not in _web_env({})  # dev without it: the page says the operator publishes it
+    app = cdk.App(context={"aws:cdk:bundling-stacks": []})
+    with pytest.raises(ValueError, match="privacyContact"):
+        PlatformStack(app, "AR2PPlatform-prod-privacy", stage="prod")

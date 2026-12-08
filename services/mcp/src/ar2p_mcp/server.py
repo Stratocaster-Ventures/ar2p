@@ -37,7 +37,9 @@ EXT_VERSION = "2026-12-01"
 
 
 def build_server(deps: Deps) -> MCPServer:
-    server = MCPServer(name="ar2p", instructions=INSTRUCTIONS)
+    # Reglas §16 / LFPDPPP: hosts show the server's instructions; the notice must be one click away.
+    instructions = f"{INSTRUCTIONS}\nPrivacy notice (Spanish): {deps.mandate_web_url}/m/privacidad"
+    server = MCPServer(name="ar2p", instructions=instructions)
     register(server, deps)
     return server
 
