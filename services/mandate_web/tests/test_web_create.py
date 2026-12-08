@@ -221,3 +221,12 @@ def test_resend_after_expiry_is_capped(world: World) -> None:
     world.client.get(r.headers["location"])
     capped = world.client.post(f"/m/{mid}/resend", data=world.form(f"/m/{mid}"))
     assert capped.status_code == 429 and len(world.pushes()) == 3
+
+
+def test_pey_mode_says_double_or_off_and_nothing_else(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ar2p_mandate_web.deps import NoPey
+
+    r = world.client.get("/m/pey-mode")
+    assert r.status_code == 200 and r.json() == {"pey": "double"}  # the in-process simulator
+    monkeypatch.setattr(world.flows, "pey", NoPey())
+    assert world.client.get("/m/pey-mode").json() == {"pey": "off"}
