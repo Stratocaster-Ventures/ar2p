@@ -27,7 +27,7 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .wait .dot { animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .wait .dot { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .wait .dot, .wait .phone .notif { animation: none; } }
   h1 { font-size: 21px; line-height: 1.2; margin: 12px 0 4px; font-weight: 650; letter-spacing: -.01em; }
   p { margin: 0; color: var(--muted); }
   .row { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
@@ -48,9 +48,11 @@
 </style>
 </head>
 <body>
-<div class="card" id="card" aria-live="polite">
-  <span class="pill wait" id="pill"><span class="dot"></span><span id="pill-text">Preparando</span></span>
-  <h1 id="title">Un momento…</h1>
+<div class="card" id="card">
+  <div role="status" aria-live="polite">
+    <span class="pill wait" id="pill"><span class="dot"></span><span id="pill-text">Preparando</span></span>
+    <h1 id="title">Un momento…</h1>
+  </div>
   <p id="sub"></p>
   <div class="row" id="body" hidden>
     <div class="phone" id="phone" aria-hidden="true"><div class="notif"></div></div>
@@ -67,11 +69,31 @@
   // ui/notifications/tool-input and ui/notifications/tool-result (a CallToolResult); tools/call goes
   // through the host to our server. No network access from here (the host's default CSP blocks it).
   const PROTOCOL = "2026-01-26";
-  const POLL_MS = 2500;
+  const POLL_MS = 2500, MAX_ERRORS = 4, NO_EXPIRY_CAP_MS = 10 * 60 * 1000;
+  const TERMINAL = new Set(["paid", "expired", "failed", "canceled"]);
+  // Spanish for every reason the server can return. The server's `message` is English for the model: never shown.
+  const REASON_ES = {
+    MERCHANT_NOT_ALLOWED: "Esta tienda no está en tus tiendas permitidas.",
+    OVER_PER_PURCHASE: "El total pasa tu límite por compra.",
+    OVER_PER_DAY: "El total pasaría tu límite de hoy.",
+    OVER_PER_WEEK: "El total pasaría tu límite de esta semana.",
+    OVER_PER_MONTH: "El total pasaría tu límite de este mes.",
+    MANDATE_NOT_ACTIVE: "Tus reglas de gasto no están activas.",
+    MANDATE_EXPIRED: "Tus reglas de gasto vencieron.",
+    MANDATE_NOT_FOUND: "No encontramos tus reglas de gasto. Revisa tu código.",
+    HANDLER_NOT_ALLOWED: "Tus reglas no permiten pagos con CoDi.",
+    CURRENCY_MISMATCH: "La compra no está en pesos mexicanos.",
+    RATE_LIMITED: "Demasiadas solicitudes seguidas. Espera unos minutos.",
+    CODE_LOCKED: "Demasiados intentos con un código incorrecto. Espera unos minutos.",
+    OVER_MERCHANT_MAX: "El total pasa el máximo que acepta la tienda.",
+    STORE_NO_CODI: "Esta tienda no acepta CoDi.",
+    MERCHANT_REFUSED: "La tienda no pudo enviar la solicitud CoDi.",
+    MERCHANT_UNAVAILABLE: "La tienda no respondió. Intenta de nuevo en un momento.",
+  };
   const $ = (id) => document.getElementById(id);
-  let nextId = 1;
+  let nextId = 1, checkoutId = null, expiresAt = null, startedAt = Date.now();
+  let canPoll = true, isPayTool = false, pollTimer = null, ticking = null, done = false, errors = 0;
   const pending = new Map();
-  let checkoutId = null, expiresAt = null, polling = null, ticking = null, done = false;
 
   function send(msg) { window.parent.postMessage({ jsonrpc: "2.0", ...msg }, "*"); }
   function request(method, params) {
@@ -95,12 +117,15 @@
     if (m.method === "ui/notifications/tool-input") {
       const a = (m.params && m.params.arguments) || {};
       if (a.checkout_id) checkoutId = a.checkout_id;
+      isPayTool = "mandate_code" in a;  // pay_with_codi / resend: this card owns the live view
     } else if (m.method === "ui/notifications/tool-result") {
-      render(m.params || {});
+      render(m.params || {}, true);
+    } else if (m.method === "ui/notifications/tool-cancelled") {
+      finish(); state("warn", "Cancelado", "No se completó", "No se cobró nada."); resize();
     } else if (m.method === "ui/notifications/host-context-changed") {
       applyContext(m.params || {});
     } else if (m.method === "ui/resource-teardown" && m.id !== undefined) {
-      stop(); send({ id: m.id, result: {} });
+      finish(); send({ id: m.id, result: {} });
     }
   });
 
@@ -111,10 +136,11 @@
       document.documentElement.style.setProperty(k, v);
   }
 
-  function fact(dl, k, v) {
+  function fact(dl, k, v, id) {
     if (v === null || v === undefined || v === "") return;
     const dt = document.createElement("dt"); dt.textContent = k;
     const dd = document.createElement("dd"); dd.textContent = v;
+    if (id) { dt.id = id + "-k"; dd.id = id; dd.setAttribute("aria-live", "off"); dd.setAttribute("role", "timer"); }
     dl.append(dt, dd);
   }
 
@@ -126,7 +152,9 @@
     $("sub").textContent = sub || "";
   }
 
-  function render(result) {
+  function spanish(sc, fallback) { return REASON_ES[sc.reason] || fallback; }
+
+  function render(result, fromHost) {
     const sc = result.structuredContent || {};
     if (sc.checkout_id) checkoutId = sc.checkout_id;
     const facts = $("facts");
@@ -140,19 +168,18 @@
         fact(facts, "Monto", a.amount && a.amount.display);
         fact(facts, "Para", a.beneficiary_name);
         fact(facts, "Celular", a.phone_last4 ? "•••• " + a.phone_last4 : null);
-        fact(facts, "Vence en", "—");
+        fact(facts, "Vence en", "—", "left");
         expiresAt = Date.parse(a.expires_at) || expiresAt;
       } else if (sc.seconds_left != null) {
         expiresAt = Date.now() + sc.seconds_left * 1000;
       }
-      tick(); startPolling();
+      tick(); if (fromHost && isPayTool) schedulePoll();
     } else if (sc.status === "paid") {
       finish();
       state("ok", "Pagado", sc.order && sc.order.name ? "Pagado ✓ Pedido " + sc.order.name : "Pagado ✓",
         "Tu banco confirmó el pago CoDi. La tienda ya tiene tu pedido.");
       $("body").hidden = false; $("phone").hidden = true; $("check").hidden = false;
-      const vence = [...facts.querySelectorAll("dt")].find((d) => d.textContent === "Vence en");
-      if (vence) { vence.nextSibling.remove(); vence.remove(); }
+      for (const id of ["left", "left-k"]) { const el = $(id); if (el) el.remove(); }
       if (sc.order && sc.order.url) link(sc.order.url, "Ver pedido");
     } else if (sc.status === "expired") {
       finish();
@@ -160,24 +187,24 @@
       $("phone").hidden = true;
     } else if (sc.status === "refused") {
       finish();
-      state("bad", "No se envió", "No se pidió el pago", sc.message || "Tus reglas de gasto no lo permiten.");
+      state("bad", "No se envió", "No se pidió el pago", spanish(sc, "Tus reglas de gasto no lo permiten."));
       $("body").hidden = true;
       if (sc.add_store_url) link(sc.add_store_url, "Agregar esta tienda a tus reglas");
       else if (sc.rules_url) link(sc.rules_url, "Ver mis reglas de gasto");
-    } else if (sc.status === "failed" || sc.status === "canceled" || result.isError) {
+    } else if (sc.status === "failed" || sc.status === "canceled" || (fromHost && result.isError)) {
       finish();
-      state("bad", "Falló", "No se pudo completar", sc.message || "No se cobró nada.");
+      state("bad", "Falló", "No se pudo completar", spanish(sc, "No se cobró nada."));
       $("body").hidden = true;
     }
     resize();
   }
 
   function link(url, text) {
+    if (typeof url !== "string" || !url.startsWith("https://")) return;  // never javascript:, data: or http:
     const foot = $("foot"); foot.replaceChildren();
-    const a = document.createElement("a"); a.href = url; a.textContent = text; a.rel = "noopener";
-    a.addEventListener("click", (e) => {  // ask the host to open it; a sandboxed iframe may not navigate
-      e.preventDefault(); request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
-    });
+    const a = document.createElement("a"); a.href = url; a.textContent = text; a.rel = "noopener noreferrer";
+    a.target = "_blank";
+    a.addEventListener("click", (e) => { e.preventDefault(); request("ui/open-link", { url }).catch(() => {}); });
     foot.append(a);
   }
 
@@ -185,30 +212,39 @@
     if (ticking || !expiresAt) return;
     const draw = () => {
       const left = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
-      const dd = [...$("facts").querySelectorAll("dt")].find((d) => d.textContent === "Vence en");
-      if (dd) dd.nextSibling.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      const dd = $("left");
+      if (dd) dd.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
     };
     draw(); ticking = setInterval(draw, 1000);
   }
 
-  function startPolling() {
-    if (polling || done || !checkoutId) return;
-    polling = setInterval(async () => {
-      if (expiresAt && Date.now() > expiresAt + 60000) return stop();
-      try {
-        const r = await request("tools/call", { name: "get_checkout_status", arguments: { checkout_id: checkoutId } });
-        if (r && r.structuredContent && r.structuredContent.status !== "awaiting_bank_approval") render(r);
-      } catch (_) {
-        // The host may not let views call tools; the agent still polls per the server instructions.
-        stop();
-        $("foot").textContent = "Pídele al asistente que revise el estado del pago.";
-        resize();
-      }
-    }, POLL_MS);
+  // One request at a time: the next poll is scheduled only after the previous answer (no pile-up on a slow store).
+  function schedulePoll() {
+    if (pollTimer || done || !checkoutId || !canPoll) return;
+    pollTimer = setTimeout(poll, POLL_MS);
+  }
+  async function poll() {
+    pollTimer = null;
+    if (done) return;
+    const deadline = expiresAt ? expiresAt + 60000 : startedAt + NO_EXPIRY_CAP_MS;
+    if (Date.now() > deadline) return finish();
+    try {
+      const r = await request("tools/call", { name: "get_checkout_status", arguments: { checkout_id: checkoutId } });
+      const sc = (r && r.structuredContent) || {};
+      if (TERMINAL.has(sc.status)) return render(r, false);
+      errors = sc.status ? 0 : errors + 1;  // isError without a status (store blip): transient, keep waiting
+    } catch (_) {
+      errors += 1;
+    }
+    if (errors >= MAX_ERRORS) {
+      finish();
+      $("foot").textContent = "Pídele al asistente que revise el estado del pago.";
+      return resize();
+    }
+    schedulePoll();
   }
 
-  function stop() { clearInterval(polling); polling = null; clearInterval(ticking); ticking = null; }
-  function finish() { done = true; stop(); }
+  function finish() { done = true; clearTimeout(pollTimer); pollTimer = null; clearInterval(ticking); ticking = null; }
 
   let lastH = 0;
   function resize() {
@@ -223,9 +259,10 @@
     protocolVersion: PROTOCOL,
   }).then((res) => {
     applyContext((res && res.hostContext) || {});
+    canPoll = !!(res && res.hostCapabilities && res.hostCapabilities.serverTools);  // else the agent polls
     send({ method: "ui/notifications/initialized", params: {} });
     resize();
-  }).catch(() => send({ method: "ui/notifications/initialized", params: {} }));
+  }).catch(() => { canPoll = false; send({ method: "ui/notifications/initialized", params: {} }); });
 })();
 </script>
 </body>
