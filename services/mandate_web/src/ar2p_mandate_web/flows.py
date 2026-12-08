@@ -426,8 +426,15 @@ class Flows:
             logger.warning("push outcome unknown", extra={"event": "push.outcome_unknown", **log})
             return a
         except (PeyGuardError, PeyError) as exc:
+            # Pey's type, status and requestId say why (INVALID_STATE: CoDi account not active yet) and are
+            # what Pey support asks for. Its message isn't logged: it may echo request fields.
+            pey = (
+                {"peyType": exc.type, "peyStatus": exc.status, "requestId": exc.request_id}
+                if isinstance(exc, PeyError)
+                else {}
+            )
             logger.warning(
-                "push refused", extra={"event": "push.failed", "reason": type(exc).__name__, **log}
+                "push refused", extra={"event": "push.failed", "reason": type(exc).__name__, **pey, **log}
             )
             self._save(a, status=AStatus.FAILED, note=type(exc).__name__)
             raise WebFail(
