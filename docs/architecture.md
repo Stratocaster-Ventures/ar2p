@@ -197,7 +197,8 @@ sequenceDiagram
 - One AWS account, region `us-east-2` (Q-REGION, decided Dec 1), CLI profile `ar2p`. AWS budget alarm.
 - Custom domain optional; otherwise the API Gateway default URL.
 - CI (GitHub Actions): lint, type checks, unit and contract tests, `cdk synth`, gitleaks. Deploys are manual
-  (`cdk deploy`) by a maintainer.
+  by a maintainer with `scripts/deploy_clean.sh <stage>`: a fresh detached worktree of `origin/main`, `make check`
+  on it, then `cdk deploy` with the stack tagged `commit=<sha>` (never from a working tree).
 
 ## 8. Observability
 

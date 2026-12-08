@@ -134,6 +134,9 @@ class PlatformStack(cdk.Stack):
         super().__init__(scope, construct_id, **kwargs)
         cdk.Tags.of(self).add("project", "ar2p")
         cdk.Tags.of(self).add("stage", stage)
+        # Provenance (scripts/deploy_clean.sh passes the deployed origin/main SHA): see what's running in AWS.
+        if sha := self.node.try_get_context("gitSha"):
+            cdk.Tags.of(self).add("commit", str(sha))
 
         api = apigw.HttpApi(self, "Api", create_default_stage=False)
         # shortcut: stage-wide throttle; MCP_SERVER.md §9 wants 60/min per IP (WAF or the in-app bucket).
