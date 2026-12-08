@@ -50,6 +50,10 @@ class UvBundling:
         platform = ["--python-platform", "aarch64-manylinux_2_28", "--python-version", "3.12"]
         wheels = ["--only-binary", ":all:", "--no-binary", self.package, "--no-binary", "ar2p"]
         wheels += ["--no-binary", "ar2p-mcp"]  # the mandate web shares the MCP server's record stores
+        # uv keys its cached build of a local package on pyproject.toml, not on .py files, so without a
+        # refresh it ships the last build's code (dev, Dec 4: the ADR 008 opt-in never reached the Lambda).
+        for member in {self.package, "ar2p", "ar2p-mcp"}:
+            wheels += ["--refresh-package", member]
         subprocess.run([*install, *platform, *wheels], cwd=REPO, check=True)  # noqa: S603
         requirements.unlink()
         # Workspace members otherwise land as an editable .pth pointing at this machine's source tree,
@@ -58,6 +62,9 @@ class UvBundling:
         editable = sorted(p.name for p in out.glob("*.pth") if "editable" in p.name)
         if editable or not (out / "ar2p" / "__init__.py").is_file():
             raise RuntimeError(f"Lambda bundle would not import ar2p (editable: {editable})")
+        stale = stale_sources(out, [self.service / "src", MCP_SERVICE / "src", AR2P_LIB / "src"])
+        if stale:
+            raise RuntimeError(f"Lambda bundle differs from the source tree: {stale[:5]}")
         # /var/task is read-only, so without shipped .pyc every cold start recompiles (~2 s measured locally).
         # unchecked-hash: the asset zip resets mtimes, which would invalidate timestamp-based .pyc.
         assert sys.version_info[:2] == (3, 12), "bytecode must match the Lambda runtime"
@@ -87,6 +94,24 @@ WEB_TABLES = {
     "APPROVALS_TABLE": "rw",
     "EVENTS_TABLE": "rw",
 }
+
+
+def stale_sources(bundle: Path, src_roots: list[Path]) -> list[str]:
+    """Workspace source files (code, templates, static) whose bundled copy is missing or differs, only for
+    packages the bundle has. Bytecode, caches and dotfiles (.DS_Store) aren't shipped, so they're skipped."""
+    stale = []
+    for root in src_roots:
+        for f in root.rglob("*"):
+            rel = f.relative_to(root)
+            skip = any(p == "__pycache__" or p.startswith(".") for p in rel.parts) or f.suffix == ".pyc"
+            if (
+                f.is_file()
+                and not skip
+                and (bundle / rel.parts[0]).is_dir()
+                and (not (bundle / rel).is_file() or (bundle / rel).read_bytes() != f.read_bytes())
+            ):
+                stale.append(str(rel))
+    return stale
 
 
 def _source_hash(*paths: Path) -> str:
