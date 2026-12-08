@@ -60,22 +60,22 @@ How it fits together: [docs/architecture.md](docs/architecture.md). All docs: [d
 
 1. Create your spending rules at `https://<platform>/m/new`: your CoDi phone, limits and stores. A $0.01 CoDi
    request verifies the phone, and the page shows your rules code once.
-2. Add the MCP server `https://<platform>/mcp` to your assistant (in Claude: a custom connector, no sign-in).
+2. Add the MCP server `https://<platform>/mcp` to your assistant (a remote MCP server or custom connector; no sign-in).
 3. Ask it to buy something from an allowed store and give it your code. Approve the request in your bank app.
 
 Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
 
-## See the whole flow locally (no money, no account)
+## See the spending-rules flow locally (no money, no account)
 
-With `make up` running, these drive the real services against the Pey simulator (a test double that never moves
+With `make up` running, this drives the real services against the Pey simulator (a test double that never moves
 money):
 
 ```sh
 uv run --all-packages python scripts/mandate_web_e2e.py   # rules: create → $0.01 verified → add a store → edit → revoke
 ```
 
-`docs/reference/testing.md` lists every scenario. §5b runs the same flow on a deployed stage with the simulator
-behind a tunnel.
+`docs/reference/testing.md` lists every scenario. §5b runs a full agent purchase on a deployed stage, with
+the simulator behind a tunnel (`scripts/dev_agent_run.py`).
 
 Status: built for Hackatón México 2026; in use on a dev deployment with a Shopify store.
 
