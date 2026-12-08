@@ -208,3 +208,22 @@ def test_stale_sources_flags_a_bundle_built_from_old_code(tmp_path: Any) -> None
     (out / "pkg" / "a.py").write_text("NEW = 1\n")
     (out / "pkg" / "b.py").write_text("x = 1\n")
     assert stale_sources(out, [src]) == []
+
+
+def test_pey_double_points_dev_at_it_with_only_the_simulator_phone() -> None:
+    env = _web_env({"pey_base_url": "https://sim.example.test"})
+    assert env["PEY_BASE_URL"] == "https://sim.example.test"
+    assert env["CODI_TEST_PHONE"] == "0000000001" and "PEY_LIVE" not in env
+
+
+@pytest.mark.parametrize(
+    ("ctx", "match"),
+    [
+        ({"pey_base_url": "https://api.pey.mx"}, "never the live"),
+        ({"pey_base_url": "http://sim.example.test"}, "never the live"),
+        ({"pey_base_url": "https://s.test", "peyLive": "true", "codiTestPhone": "0000000000"}, "exclusive"),
+    ],
+)
+def test_pey_double_refuses_live_pey_and_the_live_flag(ctx: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        _web_env(ctx)

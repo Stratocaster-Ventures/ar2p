@@ -46,3 +46,10 @@ def test_dev_opt_in_builds_a_live_client_that_keeps_the_guards(fake_secrets: Non
         c.create_push(
             amount=Decimal("0.01"), phone="0000000001", concept="t", num_ref="1", metadata={"chargeId": "c"}
         )
+
+
+def test_a_pey_double_never_gets_the_real_key(fake_secrets: None) -> None:
+    c = pey_client({**BASE, "PEY_BASE_URL": "https://sim.example.test", "CODI_TEST_PHONE": "0000000001"})
+    assert isinstance(c, PeyClient)
+    auth = c._http.headers["Authorization"]
+    assert "test-key-not-real" not in auth and auth == "Bearer sim-key-not-real"
