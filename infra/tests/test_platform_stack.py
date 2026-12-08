@@ -162,9 +162,13 @@ def test_mandates_and_merchants_are_read_only_for_mcp(template: Template) -> Non
     read_only = {k for k in tables if k.startswith(("Mandates", "Merchants"))}
     writes = {"dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"}
     assert len(read_only) == 2
+    seen = set()
     for st in _statements(template, "McpServer"):
-        if any(t in str(r) for t in read_only for r in _list(st.get("Resource"))):
+        hit = {t for t in read_only for r in _list(st.get("Resource")) if t in str(r)}
+        if hit:
+            seen |= hit
             assert not writes & set(_list(st["Action"])), st
+    assert seen == read_only  # the MCP role still reads both
 
 
 def test_mandate_web_least_privilege(template: Template) -> None:
