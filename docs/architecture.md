@@ -203,7 +203,8 @@ sequenceDiagram
 ## 8. Observability
 
 - Now: structured JSON logs from stdlib `logging` with a whitelist formatter (`ar2p_mcp.deps.JsonFormatter`). Phones
-  masked, no codes, keys or CLABEs.
+  masked, no codes, keys or CLABEs. Log groups keep 14 days; on prod they survive a stack delete (`RETAIN`), on dev
+  they go with the stack.
 - MCP server: per tool call, log the tool name, the store id, the reason code and the latency; refusals also log a
   hash of the mandate id ([mcp-server](features/mcp-server.md) §9).
 - Alarms (`platform_stack.py` `_alarms`, all to the SNS topic `ar2p-{stage}-alerts`; Jose subscribes his email by

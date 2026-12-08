@@ -149,6 +149,12 @@ def test_prod_tables_retain_with_pitr() -> None:
         assert res["Properties"]["PointInTimeRecoverySpecification"]["PointInTimeRecoveryEnabled"] is True
     for res in prod.find_resources("AWS::KMS::Key").values():
         assert res["DeletionPolicy"] == "Retain"
+    # Forensic logs outlive a stack delete on prod; dev cleans up after itself.
+    for template, policy in ((prod, "Retain"), (_stack("dev"), "Delete")):
+        groups = template.find_resources("AWS::Logs::LogGroup")
+        assert groups
+        for res in groups.values():
+            assert res["DeletionPolicy"] == policy
 
 
 def test_mandates_table_is_read_only_for_mcp(template: Template) -> None:
