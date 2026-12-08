@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Pay widget `ui://ar2p/pay.html` (§5): in PR #18. Cart widget, OAuth (S20), per-IP limits and metrics (§9): planned. |
+| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Pay widget `ui://ar2p/pay.html` (§5): shipped (#18, 2026-12-08). Cart widget, OAuth (S20), per-IP limits and metrics (§9): planned. |
 | **Code** | `services/mcp/` (`src/ar2p_mcp/`: `server.py`, `tools.py`, `service.py`, `payments.py`, `stores.py`, `dynamo.py`; [README](../../services/mcp/README.md)), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`, `scripts/mcp_agentic.py`, `scripts/register_merchant.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` |
 | **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [006](../adr/006-one-payment-request-per-checkout.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-REFUSAL-ISERROR, Q-UCP-FULFILLMENT, Q-UCP-ITEM-ID, Q-UCP-COMPLETE-FAIL, Q-RESERVATION-SWEEPER, Q-BAD-CODE-WINDOW |
 
