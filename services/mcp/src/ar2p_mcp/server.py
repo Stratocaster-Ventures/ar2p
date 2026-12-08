@@ -16,6 +16,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ar2p.ucp import AWAIT_BANK_APPROVAL, CODI_PUSH, UCP_VERSION
+from ar2p_mcp import widgets
 from ar2p_mcp.deps import Deps, configure_logging
 from ar2p_mcp.tools import register
 
@@ -37,7 +38,7 @@ EXT_VERSION = "2026-12-01"
 
 
 def build_server(deps: Deps) -> MCPServer:
-    server = MCPServer(name="ar2p", instructions=INSTRUCTIONS)
+    server = MCPServer(name="ar2p", instructions=INSTRUCTIONS, extensions=[widgets.apps()])
     register(server, deps)
     return server
 

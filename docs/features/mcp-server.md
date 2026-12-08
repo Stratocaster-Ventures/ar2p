@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Widgets (§5), OAuth (S20), per-IP limits and metrics (§9): planned. |
+| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Pay widget `ui://ar2p/pay.html` (§5): in PR #18. Cart widget, OAuth (S20), per-IP limits and metrics (§9): planned. |
 | **Code** | `services/mcp/` (`src/ar2p_mcp/`: `server.py`, `tools.py`, `service.py`, `payments.py`, `stores.py`, `dynamo.py`; [README](../../services/mcp/README.md)), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`, `scripts/mcp_agentic.py`, `scripts/register_merchant.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` |
 | **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [006](../adr/006-one-payment-request-per-checkout.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-REFUSAL-ISERROR, Q-UCP-FULFILLMENT, Q-UCP-ITEM-ID, Q-UCP-COMPLETE-FAIL, Q-RESERVATION-SWEEPER, Q-BAD-CODE-WINDOW |
 
@@ -89,7 +89,7 @@ Unknown arguments (an injected `phone` or `amount`) are rejected by schema (`add
 | `search_products` | read | `{store_id: str, query: str, limit?: int≤10}` | `{store_id, products: [{id, title, description?, variant_id, variant_title, price: {amount, currency, display}, image_url, available}]}` | Calls the merchant's UCP `POST /catalog/search`. Mark all text as untrusted, and strip HTML and markdown links. `description` is cleaned and capped at 300 chars. |
 | `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. Renders the **cart widget** (planned). Shipping is required for physical goods. |
 | `update_checkout` | write (no money) | `{checkout_id, items?, shipping_address?}` | same as `create_checkout` | UCP `PUT /checkout-sessions/{id}` |
-| `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{checkout_id, status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, message?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget** (planned). When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
+| `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{checkout_id, status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, message?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget** (§5). When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
 | `get_checkout_status` | read | `{checkout_id}` | `{checkout_id, status: "awaiting_bank_approval" \| "paid" \| "expired" \| "failed" \| "canceled", order?: {name, id, url?}, seconds_left?, message?}` | UCP `GET /checkout-sessions/{id}`. On `paid`, confirms the spend in the ledger. On `expired`, `failed` or `canceled`, releases the reservation. Before any `pay_with_codi`: `NOT_STARTED`. |
 | `resend_codi_request` | write (money request) | `{checkout_id, mandate_code}` | same as `pay_with_codi` | Only when the status is `expired`. Re-evaluates the mandate first. |
 | `get_spending_rules` | read | `{mandate_code?}` | `{status, limits, spent: {day, week, month}, remaining, stores, pending_store_requests: [{request_id, store_id, store_name, status, url, expires_at}], expires_at, edit_url}`, or `{create_url}` without a code | Amounts are formatted in MXN. `stores` is the allowlist; it's the only truth for "is this store allowed". |
@@ -163,6 +163,19 @@ MIME type by `apps.add_html_resource(...)`.
 |----------|----------------|-------|
 | `ui://ar2p/cart.html` | `create_checkout`, `update_checkout` | Store name, items with images, total, and a "Pagar con CoDi" hint (the user still tells the agent to pay) |
 | `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | "Revisa tu celular" with a phone icon, beneficiary and amount, a countdown to `expires_at`, then **Pagado ✓ Pedido #1042** or **Venció** with a resend hint |
+
+**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~10 KB, registered by `widgets.apps()`
+as an `Apps` extension; `_meta.ui.resourceUri` on `pay_with_codi`, `resend_codi_request`, `get_checkout_status`).
+Wire protocol checked against `@modelcontextprotocol/ext-apps` 2.0.4 (Dec 7): JSON-RPC 2.0 over `postMessage`;
+`ui/initialize` `{appInfo, appCapabilities, protocolVersion: "2026-01-26"}` → `ui/notifications/initialized`; the
+host sends `ui/notifications/tool-input` and `ui/notifications/tool-result` (a `CallToolResult`); the view calls
+`tools/call` `{name, arguments}` and sends `ui/notifications/size-changed` `{width, height}`. Links go through
+`ui/open-link`. Theme: `hostContext.theme` and `hostContext.styles.variables`, with `light-dark()` fallbacks. No
+network access from the view (the host's default CSP has `connect-src 'none'`). Only the card opened by
+`pay_with_codi`/`resend_codi_request` polls (one request at a time; up to 4 consecutive errors are treated as a
+store blip), and only if the host advertises `serverTools`. It shows Spanish copy by `reason`, never the server's
+English `message`, and links only `https://` URLs (`order.url` is also filtered server-side). The cart widget is
+still planned.
 
 **Live update.** The pay widget asks the host to call `get_checkout_status` every 2.5 s while it's visible, through
 the MCP Apps tools-call bridge (`tools/call` from the iframe through the host). Stop at a terminal state or after
