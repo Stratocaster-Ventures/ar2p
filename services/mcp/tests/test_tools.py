@@ -210,3 +210,23 @@ async def test_rules_change_is_only_a_link(world: World) -> None:
     assert r["url"] == f"https://platform.test/m/{world.mandate_id}/edit"
     assert "can't change" in r["message"]
     assert sc(await world.call("request_rules_change", {}))["url"].endswith("/m/new")
+
+
+async def test_variant_ids_may_be_shopify_gids_but_not_carry_url_syntax(world: World) -> None:
+    # Shopify's UCP endpoint returns `gid://shopify/ProductVariant/<n>`: found on dev, Dec 7.
+    gid = "gid://shopify/ProductVariant/52065541062912"
+    ok = await world.call(
+        "create_checkout",
+        {"store_id": HANDLER_ID, "items": [{"variant_id": gid, "quantity": 1}], "shipping_address": ADDRESS},
+    )
+    assert "validation error" not in str(ok.content)
+    for bad in ("var?x=1", "var#a", "var%2F", "var x", "var\\x"):
+        r = await world.call(
+            "create_checkout",
+            {
+                "store_id": HANDLER_ID,
+                "items": [{"variant_id": bad, "quantity": 1}],
+                "shipping_address": ADDRESS,
+            },
+        )
+        assert r.is_error and "validation error" in str(r.content), bad

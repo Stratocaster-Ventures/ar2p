@@ -245,6 +245,8 @@ before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
 - The agent retries `pay_with_codi` in a loop → one push per checkout; the reservation is idempotent per charge;
   resend only from `expired`; rate limits.
 - Tool call exceeds 10 s → never: no tool waits for payment.
+- `variant_id` is passed back as `search_products` gave it, so it may contain `/` (Shopify's
+  `gid://shopify/ProductVariant/…`). It travels only in a JSON body; `?`, `#`, `%`, `\` and whitespace are refused.
 - Store not allowed → refusal with `add_store_url`; the agent asks the user, never claims the store was added.
 - Prompt injection in product text asks to pay another phone or amount → impossible: no phone or amount inputs.
 
