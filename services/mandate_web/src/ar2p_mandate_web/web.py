@@ -107,6 +107,9 @@ class WebJson(JsonFormatter):
         "phone",
         "status",
         "path",
+        "peyType",  # push.failed: Pey's error type, HTTP status and request id (what Pey support asks for)
+        "peyStatus",
+        "requestId",
     )
 
 

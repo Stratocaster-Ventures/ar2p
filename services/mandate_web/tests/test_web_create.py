@@ -237,6 +237,11 @@ def test_a_pey_refusal_logs_why_without_pey_s_message(
     assert world.create().status_code == 502
     (rec,) = [r for r in caplog.records if getattr(r, "event", "") == "push.failed"]
     assert (rec.peyType, rec.peyStatus, rec.requestId) == ("INVALID_STATE", 400, "req-123")  # type: ignore[attr-defined]
+    # What CloudWatch gets is the formatter's output, which keeps only whitelisted keys.
+    from ar2p_mandate_web.web import WebJson
+
+    line = json.loads(WebJson().format(rec))
+    assert (line["peyType"], line["peyStatus"], line["requestId"]) == ("INVALID_STATE", 400, "req-123")
     logs = " ".join(r.getMessage() + json.dumps(r.__dict__, default=str) for r in caplog.records)
     assert "echo" not in logs and PHONE not in logs
 
