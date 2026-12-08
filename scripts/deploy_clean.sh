@@ -5,6 +5,8 @@
 # Usage: scripts/deploy_clean.sh <stage> [-c key=value ...]
 #   AWS credentials in the environment (AWS_PROFILE=ar2p AWS_REGION=us-east-2). Prod needs Jose's go and the
 #   privacy context (-c privacyResponsible=… -c privacyAddress=… -c privacyContact=…).
+# Security-sensitive changes (IAM/KMS broadening) need a TTY to approve. Unattended, set CDK_REQUIRE_APPROVAL=never
+# only after reading that security diff (run once without it: it prints the diff and stops).
 # The stack is tagged commit=<sha>; the script prints the SHA for the deploy note.
 set -euo pipefail
 stage=${1:?usage: scripts/deploy_clean.sh <stage> [-c key=value ...]}
@@ -25,5 +27,5 @@ uv sync --all-packages --frozen --quiet
 make check  # the CI gate, on exactly the code that ships
 cd infra
 npx --yes aws-cdk@2.1149.0 deploy "AR2PPlatform-$stage" -c stage="$stage" -c gitSha="$sha" "$@" \
-  --require-approval broadening
+  --require-approval "${CDK_REQUIRE_APPROVAL:-broadening}"
 echo "deployed AR2PPlatform-$stage from ar2p@$sha"

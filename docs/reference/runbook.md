@@ -358,7 +358,8 @@ Run CDK from `infra/` with the pinned CLI (`$(CDK)` in the `Makefile`).
 Deploy only with `scripts/deploy_clean.sh <stage> [-c key=value …]` (AWS credentials in the environment). It makes a
 fresh detached worktree of `origin/main`, runs `make check` on it, deploys `AR2PPlatform-<stage>` with
 `--require-approval broadening`, tags the stack `commit=<sha>` and removes the worktree. Put the printed SHA in the
-deploy note. Never deploy prod from a working tree: it can hold uncommitted or unmerged code.
+deploy note. Never deploy prod from a working tree: it can hold uncommitted or unmerged code. A security-sensitive change (IAM/KMS broadening) stops without a TTY after printing its
+diff; read it, then rerun with `CDK_REQUIRE_APPROVAL=never` only if it's what the reviewed PR intended.
 
 Check what's running: `aws cloudformation describe-stacks --stack-name AR2PPlatform-<stage> --query
 'Stacks[0].Tags'`.
