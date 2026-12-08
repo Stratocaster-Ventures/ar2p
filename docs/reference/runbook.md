@@ -352,3 +352,13 @@ Run CDK from `infra/` with the pinned CLI (`$(CDK)` in the `Makefile`).
   doesn't report `double`.
 - `codiTestPhone` ends up in the Lambda environment and in `cdk.out`. Don't paste either anywhere.
 - The checkout app mirrors these flags for its own worker (ADR 008); it has its own runbook.
+
+## 7. Deploying
+
+Deploy only with `scripts/deploy_clean.sh <stage> [-c key=value …]` (AWS credentials in the environment). It makes a
+fresh detached worktree of `origin/main`, runs `make check` on it, deploys `AR2PPlatform-<stage>` with
+`--require-approval broadening`, tags the stack `commit=<sha>` and removes the worktree. Put the printed SHA in the
+deploy note. Never deploy prod from a working tree: it can hold uncommitted or unmerged code.
+
+Check what's running: `aws cloudformation describe-stacks --stack-name AR2PPlatform-<stage> --query
+'Stacks[0].Tags'`.

@@ -286,3 +286,10 @@ def test_alarms_notify_the_alerts_topic(template: Template) -> None:
     filters = template.find_resources("AWS::Logs::MetricFilter")
     patterns = {f["Properties"]["FilterPattern"] for f in filters.values()}
     assert patterns == {'{ $.event = "push.needs_attention" }', '{ $.event = "webhook.rejected" }'}
+
+
+def test_stack_is_tagged_with_the_deployed_commit() -> None:
+    app = cdk.App(context={"gitSha": "abc123"})
+    t = Template.from_stack(PlatformStack(app, "AR2PPlatform-sha", stage="dev"))
+    tables = t.find_resources("AWS::DynamoDB::Table").values()
+    assert tables and all({"Key": "commit", "Value": "abc123"} in r["Properties"]["Tags"] for r in tables)
