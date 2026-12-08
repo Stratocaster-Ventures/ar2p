@@ -223,6 +223,24 @@ def test_resend_after_expiry_is_capped(world: World) -> None:
     assert capped.status_code == 429 and len(world.pushes()) == 3
 
 
+def test_a_pey_refusal_logs_why_without_pey_s_message(
+    world: World, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Dec 4, dev: Pey refused with INVALID_STATE and the log only said "PeyInvalidState".
+    from ar2p.pey import PeyInvalidState
+
+    def refuse(**_: Any) -> None:
+        raise PeyInvalidState(400, "INVALID_STATE", "echo 0000000001", "req-123")
+
+    monkeypatch.setattr(world.flows.pey, "create_push", refuse)
+    caplog.set_level(logging.INFO)
+    assert world.create().status_code == 502
+    (rec,) = [r for r in caplog.records if getattr(r, "event", "") == "push.failed"]
+    assert (rec.peyType, rec.peyStatus, rec.requestId) == ("INVALID_STATE", 400, "req-123")  # type: ignore[attr-defined]
+    logs = " ".join(r.getMessage() + json.dumps(r.__dict__, default=str) for r in caplog.records)
+    assert "echo" not in logs and PHONE not in logs
+
+
 def test_pey_mode_says_double_or_off_and_nothing_else(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     from ar2p_mandate_web.deps import NoPey
 
