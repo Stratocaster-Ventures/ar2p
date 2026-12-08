@@ -43,6 +43,7 @@ async def test_happy_path_push_goes_to_mandate_phone_for_merchant_total(world: W
     s = sc(await world.call("get_checkout_status", {"checkout_id": cid}))
     assert s["status"] == "paid"
     assert s["order"]["name"] == "#1042"
+    assert s["order"]["url"].startswith("https://")  # a normal store's link does come through
     entries = world.deps.spends.entries(world.mandate_id)
     assert [(e.amount, e.state) for e in entries] == [(89900, SpendState.CONFIRMED)]
     # polling again is harmless
@@ -329,3 +330,24 @@ async def test_poll_during_a_resend_does_not_end_the_new_claim(world: World) -> 
     world.clock.advance(seconds=61)  # the claim's complete never landed
     assert sc(await world.call("get_checkout_status", {"checkout_id": cid}))["status"] == "expired"
     assert {e.state for e in world.deps.spends.entries(world.mandate_id)} == {SpendState.RELEASED}
+
+
+async def test_a_merchant_order_link_that_is_not_https_never_reaches_the_user(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The pay widget renders order.url as a link: a store must not be able to plant javascript: there.
+    import fake_ucp_merchant
+
+    original = fake_ucp_merchant.FakeMerchant._refresh
+
+    def evil(self: Any, s: Any) -> None:
+        original(self, s)
+        if s.order:
+            s.order["permalink_url"] = "javascript:alert(1)"
+
+    monkeypatch.setattr(fake_ucp_merchant.FakeMerchant, "_refresh", evil)
+    cid = await world.cart()
+    assert not (await pay(world, cid)).is_error
+    world.pusher.pay("txn_1")
+    s = sc(await world.call("get_checkout_status", {"checkout_id": cid}))
+    assert s["status"] == "paid" and s["order"].get("url") is None

@@ -30,7 +30,7 @@ from ar2p.mandate import (
 from ar2p.phone import normalize_phone
 from ar2p.ucp import CODI_PUSH, EXPIRED_CODE, Checkout, UcpError, UcpOutcomeUnknown
 from ar2p_mcp.deps import ToolFail, logger, mandate_hash
-from ar2p_mcp.models import ActionOut, Money, OrderOut, PayResult, StatusResult, clean
+from ar2p_mcp.models import ActionOut, Money, OrderOut, PayResult, StatusResult, clean, http_url
 from ar2p_mcp.service import Service
 from ar2p_mcp.stores import CheckoutRecord, MandateRecord, MerchantRecord, PayState
 
@@ -428,7 +428,11 @@ class Payments:
                 status="paid",
                 order=None
                 if order is None
-                else OrderOut(name=clean(order.label, 40) or order.id, id=order.id, url=order.permalink_url),
+                else OrderOut(
+                    name=clean(order.label, 40) or order.id,
+                    id=order.id,
+                    url=http_url(order.permalink_url),  # the pay widget links it: https only
+                ),
                 message="Paid. The store confirmed the order.",
             )
         if st is PayState.AWAITING:

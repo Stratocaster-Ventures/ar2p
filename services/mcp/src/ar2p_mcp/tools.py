@@ -30,6 +30,7 @@ from ar2p_mcp.models import (
 )
 from ar2p_mcp.payments import Payments
 from ar2p_mcp.service import Service
+from ar2p_mcp.widgets import PAY_META
 
 READ = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
@@ -242,13 +243,13 @@ def register(server: MCPServer, deps: Deps) -> None:
             "update_checkout", lambda: svc.update_checkout(checkout_id, items, shipping_address), _cart_text
         )
 
-    @server.tool(description=D_PAY, annotations=MONEY)
+    @server.tool(description=D_PAY, annotations=MONEY, meta=PAY_META)
     def pay_with_codi(
         checkout_id: CheckoutId, mandate_code: MandateCode
     ) -> Annotated[CallToolResult, PayResult]:
         return _run("pay_with_codi", lambda: pay.pay(checkout_id, mandate_code, resend=False), _pay_text)
 
-    @server.tool(description=D_STATUS, annotations=READ)
+    @server.tool(description=D_STATUS, annotations=READ, meta=PAY_META)
     def get_checkout_status(checkout_id: CheckoutId) -> Annotated[CallToolResult, StatusResult]:
         def text(r: StatusResult) -> str:
             if r.status == "paid" and r.order:
@@ -258,7 +259,7 @@ def register(server: MCPServer, deps: Deps) -> None:
 
         return _run("get_checkout_status", lambda: pay.status(checkout_id), text)
 
-    @server.tool(description=D_RESEND, annotations=MONEY)
+    @server.tool(description=D_RESEND, annotations=MONEY, meta=PAY_META)
     def resend_codi_request(
         checkout_id: CheckoutId, mandate_code: MandateCode
     ) -> Annotated[CallToolResult, PayResult]:
