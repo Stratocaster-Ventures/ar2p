@@ -237,6 +237,11 @@ def test_a_pey_refusal_logs_why_without_pey_s_message(
     assert world.create().status_code == 502
     (rec,) = [r for r in caplog.records if getattr(r, "event", "") == "push.failed"]
     assert (rec.peyType, rec.peyStatus, rec.requestId) == ("INVALID_STATE", 400, "req-123")  # type: ignore[attr-defined]
+    # What CloudWatch gets is the formatter's output, which keeps only whitelisted keys.
+    from ar2p_mandate_web.web import WebJson
+
+    line = json.loads(WebJson().format(rec))
+    assert (line["peyType"], line["peyStatus"], line["requestId"]) == ("INVALID_STATE", 400, "req-123")
     logs = " ".join(r.getMessage() + json.dumps(r.__dict__, default=str) for r in caplog.records)
     assert "echo" not in logs and PHONE not in logs
 
@@ -269,3 +274,25 @@ def test_privacy_notice_is_public_linked_everywhere_and_names_the_contact(
     ):
         assert must in r.text
     assert 'href="/m/privacidad"' in world.client.get("/m/new").text  # every page's footer links it
+
+
+def test_library_push_events_reach_the_json_log(capsys: pytest.CaptureFixture[str]) -> None:
+    # pey.create.outcome_unknown is what an operator reconciles an uncertain push with (runbook).
+    from ar2p_mandate_web.web import configure_logging
+
+    lib = logging.getLogger("ar2p.pey")
+    touched = [logging.getLogger(n) for n in ("ar2p.web", "ar2p.pey", "ar2p.webhooks")]
+    before = [(list(log.handlers), log.level, log.propagate) for log in touched]  # restored for later tests
+    try:
+        configure_logging()
+        capsys.readouterr()
+        event = {"event": "pey.create.outcome_unknown", "chargeId": "c1", "path": "/codi/pn"}
+        lib.warning("x", extra=event)
+        line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert {k: line[k] for k in event} == event
+        assert lib.propagate  # caplog in other tests still sees library records
+    finally:
+        for log, (handlers, level, propagate) in zip(touched, before, strict=True):
+            log.handlers[:] = handlers
+            log.setLevel(level)
+            log.propagate = propagate
