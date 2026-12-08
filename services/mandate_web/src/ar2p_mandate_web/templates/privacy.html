@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Aviso de privacidad{% endblock %}
+{% block main %}
+<section class="hero">
+  <span class="badge badge-ok">Privacidad</span>
+  <h1>Aviso de privacidad</h1>
+  <p class="lede">Qué datos usa AR2P, para qué y cómo ejercer tus derechos. Aplica a las páginas de reglas de gasto y al
+  servidor MCP de AR2P.</p>
+</section>
+<section class="card prose">
+  <h2>Responsable</h2>
+  <p>{% if responsible %}{{ responsible }}{% else %}El operador de esta instancia de AR2P{% endif %}{% if address %},
+  con domicilio en {{ address }}{% endif %}.
+  Contacto para privacidad y derechos ARCO: {% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% else %}el
+  correo que publique el operador de esta instancia{% endif %}.</p>
+
+  <h2>Datos que tratamos</h2>
+  <ul>
+    <li><strong>Tu número celular</strong> ligado a CoDi. Lo guardamos cifrado; en pantallas y registros solo se ven los
+    primeros 2 y últimos 2 dígitos.</li>
+    <li><strong>Tus reglas de gasto</strong>: límites, tiendas permitidas, vigencia y su historial de cambios.</li>
+    <li><strong>Tus compras hechas por un agente</strong>: tienda, monto, fecha y estado del cobro. No guardamos tu CLABE
+    ni datos de tu cuenta bancaria.</li>
+    <li><strong>Nombre, dirección de envío y correo</strong> (opcional) que tu agente nos da para un pedido. No los
+    guardamos: solo los enviamos a la tienda.</li>
+    <li><strong>Datos técnicos</strong>: una cookie de sesión para proteger los formularios, la que identifica al
+    navegador que creó tus reglas (30 días) y tu dirección IP por unas horas para limitar intentos. Los registros
+    técnicos guardan tu celular enmascarado y se borran a los 14 días.</li>
+  </ul>
+  <p>De tu código de reglas guardamos solo los primeros 4 caracteres, para encontrarlo, y una huella (hash) del código
+  completo. Nunca lo guardamos completo.</p>
+
+  <h2>Para qué</h2>
+  <ul>
+    <li>Verificar que el celular es tuyo con un cobro CoDi de $0.01 que apruebas en tu banco.</li>
+    <li>Aplicar tus reglas antes de que un agente de IA pida un pago, y pedirte cada pago por CoDi.</li>
+    <li>Pedirte por CoDi ($0.01) que apruebes en tu banco cada tienda nueva y cada cambio que amplíe tus reglas.</li>
+    <li>Prevenir abuso (límites de intentos) y atender aclaraciones.</li>
+  </ul>
+  <p>No usamos tus datos para publicidad ni los vendemos.</p>
+
+  <h2>Con quién se comparten</h2>
+  <ul>
+    <li><strong>pey</strong>, que procesa las solicitudes de cobro CoDi: recibe tu celular y el monto de cada cobro.</li>
+    <li><strong>La tienda</strong> a la que compras: recibe tu nombre, celular, dirección de envío y correo (si lo das)
+    para completar tu pedido.</li>
+    <li><strong>Amazon Web Services</strong>, donde se alojan estas páginas y los datos.</li>
+    <li>Las páginas cargan tipografías de Google Fonts, que recibe la dirección IP de tu navegador.</li>
+  </ul>
+
+  <h2>Cuánto tiempo</h2>
+  <p>Tus reglas, tu celular cifrado y lo gastado contra tus límites se conservan aunque revoques o venzan tus reglas,
+  hasta que pidas que los borremos. Las solicitudes de cobro, los carritos y las solicitudes de tiendas se borran solos
+  (entre 7 y 30 días). Puedes revocar tus reglas en cualquier momento con tu código.</p>
+
+  <h2>Tus derechos (ARCO)</h2>
+  <p>Puedes pedir acceso, rectificación, cancelación u oposición, o revocar tu consentimiento, escribiendo al contacto
+  de arriba. Para identificarte te pediremos confirmar que el celular es tuyo; nunca te pediremos tu código de reglas.
+  Respondemos en un máximo de 20 días hábiles, como marca la Ley Federal de Protección de Datos Personales en
+  Posesión de los Particulares.</p>
+
+  <h2>Cambios</h2>
+  <p>Publicaremos cualquier cambio en esta página.</p>
+</section>
+{% endblock %}

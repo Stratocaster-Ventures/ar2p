@@ -130,5 +130,6 @@ If a deploy stalls on "Publishing …/Code" (an S3 upload that stops moving), up
       14 days.
 - [ ] Rate limits on public endpoints (API Gateway throttling + per-mandate limits + wrong-code lockout).
 - [ ] IAM least privilege (no `*` on DynamoDB, Secrets Manager or KMS).
-- [ ] Privacy notice published and linked from the mandate pages and the MCP server info.
+- [x] Privacy notice published and linked from the mandate pages and the MCP server info (`/m/privacidad`; prod needs
+      `privacyResponsible` and `privacyContact`).
 - [ ] Runbook: key rotation, disable switch, how a user revokes a mandate.

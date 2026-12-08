@@ -20,7 +20,7 @@ from ar2p_mcp import widgets
 from ar2p_mcp.deps import Deps, configure_logging
 from ar2p_mcp.tools import register
 
-# docs/features/mcp-server.md §3, word for word.
+# docs/features/mcp-server.md §3, word for word (build_server appends the privacy-notice line).
 INSTRUCTIONS = """\
 You help the user buy from Mexican online stores that accept CoDi payments.
 Flow: search_products → create_checkout → show the cart to the user → pay_with_codi (only after the user
@@ -38,7 +38,9 @@ EXT_VERSION = "2026-12-01"
 
 
 def build_server(deps: Deps) -> MCPServer:
-    server = MCPServer(name="ar2p", instructions=INSTRUCTIONS, extensions=[widgets.apps()])
+    # Reglas §16 / LFPDPPP: hosts show the server's instructions; the notice must be one click away.
+    instructions = f"{INSTRUCTIONS}\nPrivacy notice (Spanish): {deps.mandate_web_url}/m/privacidad"
+    server = MCPServer(name="ar2p", instructions=instructions, extensions=[widgets.apps()])
     register(server, deps)
     return server
 

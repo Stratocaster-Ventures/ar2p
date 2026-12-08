@@ -155,3 +155,10 @@ a:focus-visible, button:focus-visible, input:focus-visible { box-shadow: var(--f
   .frame { padding: var(--s5) var(--s6) var(--s8); }
   .hero { padding-top: var(--s8); }
 }
+
+/* Aviso de privacidad */
+.prose h2 { font-size: 1.05rem; margin: var(--s4) 0 var(--s2); }
+.prose h2:first-child { margin-top: 0; }
+.prose ul { margin: 0 0 var(--s3); padding-left: 1.2em; }
+.prose li { margin: .25em 0; }
+.foot a { color: inherit; }

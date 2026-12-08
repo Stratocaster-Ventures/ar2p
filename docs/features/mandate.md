@@ -84,6 +84,9 @@ Table `Spends` (PK `mandateId`, SK `sk`):
   - The **code is generated when it's revealed**, once, by a POST from the browser that created the mandate (an
     HttpOnly owner cookie whose hash is on the row). Before that the row has no `codePrefix`, so the MCP server can't
     find it. A second reveal is refused (410); a lost code means a new mandate (Q-CODE-LOST).
+  - `GET /m/privacidad`: the aviso de privacidad (Reglas §16, LFPDPPP), linked from every page's footer and from the MCP
+    server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
+    required for prod.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated

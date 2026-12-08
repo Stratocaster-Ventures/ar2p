@@ -64,7 +64,8 @@ async def test_tool_contract(world: World) -> None:
 
 
 async def test_instructions_are_the_spec_text(world: World) -> None:
-    assert world.server.instructions == INSTRUCTIONS
+    assert world.server.instructions.startswith(INSTRUCTIONS)
+    assert world.server.instructions.endswith("/m/privacidad")  # Reglas §16: the notice is one click away
     assert "request_store_access" in INSTRUCTIONS and "Never claim you added a" in INSTRUCTIONS
 
 
