@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import httpx
 from starlette.applications import Starlette
 from starlette.datastructures import FormData
 from starlette.middleware import Middleware
@@ -17,6 +18,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from ar2p.pey.client import LIVE_BASE_URL
 from ar2p.webhooks import (
     DedupeStore,
     Outcome,
@@ -379,9 +381,18 @@ def build_app(deps: WebDeps) -> Starlette:
     async def health(request: Request) -> Response:
         return PlainTextResponse("ok")
 
+    async def pey_mode(request: Request) -> Response:
+        """Which Pey this stage talks to: `off`, `double` or `live`. Scripts that create mandates check it
+        first, so they never send a push to a live stage by mistake. No key, URL or phone is exposed."""
+        base = getattr(f.pey, "base_url", None)
+        live = base is not None and httpx.URL(base).host == httpx.URL(LIVE_BASE_URL).host
+        mode = "off" if base is None else ("live" if live else "double")
+        return JSONResponse({"pey": mode})
+
     routes = [
         Route("/", root),
         Route("/healthz", health),
+        Route("/m/pey-mode", pey_mode, methods=["GET"]),  # before /m/{mid}
         Route("/m/new", new_get, methods=["GET"]),
         Route("/m/new", new_post, methods=["POST"]),
         Route("/m/{mid}", mandate_get, methods=["GET"]),

@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import aws_cdk as cdk
 import jsii
@@ -20,6 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 MCP_SERVICE = REPO / "services" / "mcp"
 WEB_SERVICE = REPO / "services" / "mandate_web"
 AR2P_LIB = REPO / "packages" / "py" / "ar2p"
+SIM_PHONE = "0000000001"  # the Pey simulator's "pays after N s" placeholder, the only phone a double charges
 
 # AWS Lambda Web Adapter v1.1.0 (runs uvicorn inside the function). See docs/spikes/S05-mcp-on-lambda.md.
 LWA_LAYER = "arn:aws:lambda:{region}:753240598075:layer:LambdaAdapterLayerArm64:30"
@@ -50,6 +52,10 @@ class UvBundling:
         platform = ["--python-platform", "aarch64-manylinux_2_28", "--python-version", "3.12"]
         wheels = ["--only-binary", ":all:", "--no-binary", self.package, "--no-binary", "ar2p"]
         wheels += ["--no-binary", "ar2p-mcp"]  # the mandate web shares the MCP server's record stores
+        # uv keys its cached build of a local package on pyproject.toml, not on .py files, so without a
+        # refresh it ships the last build's code (dev, Dec 4: the ADR 008 opt-in never reached the Lambda).
+        for member in {self.package, "ar2p", "ar2p-mcp"}:
+            wheels += ["--refresh-package", member]
         subprocess.run([*install, *platform, *wheels], cwd=REPO, check=True)  # noqa: S603
         requirements.unlink()
         # Workspace members otherwise land as an editable .pth pointing at this machine's source tree,
@@ -58,6 +64,9 @@ class UvBundling:
         editable = sorted(p.name for p in out.glob("*.pth") if "editable" in p.name)
         if editable or not (out / "ar2p" / "__init__.py").is_file():
             raise RuntimeError(f"Lambda bundle would not import ar2p (editable: {editable})")
+        stale = stale_sources(out, [self.service / "src", MCP_SERVICE / "src", AR2P_LIB / "src"])
+        if stale:
+            raise RuntimeError(f"Lambda bundle differs from the source tree: {stale[:5]}")
         # /var/task is read-only, so without shipped .pyc every cold start recompiles (~2 s measured locally).
         # unchecked-hash: the asset zip resets mtimes, which would invalidate timestamp-based .pyc.
         assert sys.version_info[:2] == (3, 12), "bytecode must match the Lambda runtime"
@@ -87,6 +96,24 @@ WEB_TABLES = {
     "APPROVALS_TABLE": "rw",
     "EVENTS_TABLE": "rw",
 }
+
+
+def stale_sources(bundle: Path, src_roots: list[Path]) -> list[str]:
+    """Workspace source files (code, templates, static) whose bundled copy is missing or differs, only for
+    packages the bundle has. Bytecode, caches and dotfiles (.DS_Store) aren't shipped, so they're skipped."""
+    stale = []
+    for root in src_roots:
+        for f in root.rglob("*"):
+            rel = f.relative_to(root)
+            skip = any(p == "__pycache__" or p.startswith(".") for p in rel.parts) or f.suffix == ".pyc"
+            if (
+                f.is_file()
+                and not skip
+                and (bundle / rel.parts[0]).is_dir()
+                and (not (bundle / rel).is_file() or (bundle / rel).read_bytes() != f.read_bytes())
+            ):
+                stale.append(str(rel))
+    return stale
 
 
 def _source_hash(*paths: Path) -> str:
@@ -263,6 +290,7 @@ class PlatformStack(cdk.Stack):
                 "PEY_WEBHOOK_SECRET_ARN": hook_secret.secret_arn,
                 **{env: tables[env].table_name for env in WEB_TABLES},
                 **self._pey_live_env(stage),
+                **self._pey_double_env(stage),
             },
             log_group=logs.LogGroup(
                 self,
@@ -299,6 +327,19 @@ class PlatformStack(cdk.Stack):
         if not phone.isdigit() or len(phone) != 10:
             raise ValueError("peyLive=true needs -c codiTestPhone=<10 digits> (your CODI_TEST_PHONE)")
         return {"PEY_LIVE": "1", "CODI_TEST_PHONE": phone}
+
+    def _pey_double_env(self, stage: str) -> dict[str, str]:
+        """`-c pey_base_url=https://…`: point a non-prod stage at a Pey double (the simulator behind a
+        tunnel, for the backup demo). The client then sends a fake key and allows only the simulator phone."""
+        url = str(self.node.try_get_context("pey_base_url") or "")
+        if stage == "prod" or not url:
+            return {}
+        if str(self.node.try_get_context("peyLive")).lower() == "true":
+            raise ValueError("peyLive=true and pey_base_url are exclusive: pick live Pey or a double")
+        host = urlparse(url).hostname or ""
+        if urlparse(url).scheme != "https" or host.rstrip(".").endswith("pey.mx"):
+            raise ValueError("pey_base_url must be an https Pey double, never the live Pey API")
+        return {"PEY_BASE_URL": url, "CODI_TEST_PHONE": SIM_PHONE}
 
     @staticmethod
     def _removal(stage: str) -> cdk.RemovalPolicy:

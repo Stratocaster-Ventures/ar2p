@@ -16,6 +16,11 @@ Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Id = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^/?#%\\\s]+$")
 ]
+# A store's variant id, as search_products returned it. It only travels in a JSON body, so `/` is fine
+# (Shopify ids are `gid://shopify/ProductVariant/123`); query, fragment, escape and whitespace are not.
+VariantId = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^?#%\\\s]+$")
+]
 MandateCode = Annotated[
     str, Field(min_length=8, max_length=20, description="The user's mandate code, e.g. MDT-XXXX-XXXX")
 ]
@@ -23,7 +28,7 @@ MandateCode = Annotated[
 
 class CartItem(BaseModel):
     model_config = _In
-    variant_id: Id = Field(description="variant_id from search_products")
+    variant_id: VariantId = Field(description="variant_id from search_products")
     quantity: int = Field(ge=1, le=10)
 
 

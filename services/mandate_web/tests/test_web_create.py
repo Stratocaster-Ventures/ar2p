@@ -239,3 +239,12 @@ def test_a_pey_refusal_logs_why_without_pey_s_message(
     assert (rec.peyType, rec.peyStatus, rec.requestId) == ("INVALID_STATE", 400, "req-123")  # type: ignore[attr-defined]
     logs = " ".join(r.getMessage() + json.dumps(r.__dict__, default=str) for r in caplog.records)
     assert "echo" not in logs and PHONE not in logs
+
+
+def test_pey_mode_says_double_or_off_and_nothing_else(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ar2p_mandate_web.deps import NoPey
+
+    r = world.client.get("/m/pey-mode")
+    assert r.status_code == 200 and r.json() == {"pey": "double"}  # the in-process simulator
+    monkeypatch.setattr(world.flows, "pey", NoPey())
+    assert world.client.get("/m/pey-mode").json() == {"pey": "off"}
