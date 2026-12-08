@@ -25,9 +25,59 @@ never widen its own limits.
 - **MCP server**: tools any MCP client can use to find products, check out and pay.
 - **`ar2p` Python library**: Pey client with real-money guards, Standard Webhooks verification, mandate engine.
 
+## How a purchase works
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant A as AI assistant (MCP host)
+    participant M as AR2P MCP server
+    participant S as Store (UCP, e.g. AR2P Checkout)
+    participant P as Pey (CoDi)
+    participant B as Your bank app
+    U->>A: "Cómprame …"
+    A->>M: search_products, create_checkout
+    M->>S: UCP catalog search, checkout session
+    U->>A: "Sí, págalo"
+    A->>M: pay_with_codi(checkout, mandate code)
+    M->>M: check the mandate: cap, period limits, allowed store, bound phone
+    M->>S: complete + signed purchase authorization
+    S->>P: POST /codi/pn (the store's own Pey key)
+    P->>B: CoDi payment request
+    U->>B: approve
+    P-->>S: codi.pn.payment_received (signed webhook)
+    S->>S: order marked paid
+    A->>M: get_checkout_status → "Pagado ✓ Pedido #…"
+```
+
+The assistant never holds a payment method. It can only *ask*, and the server refuses anything outside your mandate
+before any request is sent. A store that isn't allowed yet can only be *requested*, and you approve it with a
+$0.01 CoDi request in your bank app ([ADR 004](docs/adr/004-allowlist-grows-only-by-bank-approval.md)).
+
 How it fits together: [docs/architecture.md](docs/architecture.md). All docs: [docs/README.md](docs/README.md).
 
-Status: under construction for Hackatón México 2026.
+## Try it with an assistant
+
+1. Create your spending rules at `https://<platform>/m/new`: your CoDi phone, limits and stores. A $0.01 CoDi
+   request verifies the phone, and the page shows your rules code once.
+2. Add the MCP server `https://<platform>/mcp` to your assistant (in Claude: a custom connector, no sign-in).
+3. Ask it to buy something from an allowed store and give it your code. Approve the request in your bank app.
+
+Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
+
+## See the whole flow locally (no money, no account)
+
+With `make up` running, these drive the real services against the Pey simulator (a test double that never moves
+money):
+
+```sh
+uv run --all-packages python scripts/mandate_web_e2e.py   # rules: create → $0.01 verified → add a store → edit → revoke
+```
+
+`docs/reference/testing.md` lists every scenario. §5b runs the same flow on a deployed stage with the simulator
+behind a tunnel.
+
+Status: built for Hackatón México 2026; in use on a dev deployment with a Shopify store.
 
 ## Quickstart
 
