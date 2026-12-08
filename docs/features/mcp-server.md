@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Widgets (§5), OAuth (S20), per-IP limits and metrics (§9): planned. |
+| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Pay widget `ui://ar2p/pay.html` (§5): in PR. Cart widget, OAuth (S20), per-IP limits and metrics (§9): planned. |
 | **Code** | `services/mcp/` (`src/ar2p_mcp/`: `server.py`, `tools.py`, `service.py`, `payments.py`, `stores.py`, `dynamo.py`; [README](../../services/mcp/README.md)), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`, `scripts/mcp_agentic.py`, `scripts/register_merchant.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` |
 | **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [006](../adr/006-one-payment-request-per-checkout.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-REFUSAL-ISERROR, Q-UCP-FULFILLMENT, Q-UCP-ITEM-ID, Q-UCP-COMPLETE-FAIL, Q-RESERVATION-SWEEPER, Q-BAD-CODE-WINDOW |
 
@@ -163,6 +163,15 @@ MIME type by `apps.add_html_resource(...)`.
 |----------|----------------|-------|
 | `ui://ar2p/cart.html` | `create_checkout`, `update_checkout` | Store name, items with images, total, and a "Pagar con CoDi" hint (the user still tells the agent to pay) |
 | `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | "Revisa tu celular" with a phone icon, beneficiary and amount, a countdown to `expires_at`, then **Pagado ✓ Pedido #1042** or **Venció** with a resend hint |
+
+**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~10 KB, registered by `widgets.apps()`
+as an `Apps` extension; `_meta.ui.resourceUri` on `pay_with_codi`, `resend_codi_request`, `get_checkout_status`).
+Wire protocol checked against `@modelcontextprotocol/ext-apps` 2.0.4 (Dec 7): JSON-RPC 2.0 over `postMessage`;
+`ui/initialize` `{appInfo, appCapabilities, protocolVersion: "2026-01-26"}` → `ui/notifications/initialized`; the
+host sends `ui/notifications/tool-input` and `ui/notifications/tool-result` (a `CallToolResult`); the view calls
+`tools/call` `{name, arguments}` and sends `ui/notifications/size-changed` `{width, height}`. Links go through
+`ui/open-link`. Theme: `hostContext.theme` and `hostContext.styles.variables`, with `light-dark()` fallbacks. No
+network access from the view (the host's default CSP has `connect-src 'none'`). The cart widget is still planned.
 
 **Live update.** The pay widget asks the host to call `get_checkout_status` every 2.5 s while it's visible, through
 the MCP Apps tools-call bridge (`tools/call` from the iframe through the host). Stop at a terminal state or after
