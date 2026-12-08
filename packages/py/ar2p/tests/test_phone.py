@@ -52,8 +52,8 @@ def test_rejects_non_string() -> None:
 
 
 def test_mask_first_two_last_two() -> None:
-    assert mask_phone("5512345678") == "55******78"
-    assert mask_phone("+52 1 55 1234 5678") == "55******78"
+    assert mask_phone("5500000078") == "55******78"
+    assert mask_phone("+52 1 55 0000 0078") == "55******78"
 
 
 def test_mask_never_reveals_short_or_garbage_input() -> None:
