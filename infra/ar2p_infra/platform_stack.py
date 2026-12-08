@@ -214,8 +214,9 @@ class PlatformStack(cdk.Stack):
         for env, table in tables.items():
             if env not in MCP_TABLES:
                 continue
-            if env == "MANDATES_TABLE":
-                table.grant_read_data(mcp_fn)  # the mandate web owns mandate writes
+            if env in {"MANDATES_TABLE", "MERCHANTS_TABLE"}:
+                # The mandate web owns mandate writes; merchants are registered by an operator script.
+                table.grant_read_data(mcp_fn)
             else:
                 table.grant_read_write_data(mcp_fn)
         signing_key.grant(mcp_fn, "kms:Sign", "kms:GetPublicKey")
