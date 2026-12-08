@@ -72,32 +72,27 @@ def start_sim(port: int, hook_url: str, secret: str, pay_after: str, log: Path) 
     )
 
 
-def start_tunnel(port: int, log: Path) -> tuple[subprocess.Popen[bytes], str]:
+def start_tunnel(port: int, log: Path, procs: list[subprocess.Popen[bytes]]) -> str:
+    """Start a quick tunnel and return its URL. Every cloudflared started is in `procs` at once, so the caller's
+    cleanup stops it even if this raises or the operator hits Ctrl-C mid-wait."""
     for attempt in range(5):  # trycloudflare answers 429 when quick tunnels are requested too fast
-        try:
-            return _start_tunnel(port, log)
-        except RuntimeError:
-            if attempt == 4:
-                raise
+        log.write_text("")
+        proc = subprocess.Popen(
+            ["cloudflared", "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+            stdout=subprocess.DEVNULL,
+            stderr=log.open("ab"),
+        )
+        procs.append(proc)
+        for _ in range(60):  # cloudflared prints the quick-tunnel URL to stderr within a few seconds
+            time.sleep(1)
+            found = TUNNEL_URL.search(log.read_text(errors="replace"))
+            if found:
+                return found.group(0)
+            if proc.poll() is not None:
+                break
+        proc.terminate()
+        if attempt < 4:
             time.sleep(20 * (attempt + 1))
-    raise AssertionError("unreachable")
-
-
-def _start_tunnel(port: int, log: Path) -> tuple[subprocess.Popen[bytes], str]:
-    log.write_text("")
-    proc = subprocess.Popen(
-        ["cloudflared", "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
-        stdout=subprocess.DEVNULL,
-        stderr=log.open("ab"),
-    )
-    for _ in range(60):  # cloudflared prints the quick-tunnel URL to stderr within a few seconds
-        time.sleep(1)
-        found = TUNNEL_URL.search(log.read_text(errors="replace"))
-        if found:
-            return proc, found.group(0)
-        if proc.poll() is not None:
-            break
-    proc.terminate()
     raise RuntimeError(f"no tunnel URL from cloudflared (see {log})")
 
 
@@ -127,9 +122,8 @@ def main(argv: list[str]) -> int:
                                logs / "sim-platform.log"))  # fmt: skip
         procs.append(start_sim(8091, a.store_hook_url, secrets["store"], a.pay_after,
                                logs / "sim-store.log"))  # fmt: skip
-        t1, platform_url = start_tunnel(8090, logs / "tunnel-platform.log")
-        t2, store_url = start_tunnel(8091, logs / "tunnel-store.log")
-        procs += [t1, t2]
+        platform_url = start_tunnel(8090, logs / "tunnel-platform.log", procs)
+        store_url = start_tunnel(8091, logs / "tunnel-store.log", procs)
         (logs / "urls.txt").write_text(f"platform={platform_url}\nstore={store_url}\n")
         print(f"platform simulator: {platform_url}\nstore simulator:    {store_url}\n")
         print(f"ar2p/infra:          cdk deploy -c stage=dev -c pey_base_url={platform_url} ...")
@@ -143,9 +137,14 @@ def main(argv: list[str]) -> int:
         return 1
     except KeyboardInterrupt:
         return 0
-    finally:
+    finally:  # a public tunnel must never outlive this script
         for p in procs:
             p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
 
 
 if __name__ == "__main__":

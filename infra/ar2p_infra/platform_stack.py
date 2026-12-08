@@ -99,13 +99,18 @@ WEB_TABLES = {
 
 
 def stale_sources(bundle: Path, src_roots: list[Path]) -> list[str]:
-    """Workspace .py files whose bundled copy is missing or differs (only for packages the bundle has)."""
+    """Workspace source files (code, templates, static) whose bundled copy is missing or differs, only for
+    packages the bundle has. Bytecode, caches and dotfiles (.DS_Store) aren't shipped, so they're skipped."""
     stale = []
     for root in src_roots:
-        for f in root.rglob("*.py"):
+        for f in root.rglob("*"):
             rel = f.relative_to(root)
-            if (bundle / rel.parts[0]).is_dir() and (
-                not (bundle / rel).is_file() or (bundle / rel).read_bytes() != f.read_bytes()
+            skip = any(p == "__pycache__" or p.startswith(".") for p in rel.parts) or f.suffix == ".pyc"
+            if (
+                f.is_file()
+                and not skip
+                and (bundle / rel.parts[0]).is_dir()
+                and (not (bundle / rel).is_file() or (bundle / rel).read_bytes() != f.read_bytes())
             ):
                 stale.append(str(rel))
     return stale

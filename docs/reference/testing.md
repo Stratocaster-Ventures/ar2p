@@ -88,7 +88,7 @@ Preconditions: CoDi enabled on the key and the receiving account `ACTIVE`; `PEY_
 
 | # | Step | Record |
 |---|------|--------|
-| L1 | `scripts/live_push.py --amount 0.01` → push arrives on the phone | Seconds to notification. Exact text shown by the bank app. |
+| L1 | Dev deployed with `-c peyLive=true -c codiTestPhone=$CODI_TEST_PHONE` (ADR 008); create a mandate on `/m/new` with that phone → the $0.01 verification push arrives | Seconds to notification. Exact text shown by the bank app. If refused, `push.failed` logs Pey's `peyType` and `requestId`. |
 | L2 | Approve → webhook received and signature valid | Seconds to webhook. Payload saved, redacted. |
 | L3 | `GET /transaction/{id}` → PAID | Matches webhook. |
 | L4 | Don't approve a second push | Whether the transaction stays PENDING forever, and whether it appears in `/transaction/api-key` (Q-PEY-PENDING). |
@@ -97,6 +97,26 @@ Preconditions: CoDi enabled on the key and the receiving account `ACTIVE`; `PEY_
 
 Log each run in `docs/live-runs.md` with: date and time (Mexico City), amount, `transactionId` prefix, seconds to
 paid, and anomalies. Never log the full phone number or the key.
+
+## 5b. Deployed dev on the simulator (recorded demo while live is blocked; ADR 009)
+
+No money moves: the Lambdas send the simulator a fake key and may only charge `0000000001`.
+
+1. Start the simulators and tunnels (maintainer's machine; the store's `whsec_` is typed at a hidden prompt because
+   the stage CMK lets only the app's Lambdas decrypt it):
+   `scripts/sim_demo.py --platform-hook-url … --platform-secret-id … --store-hook-url … --shops-table … --shop …`
+   (`--help` has the full line). It refuses malformed secrets, writes the tunnel URLs to `.sim-demo/urls.txt`, and
+   stops every simulator and tunnel on exit.
+2. Deploy the platform with `-c pey_base_url=<platform URL>` and the checkout app with `-c pey_base_url=<store URL>`
+   plus its `ucp_platform_*` context. Never with `peyLive=true` (synth refuses).
+3. Prove it before recording: `AR2P_DEV_RUN=1 scripts/dev_agent_run.py --platform https://<dev host> --store-id …`
+   creates a mandate (simulator phone), then lists stores, searches, buys (the order is real in the dev store) and
+   checks an over-cap refusal. It refuses any stage that doesn't report the simulator.
+4. Record. Every frame that shows a payment says it was simulated.
+5. Back to normal: Ctrl-C the script, then redeploy both stacks without `pey_base_url`.
+
+If a deploy stalls on "Publishing …/Code" (an S3 upload that stops moving), upload the asset zip with
+`aws s3 cp` to the CDK assets bucket under its asset key and deploy again: CDK skips assets that already exist.
 
 ## 6. Production-readiness checklist (platform)
 

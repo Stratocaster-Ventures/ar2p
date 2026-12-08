@@ -204,7 +204,12 @@ def test_stale_sources_flags_a_bundle_built_from_old_code(tmp_path: Any) -> None
     (src / "other" / "c.py").write_text("y = 1\n")  # not in this bundle: ignored
     (out / "pkg").mkdir(parents=True)
     (out / "pkg" / "a.py").write_text("OLD = 1\n")
-    assert sorted(stale_sources(out, [src])) == ["pkg/a.py", "pkg/b.py"]
+    (src / "pkg" / "templates").mkdir()
+    (src / "pkg" / "templates" / "page.html").write_text("<p>nuevo</p>")  # a copy change ships too
+    (src / "pkg" / ".DS_Store").write_text("x")  # never shipped: ignored
+    assert sorted(stale_sources(out, [src])) == ["pkg/a.py", "pkg/b.py", "pkg/templates/page.html"]
+    (out / "pkg" / "templates").mkdir()
+    (out / "pkg" / "templates" / "page.html").write_text("<p>nuevo</p>")
     (out / "pkg" / "a.py").write_text("NEW = 1\n")
     (out / "pkg" / "b.py").write_text("x = 1\n")
     assert stale_sources(out, [src]) == []
@@ -227,3 +232,10 @@ def test_pey_double_points_dev_at_it_with_only_the_simulator_phone() -> None:
 def test_pey_double_refuses_live_pey_and_the_live_flag(ctx: dict[str, Any], match: str) -> None:
     with pytest.raises(ValueError, match=match):
         _web_env(ctx)
+
+
+def test_prod_ignores_a_pey_double() -> None:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "pey_base_url": "https://sim.example.test"})
+    t = Template.from_stack(PlatformStack(app, "AR2PPlatform-prod-test", stage="prod"))
+    env = _fn(t, "MandateWeb")["Environment"]["Variables"]
+    assert "PEY_BASE_URL" not in env and "CODI_TEST_PHONE" not in env
