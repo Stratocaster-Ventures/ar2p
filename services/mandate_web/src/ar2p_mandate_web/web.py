@@ -14,7 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
-from ar2p_mcp.deps import JsonFormatter
+from ar2p_mcp.deps import LIBRARY_LOGGERS, JsonFormatter
 
 HERE = Path(__file__).resolve().parent
 CSRF = "__Host-ar2p_csrf"
@@ -110,17 +110,21 @@ class WebJson(JsonFormatter):
         "peyType",  # push.failed: Pey's error type, HTTP status and request id (what Pey support asks for)
         "peyStatus",
         "requestId",
+        "attempt",  # the library's push and webhook events (deps.LIBRARY_LOGGERS)
+        "fields",
+        "webhookId",
     )
 
 
 def configure_logging() -> None:
-    log = logging.getLogger("ar2p.web")
-    if not any(isinstance(h.formatter, WebJson) for h in log.handlers):
-        h = logging.StreamHandler(sys.stdout)
-        h.setFormatter(WebJson())
-        log.addHandler(h)
-    log.setLevel(logging.INFO)
-    log.propagate = False
+    for name in ("ar2p.web", *LIBRARY_LOGGERS):
+        log = logging.getLogger(name)
+        if not any(isinstance(h.formatter, WebJson) for h in log.handlers):
+            h = logging.StreamHandler(sys.stdout)
+            h.setFormatter(WebJson())
+            log.addHandler(h)
+        log.setLevel(logging.INFO)
+    logging.getLogger("ar2p.web").propagate = False
 
 
 def dumps(obj: Any) -> str:

@@ -274,3 +274,22 @@ def test_privacy_notice_is_public_linked_everywhere_and_names_the_contact(
     ):
         assert must in r.text
     assert 'href="/m/privacidad"' in world.client.get("/m/new").text  # every page's footer links it
+
+
+def test_library_push_events_reach_the_json_log(capsys: pytest.CaptureFixture[str]) -> None:
+    # pey.create.outcome_unknown is what an operator reconciles an uncertain push with (runbook).
+    from ar2p_mandate_web.web import configure_logging
+
+    lib = logging.getLogger("ar2p.pey")
+    before = list(lib.handlers), lib.level
+    try:
+        configure_logging()
+        capsys.readouterr()
+        event = {"event": "pey.create.outcome_unknown", "chargeId": "c1", "path": "/codi/pn"}
+        lib.warning("x", extra=event)
+        line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert {k: line[k] for k in event} == event
+        assert lib.propagate  # caplog in other tests still sees library records
+    finally:
+        lib.handlers[:] = before[0]
+        lib.setLevel(before[1])

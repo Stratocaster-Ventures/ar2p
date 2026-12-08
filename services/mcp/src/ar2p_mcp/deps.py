@@ -139,10 +139,20 @@ def mandate_hash(mandate_id: str | None) -> str | None:
     return None if mandate_id is None else hashlib.sha256(mandate_id.encode()).hexdigest()[:12]
 
 
+# The ar2p library's own loggers: push create/recover/retry (ar2p.pey), webhook dedupe (ar2p.webhooks).
+# Without a handler their INFO lines are dropped and warnings reach stderr as bare text. They keep
+# propagating: in Lambda the root logger has no handler, and in tests caplog needs them.
+LIBRARY_LOGGERS = ("ar2p.pey", "ar2p.webhooks")
+
+
 class JsonFormatter(logging.Formatter):
     """One JSON object per line; only fields passed in `extra=` (never message interpolation of data)."""
 
-    _KEYS = ("event", "tool", "mandate", "store", "reason", "ms", "checkout", "state", "error")
+    _KEYS = (
+        *("event", "tool", "mandate", "store", "reason", "ms", "checkout", "state", "error"),
+        # the library's push and webhook events (LIBRARY_LOGGERS); `phone` arrives masked (mask_phone)
+        *("chargeId", "transactionId", "phone", "path", "status", "attempt", "fields", "webhookId"),
+    )
 
     def format(self, record: logging.LogRecord) -> str:
         out: dict[str, Any] = {
@@ -157,12 +167,13 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging() -> None:
-    if any(isinstance(h.formatter, JsonFormatter) for h in logger.handlers):
-        return
-    h = logging.StreamHandler(sys.stdout)
-    h.setFormatter(JsonFormatter())
-    logger.addHandler(h)
-    logger.setLevel(logging.INFO)
+    for name in (logger.name, *LIBRARY_LOGGERS):
+        log = logging.getLogger(name)
+        if not any(isinstance(h.formatter, JsonFormatter) for h in log.handlers):
+            h = logging.StreamHandler(sys.stdout)
+            h.setFormatter(JsonFormatter())
+            log.addHandler(h)
+        log.setLevel(logging.INFO)
     logger.propagate = False
 
 
