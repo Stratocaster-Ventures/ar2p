@@ -157,20 +157,14 @@ def test_prod_tables_retain_with_pitr() -> None:
             assert res["DeletionPolicy"] == policy
 
 
-def test_mandates_table_is_read_only_for_mcp(template: Template) -> None:
+def test_mandates_and_merchants_are_read_only_for_mcp(template: Template) -> None:
     tables = template.find_resources("AWS::DynamoDB::Table")
-    mandates = next(
-        k
-        for k, v in tables.items()
-        if v["Properties"]["KeySchema"][0]["AttributeName"] == "mandateId"
-        and len(v["Properties"]["KeySchema"]) == 1
-    )
+    read_only = {k for k in tables if k.startswith(("Mandates", "Merchants"))}
+    writes = {"dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"}
+    assert len(read_only) == 2
     for st in _statements(template, "McpServer"):
-        if any(mandates in str(r) for r in _list(st.get("Resource"))):
-            assert not any(
-                a in {"dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"}
-                for a in _list(st["Action"])
-            ), st
+        if any(t in str(r) for t in read_only for r in _list(st.get("Resource"))):
+            assert not writes & set(_list(st["Action"])), st
 
 
 def test_mandate_web_least_privilege(template: Template) -> None:
