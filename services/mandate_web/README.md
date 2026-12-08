@@ -27,6 +27,8 @@ Shared with the MCP server (one source of truth): `MandateRecord`/`StoreRequest`
 | Route | What |
 |-------|------|
 | `GET/POST /m/new` | Form; POST creates the mandate (`PENDING_VERIFICATION`) and sends the $0.01 "Verificacion AR2P" push |
+| `GET /m/privacidad` | Aviso de privacidad; the responsible party, domicile and ARCO contact come from deploy config |
+| `GET /m/pey-mode` | `{"pey": "off" \| "double" \| "live"}`, checked by `scripts/dev_agent_run.py` before any push |
 | `GET /m/{id}/a/{approval}` | Waiting / approved / expired / failed page for any $0.01 push; `…/status` is the JSON the page polls |
 | `POST /m/{id}/code` | Reveals the code once, only to the browser that created the mandate (owner cookie) |
 | `POST /m/{id}/resend` | Another verification push after the last one expired (max 3) |

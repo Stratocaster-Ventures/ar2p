@@ -383,9 +383,15 @@ def build_app(deps: WebDeps) -> Starlette:
         return PlainTextResponse("ok")
 
     async def privacy(request: Request) -> Response:
-        # Who answers ARCO requests is deploy config (-c privacyResponsible=… -c privacyContact=…), not code.
-        who, contact = os.environ.get("PRIVACY_RESPONSIBLE"), os.environ.get("PRIVACY_CONTACT")
-        return page(request, "privacy.html", responsible=who, contact=contact)
+        # Who answers ARCO requests (LFPDPPP art. 16-I: identity and domicile) is deploy config, not code.
+        env = os.environ
+        return page(
+            request,
+            "privacy.html",
+            responsible=env.get("PRIVACY_RESPONSIBLE"),
+            address=env.get("PRIVACY_ADDRESS"),
+            contact=env.get("PRIVACY_CONTACT"),
+        )
 
     async def pey_mode(request: Request) -> Response:
         """Which Pey this stage talks to: `off`, `double` or `live`. Scripts that create mandates check it

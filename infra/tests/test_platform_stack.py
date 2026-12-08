@@ -84,7 +84,11 @@ def test_no_iam_wildcards(template: Template) -> None:
             assert not any(isinstance(v, str) and v.endswith(":*") and key == "Action" for v in values), stmt
 
 
-PRIVACY = {"privacyResponsible": "Operador", "privacyContact": "privacidad@example.test"}  # required in prod
+PRIVACY = {  # required in prod
+    "privacyResponsible": "Operador",
+    "privacyAddress": "Calle 1, CDMX",
+    "privacyContact": "privacidad@example.test",
+}
 
 
 def _stack(stage: str) -> Template:
@@ -246,7 +250,7 @@ def test_prod_ignores_a_pey_double() -> None:
 
 
 def test_privacy_contact_is_deploy_config_and_required_in_prod() -> None:
-    env = _web_env({"privacyResponsible": "Operador", "privacyContact": "privacidad@example.test"})
+    env = _web_env(PRIVACY)
     assert env["PRIVACY_RESPONSIBLE"] == "Operador" and env["PRIVACY_CONTACT"] == "privacidad@example.test"
     assert "PRIVACY_CONTACT" not in _web_env({})  # dev without it: the page says the operator publishes it
     app = cdk.App(context={"aws:cdk:bundling-stacks": []})

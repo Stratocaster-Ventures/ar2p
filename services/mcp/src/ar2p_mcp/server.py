@@ -19,7 +19,7 @@ from ar2p.ucp import AWAIT_BANK_APPROVAL, CODI_PUSH, UCP_VERSION
 from ar2p_mcp.deps import Deps, configure_logging
 from ar2p_mcp.tools import register
 
-# docs/features/mcp-server.md §3, word for word.
+# docs/features/mcp-server.md §3, word for word (build_server appends the privacy-notice line).
 INSTRUCTIONS = """\
 You help the user buy from Mexican online stores that accept CoDi payments.
 Flow: search_products → create_checkout → show the cart to the user → pay_with_codi (only after the user

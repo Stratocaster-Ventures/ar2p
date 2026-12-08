@@ -332,10 +332,16 @@ class PlatformStack(cdk.Stack):
     def _privacy_env(self, stage: str) -> dict[str, str]:
         """Who answers ARCO requests (aviso de privacidad, Reglas §16). Deploy config, never in the public
         repo; prod refuses to synth without it."""
-        names = {"PRIVACY_RESPONSIBLE": "privacyResponsible", "PRIVACY_CONTACT": "privacyContact"}
+        names = {
+            "PRIVACY_RESPONSIBLE": "privacyResponsible",
+            "PRIVACY_ADDRESS": "privacyAddress",  # LFPDPPP art. 16-I: the responsible party's domicile
+            "PRIVACY_CONTACT": "privacyContact",
+        }
         env = {k: str(self.node.try_get_context(c) or "").strip() for k, c in names.items()}
         if stage == "prod" and not all(env.values()):
-            raise ValueError("prod needs -c privacyResponsible=… -c privacyContact=… (aviso de privacidad)")
+            raise ValueError(
+                "prod needs -c privacyResponsible=… -c privacyAddress=… -c privacyContact=… (aviso)"
+            )
         return {k: v for k, v in env.items() if v}
 
     def _pey_double_env(self, stage: str) -> dict[str, str]:
