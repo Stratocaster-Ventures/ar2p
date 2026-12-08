@@ -132,4 +132,5 @@ If a deploy stalls on "Publishing …/Code" (an S3 upload that stops moving), up
 - [ ] IAM least privilege (no `*` on DynamoDB, Secrets Manager or KMS).
 - [x] Privacy notice published and linked from the mandate pages and the MCP server info (`/m/privacidad`; prod needs
       `privacyResponsible` and `privacyContact`).
-- [ ] Runbook: key rotation, disable switch, how a user revokes a mandate.
+- [x] Runbook: key rotation, disable switch, how a user revokes a mandate ([runbook.md](runbook.md); no runtime
+      disable switch yet, Q-KILL-SWITCH).

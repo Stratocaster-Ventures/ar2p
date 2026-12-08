@@ -22,6 +22,7 @@ How to keep them current: `.claude/rules/docs.md`.
 | Anything that calls Pey | [features/pey-client.md](features/pey-client.md), [reference/pey-api.md](reference/pey-api.md) |
 | Pey webhooks or the simulator | [features/webhooks.md](features/webhooks.md) |
 | Tests, the live $0.01 run, readiness review | [reference/testing.md](reference/testing.md) |
+| Alarms, stuck pushes, revoking, secret rotation, disabling payments | [reference/runbook.md](reference/runbook.md) |
 | Something you can't verify | [open-questions.md](open-questions.md) |
 | Opening a PR | [conventions/definition-of-done.md](conventions/definition-of-done.md), [conventions/docs.md](conventions/docs.md), `../REVIEW.md` |
 
@@ -32,7 +33,7 @@ architecture.md        system view
 user-stories.md        US-NN stories
 adr/                   NNN-*.md decisions
 features/              one doc per feature (_template.md), each starting with its Status
-reference/             Pey API facts, testing
+reference/             Pey API facts, testing, operator runbook
 open-questions.md      technical unknowns and safe defaults
 spikes/                SNN-*.md time-boxed experiments
 conventions/           definition of done, docs conventions
