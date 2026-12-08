@@ -281,7 +281,8 @@ def test_library_push_events_reach_the_json_log(capsys: pytest.CaptureFixture[st
     from ar2p_mandate_web.web import configure_logging
 
     lib = logging.getLogger("ar2p.pey")
-    before = list(lib.handlers), lib.level
+    touched = [logging.getLogger(n) for n in ("ar2p.web", "ar2p.pey", "ar2p.webhooks")]
+    before = [(list(log.handlers), log.level, log.propagate) for log in touched]  # restored for later tests
     try:
         configure_logging()
         capsys.readouterr()
@@ -291,5 +292,7 @@ def test_library_push_events_reach_the_json_log(capsys: pytest.CaptureFixture[st
         assert {k: line[k] for k in event} == event
         assert lib.propagate  # caplog in other tests still sees library records
     finally:
-        lib.handlers[:] = before[0]
-        lib.setLevel(before[1])
+        for log, (handlers, level, propagate) in zip(touched, before, strict=True):
+            log.handlers[:] = handlers
+            log.setLevel(level)
+            log.propagate = propagate
