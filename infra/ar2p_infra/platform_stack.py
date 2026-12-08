@@ -207,7 +207,7 @@ class PlatformStack(cdk.Stack):
                 self,
                 "McpServerLogs",
                 retention=logs.RetentionDays.TWO_WEEKS,
-                removal_policy=cdk.RemovalPolicy.DESTROY,
+                removal_policy=self._removal(stage),
             ),
         )
 
@@ -304,7 +304,7 @@ class PlatformStack(cdk.Stack):
                 self,
                 "MandateWebLogs",
                 retention=logs.RetentionDays.TWO_WEEKS,
-                removal_policy=cdk.RemovalPolicy.DESTROY,
+                removal_policy=self._removal(stage),
             ),
         )
         for env, mode in WEB_TABLES.items():
