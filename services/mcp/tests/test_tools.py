@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import pytest
 from fake_ucp_merchant import HANDLER_ID
 from mcp import Client
 
@@ -212,14 +213,23 @@ async def test_rules_change_is_only_a_link(world: World) -> None:
     assert sc(await world.call("request_rules_change", {}))["url"].endswith("/m/new")
 
 
-async def test_variant_ids_may_be_shopify_gids_but_not_carry_url_syntax(world: World) -> None:
+async def test_variant_ids_may_be_shopify_gids_but_not_carry_url_syntax(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Shopify's UCP endpoint returns `gid://shopify/ProductVariant/<n>`: found on dev, Dec 7.
+    import fake_ucp_merchant
+
     gid = "gid://shopify/ProductVariant/52065541062912"
+    product = ("gid://shopify/Product/1", "Producto de prueba", 100, "")
+    monkeypatch.setitem(fake_ucp_merchant.CATALOG, gid, product)
+    world.merchant.prices[gid] = 100
     ok = await world.call(
         "create_checkout",
         {"store_id": HANDLER_ID, "items": [{"variant_id": gid, "quantity": 1}], "shipping_address": ADDRESS},
     )
-    assert "validation error" not in str(ok.content)
+    assert not ok.is_error, ok.content
+    (session,) = world.merchant.sessions.values()
+    assert [li["item"]["id"] for li in session.lines] == [gid]  # reached the store unchanged
     for bad in ("var?x=1", "var#a", "var%2F", "var x", "var\\x"):
         r = await world.call(
             "create_checkout",

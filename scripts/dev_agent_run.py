@@ -8,8 +8,8 @@ over-cap refusal. Each paid run creates a real order in the store, so use a dev 
     AR2P_DEV_RUN=1 uv run --all-packages python scripts/dev_agent_run.py \\
         --platform https://<platform host> --store-id <codi_push handler id> --query prueba --over-cap-query snowboard
 
-Refuses to run unless AR2P_DEV_RUN=1, and refuses if the platform answers a live verification (it checks that the
-mandate's push was paid within seconds, which only the simulator does).
+Refuses to run unless AR2P_DEV_RUN=1 and the platform's `/m/pey-mode` reports `double` (the simulator), checked
+before anything is created: on a live stage the mandate form would send a real push.
 """
 
 # ruff: noqa: E501 - an operator script with wide report lines
@@ -194,6 +194,11 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     if os.environ.get("AR2P_DEV_RUN") != "1":
         raise SystemExit("set AR2P_DEV_RUN=1: this creates real orders in the store behind --store-id")
+    mode = httpx.get(f"{a.platform}/m/pey-mode", timeout=15)
+    if mode.status_code != 200 or mode.json().get("pey") != "double":
+        raise SystemExit(
+            f"{a.platform} is not on the Pey simulator ({mode.status_code} {mode.text[:80]}); refusing"
+        )
     code = make_mandate(a.platform, a.store_id, a.per_purchase)
     asyncio.run(agent(f"{a.platform}/mcp", code, a.store_id, a.query, a.over_cap_query))
     print("\n| Step | Result | Evidence |\n|---|---|---|")
