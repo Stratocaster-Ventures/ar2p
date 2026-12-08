@@ -206,10 +206,12 @@ sequenceDiagram
 - MCP server: per tool call, log the tool name, the store id, the reason code and the latency; refusals also log a
   hash of the mandate id ([mcp-server](features/mcp-server.md) §9).
 - Alarms (`platform_stack.py` `_alarms`, all to the SNS topic `ar2p-{stage}-alerts`; Jose subscribes his email by
-  hand): Lambda errors > 0 in 5 min on the MCP server (`McpServerErrors`) and the mandate web (`MandateWebErrors`);
+  hand): API 5xx > 0 in 5 min (`Api5xx`; behind the Web Adapter an app exception is an HTTP 500, not a Lambda
+  error); Lambda errors (crashes, timeouts) > 0 in 5 min on the MCP server (`McpServerErrors`) and the mandate web
+  (`MandateWebErrors`);
   metric filters on the mandate web's JSON logs: `push.needs_attention` > 0 (`PushNeedsAttention`) and
   `webhook.rejected` > 5 in 5 min (`WebhookRejected`, namespace `AR2P/{stage}`).
-- Throttling: stage default 10 rps / burst 20; `POST /webhooks/pey/platform` has its own route setting (20 / 40) so
-  Pey's deliveries don't compete with `/m/*` or `/mcp` callers.
+- Throttling: stage default 10 rps / burst 20; `POST /webhooks/pey/platform` has its own route setting (20 / 40):
+  an explicit, higher limit for Pey's deliveries.
 - Planned: Lambda Powertools metrics and tracing (`PayRequested`, `PayRefused{reason}`, `PayCompleted`,
   `SecondsToPaid`) and the mandate hash on every tool-call log.

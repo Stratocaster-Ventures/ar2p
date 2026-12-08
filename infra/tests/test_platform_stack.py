@@ -265,13 +265,21 @@ def test_webhook_route_has_its_own_throttle(template: Template) -> None:
     routes = template.find_resources(
         "AWS::ApiGatewayV2::Route", {"Properties": {"RouteKey": "POST /webhooks/pey/platform"}}
     )
-    assert set(routes) <= set(stage.get("DependsOn", []))  # the route exists before the stage names it
+    assert routes and set(routes) <= set(
+        stage.get("DependsOn", [])
+    )  # the route exists before the stage names it
 
 
 def test_alarms_notify_the_alerts_topic(template: Template) -> None:
     alarms = template.find_resources("AWS::CloudWatch::Alarm")
     names = {k.rstrip("0123456789ABCDEF") for k in alarms}
-    for expected in ("McpServerErrors", "MandateWebErrors", "PushNeedsAttention", "WebhookRejected"):
+    for expected in (
+        "Api5xx",
+        "McpServerErrors",
+        "MandateWebErrors",
+        "PushNeedsAttention",
+        "WebhookRejected",
+    ):
         assert any(n.startswith(expected) for n in names), expected
     topic = next(iter(template.find_resources("AWS::SNS::Topic")))
     assert all(a["Properties"]["AlarmActions"] == [{"Ref": topic}] for a in alarms.values())
