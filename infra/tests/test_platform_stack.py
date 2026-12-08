@@ -204,7 +204,12 @@ def test_stale_sources_flags_a_bundle_built_from_old_code(tmp_path: Any) -> None
     (src / "other" / "c.py").write_text("y = 1\n")  # not in this bundle: ignored
     (out / "pkg").mkdir(parents=True)
     (out / "pkg" / "a.py").write_text("OLD = 1\n")
-    assert sorted(stale_sources(out, [src])) == ["pkg/a.py", "pkg/b.py"]
+    (src / "pkg" / "templates").mkdir()
+    (src / "pkg" / "templates" / "page.html").write_text("<p>nuevo</p>")  # a copy change ships too
+    (src / "pkg" / ".DS_Store").write_text("x")  # never shipped: ignored
+    assert sorted(stale_sources(out, [src])) == ["pkg/a.py", "pkg/b.py", "pkg/templates/page.html"]
+    (out / "pkg" / "templates").mkdir()
+    (out / "pkg" / "templates" / "page.html").write_text("<p>nuevo</p>")
     (out / "pkg" / "a.py").write_text("NEW = 1\n")
     (out / "pkg" / "b.py").write_text("x = 1\n")
     assert stale_sources(out, [src]) == []
