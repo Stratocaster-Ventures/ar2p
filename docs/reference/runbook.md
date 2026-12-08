@@ -29,10 +29,15 @@ aws cloudformation describe-stack-resources --stack-name AR2PPlatform-<stage> \
 
 Both services log one JSON object per line. Only whitelisted keys are written:
 
-- MCP server (`ar2p_mcp.deps.JsonFormatter`): `level`, `message`, `logger`, `event`, `tool`, `mandate`, `store`,
-  `reason`, `ms`, `checkout`, `state`, `error`, `exc_type`.
-- Mandate web (`ar2p_mandate_web.web.WebJson`): the same base keys plus `chargeId` (the approval id),
-  `transactionId`, `kind`, `via`, `reason`, `phone` (masked), `status`, `path`.
+- Always: `level`, `message`, `logger`, and `exc_type` when there's an exception.
+- MCP server (`ar2p_mcp.deps.JsonFormatter`): `event`, `tool`, `mandate`, `store`, `reason`, `ms`, `checkout`,
+  `state`, `error`, plus the library's keys below.
+- Mandate web (`ar2p_mandate_web.web.WebJson`, which *replaces* the MCP list): `event`, `mandate`, `chargeId` (the
+  approval id), `transactionId`, `kind`, `via`, `reason`, `phone` (masked), `status`, `path`, `peyType`,
+  `peyStatus`, `requestId` (Pey's, on `push.failed`), `attempt`, `fields`, `webhookId`.
+- Both services also format the library's loggers (`ar2p.pey`: `pey.push.create`, `pey.create.outcome_unknown`,
+  `pey.create.recovered`, `pey.retry`, `pey.unknown_fields`; `ar2p.webhooks`), keys `chargeId`, `transactionId`,
+  `phone` (masked), `path`, `status`, `attempt`, `fields` (names only), `webhookId`.
 
 `mandate` is a 12-hex hash of the mandate id (`mandate_hash`), not the id. In Logs Insights, always name the fields
 you want. Don't select `phone` or `@message`, so no masked phone or free text ends up in a screenshot.
@@ -248,7 +253,9 @@ until Lambda recycles them. A `cdk deploy` with no change doesn't recycle them.
 ```sh
 read -rs "NEW_VALUE?value: "        # zsh; in bash: read -rs -p "value: " NEW_VALUE
 test -n "$NEW_VALUE" && echo set
-aws secretsmanager put-secret-value --secret-id /<stage>/ar2p/pey-webhook-secret --secret-string "$NEW_VALUE"
+# via stdin: the value never appears in the process list, and printf adds no trailing newline
+printf %s "$NEW_VALUE" | aws secretsmanager put-secret-value --secret-id /<stage>/ar2p/pey-webhook-secret \
+  --secret-string file:///dev/stdin
 unset NEW_VALUE
 ```
 
