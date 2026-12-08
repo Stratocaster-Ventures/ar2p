@@ -9,12 +9,16 @@
 set -euo pipefail
 stage=${1:?usage: scripts/deploy_clean.sh <stage> [-c key=value ...]}
 shift
+for arg in "$@"; do  # the script owns these two: the stage picks the stack, gitSha must be what ships
+  case "$arg" in stage=* | gitSha=*) echo "don't pass $arg; the script sets it" >&2; exit 2 ;; esac
+done
 root=$(git rev-parse --show-toplevel)
 git -C "$root" fetch --quiet origin main
 sha=$(git -C "$root" rev-parse origin/main)
-dir="$(mktemp -d)/ar2p"
+tmp=$(mktemp -d)
+dir="$tmp/ar2p"
 git -C "$root" worktree add --quiet --detach "$dir" "$sha"
-trap 'git -C "$root" worktree remove --force "$dir"' EXIT  # only the temporary worktree made above
+trap 'git -C "$root" worktree remove --force "$dir"; rm -rf "$tmp"' EXIT  # only what this script made
 
 cd "$dir"
 uv sync --all-packages --frozen --quiet
