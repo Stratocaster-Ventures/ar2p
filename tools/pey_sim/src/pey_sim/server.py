@@ -8,6 +8,7 @@ timer are pluggable: here in memory and `threading.Timer`; on Lambda (`aws.py`, 
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -54,6 +55,8 @@ class Config:
     webhook_secret: str = field(default_factory=lambda: "whsec_" + secrets.token_urlsafe(24), repr=False)
     pay_after: float = 3.0  # seconds until a payable request is paid
     slow_seconds: float = 15.0  # how long knob 0006 stalls its first response (longer than a client timeout)
+    # Hosted double only (ADR 010): the bearer token callers must send. None (local): any bearer passes.
+    access_token: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> Config:
@@ -408,7 +411,10 @@ def dispatch(sim: Simulator, method: str, target: str, authorization: str, raw: 
     routes = {"/codi/pn": sim.create_push, "/codi/qr": sim.create_qr}
     if (method == "POST" and path not in routes) or method not in {"GET", "POST"}:
         return _error(ApiError(404, "NOT_FOUND", "Route not found"))
-    if not (authorization.startswith("Bearer ") and authorization[7:].strip()):
+    token, want = authorization[7:].strip(), sim.config.access_token
+    if not (authorization.startswith("Bearer ") and token) or (
+        want is not None and not hmac.compare_digest(token.encode(), want.encode())
+    ):
         # Real Pey answers from an API Gateway authorizer here; the envelope is the simulator's own.
         return _error(ApiError(401, "UNAUTHORIZED", "Missing or malformed bearer token"))
     try:

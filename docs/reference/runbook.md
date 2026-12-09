@@ -336,7 +336,7 @@ Emergency fallback for prod, or for everything at once: stop the function with
 |------|---------------|---------------|----------|----------------|------------|
 | Off (dev default) | `cdk deploy -c stage=dev` | `off` | none (`NoPey`) | none | n/a |
 | Simulator double ([ADR 009](../adr/009-pey-double-on-a-deployed-stage.md)) | `-c pey_base_url=https://<tunnel>` with `scripts/sim_demo.py` running ([testing.md](testing.md) §5b) | `double` | fake `sim-key-not-real` | `0000000001` only | $0.01 |
-| Hosted double ([ADR 010](../adr/010-host-the-pey-double-on-lambda.md)) | `-c peySim=true -c peySimStoreHookUrl=https://<app>/pey/webhooks/<shopKey>`, store secret seeded once ([testing.md](testing.md) §5c) | `double` | fake `sim-key-not-real` | `0000000001` only | $0.01 |
+| Hosted double ([ADR 010](../adr/010-host-the-pey-double-on-lambda.md)) | `-c peySim=true -c peySimStoreHookUrl=https://<app>/pey/webhooks/<shopKey>`, store secret seeded once ([testing.md](testing.md) §5c); tear it down before the checkout app goes live | `double` | the double's generated token (`PeySimTokenSecretArn`) | `0000000001` only | $0.01 |
 | Live opt-in ([ADR 008](../adr/008-live-pey-outside-prod-only-by-opt-in.md)) | `-c peyLive=true -c codiTestPhone=<10 digits>` after the maintainer's "go live" | `live` | `/dev/ar2p/pey-api-key` | the one test phone | $0.01 |
 | Prod | `cdk deploy -c stage=prod` (needs the `privacy*` context) | `live` | `/prod/ar2p/pey-api-key` | any | none in the client; platform pushes are fixed at $0.01 (`flows.py` `AMOUNT`) |
 

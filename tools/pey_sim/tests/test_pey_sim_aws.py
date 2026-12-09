@@ -18,11 +18,16 @@ from typing import Any
 import pytest
 
 from ar2p.webhooks import InMemoryDedupeStore, PnPaymentReceived, process_once, verify_and_parse
-from pey_sim.aws import DynamoStore, check_secret, consume, http_response
-from pey_sim.server import Config, Simulator
+from pey_sim.aws import (
+    DynamoStore,
+    TenantUnavailable,
+    check_secret,
+    consume,
+    http_response,
+    tenant_sims,
+)
 
 ENDPOINT = os.environ.get("DYNAMODB_ENDPOINT", "http://localhost:8000")
-AUTH = {"authorization": "Bearer sim-key-not-real"}
 
 
 @pytest.fixture(scope="module")
@@ -54,38 +59,46 @@ def table() -> Any:
     return t
 
 
+TOKEN = "sim-token-" + secrets.token_hex(8)  # generated per run, like the stage's secret
+
+
+class FakeSqs:
+    """Only `send_message`; the test plays SQS by handing the body back to `consume`."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    def send_message(self, **kw: Any) -> None:
+        self.sent.append(kw)
+
+
 class World:
-    def __init__(self, table: Any, hook_url: str, status: list[int]) -> None:
+    def __init__(self, table: Any, hook_url: str, status: list[int], store_secret: str | None = None) -> None:
         self.secret = "whsec_" + base64.b64encode(secrets.token_bytes(24)).decode()
-        self.scheduled: list[dict[str, Any]] = []
         self.status = status
-
-        def schedule(tenant: str) -> Any:
-            def s(txn_id: str, event_type: str, send_webhook: bool, delay: float) -> None:
-                body = {
-                    "tenant": tenant,
-                    "txnId": txn_id,
-                    "eventType": event_type,
-                    "sendWebhook": send_webhook,
-                }
-                self.scheduled.append({"body": json.dumps(body), "delay": delay})
-
-            return s
-
-        self.sims = {
-            t: Simulator(
-                Config(webhook_url=hook_url, webhook_secret=self.secret, pay_after=8),
-                DynamoStore(table, t),
-                schedule(t),
-            )
-            for t in ("platform", "store")
+        self.sqs = FakeSqs()
+        stored = {"arn:platform": self.secret, "arn:store": store_secret or self.secret, "arn:token": TOKEN}
+        self.env = {
+            "PEY_SIM_PLATFORM_HOOK_URL": hook_url,
+            "PEY_SIM_STORE_HOOK_URL": hook_url,
+            "PEY_SIM_PLATFORM_SECRET_ARN": "arn:platform",
+            "PEY_SIM_STORE_SECRET_ARN": "arn:store",
+            "PEY_SIM_TOKEN_SECRET_ARN": "arn:token",
+            "PEY_SIM_QUEUE_URL": "https://sqs.test/q",
         }
+        self.sims = tenant_sims(self.env, stored.__getitem__, table, self.sqs)
 
-    def call(self, method: str, path: str, body: Any = None, query: str = "") -> tuple[int, dict[str, Any]]:
+    @property
+    def scheduled(self) -> list[dict[str, Any]]:
+        return self.sqs.sent
+
+    def call(
+        self, method: str, path: str, body: Any = None, query: str = "", token: str = TOKEN
+    ) -> tuple[int, dict[str, Any]]:
         event = {
             "rawPath": path,
             "rawQueryString": query,
-            "headers": AUTH,
+            "headers": {"authorization": f"Bearer {token}"},
             "body": json.dumps(body) if body is not None else None,
             "isBase64Encoded": False,
             "requestContext": {"http": {"method": method}},
@@ -95,15 +108,14 @@ class World:
         return out["statusCode"], json.loads(out["body"])
 
     def push(self, tenant: str = "platform", suffix: str = "0001") -> str:
-        status, body = self.call(
-            "POST", f"/{tenant}/codi/pn", {"amount": 0.01, "phoneNumber": "000000" + suffix}
-        )
-        assert status == 200, body
-        return str(body["transactionId"])
+        body = {"amount": 0.01, "phoneNumber": "000000" + suffix}
+        status, out = self.call("POST", f"/{tenant}/codi/pn", body)
+        assert status == 200, out
+        return str(out["transactionId"])
 
     def release(self) -> dict[str, Any]:
         """What SQS hands the consumer once the delay is up."""
-        return {"Records": [{"messageId": "m1", "body": self.scheduled[-1]["body"]}]}
+        return {"Records": [{"messageId": "m1", "body": self.scheduled[-1]["MessageBody"]}]}
 
 
 @pytest.fixture
@@ -130,7 +142,7 @@ def world(table: Any) -> Iterator[tuple[World, "queue.Queue[tuple[bytes, dict[st
 def test_push_is_pending_until_the_delayed_message_pays_it_and_posts_a_signed_webhook(world: Any) -> None:
     w, inbox = world
     txn_id = w.push()
-    assert w.scheduled[-1]["delay"] == 8  # the demo's "approves after ~8 s"
+    assert w.scheduled[-1]["DelaySeconds"] == 8  # the demo's "approves after ~8 s"
     assert w.call("GET", f"/platform/transaction/{txn_id}")[1]["status"] == "PENDING"
 
     consume(w.sims, w.release())
@@ -181,7 +193,7 @@ def test_tenants_are_isolated_like_two_pey_keys(world: Any) -> None:
     listed = w.call("GET", "/store/transaction/api-key")[1]["items"]
     assert txn_id in [t["id"] for t in listed]
     assert txn_id not in [t["id"] for t in w.call("GET", "/platform/transaction/api-key")[1]["items"]]
-    assert w.call("GET", "/nobody/transaction/api-key")[0] == 404
+    assert w.call("GET", "/nobody/transaction/api-key")[0] == 503
 
 
 def test_never_paid_and_error_knobs_schedule_nothing(world: Any) -> None:
@@ -201,7 +213,7 @@ def test_slow_knob_stalls_only_the_first_request(world: Any, table: Any) -> None
     assert DynamoStore(table, "store").first_request(phone) is True
 
 
-def test_bearer_token_is_still_required(world: Any) -> None:
+def test_a_missing_bearer_is_refused(world: Any) -> None:
     w, _ = world
     event = {
         "rawPath": "/platform/codi/pn",
@@ -212,10 +224,46 @@ def test_bearer_token_is_still_required(world: Any) -> None:
     assert http_response(w.sims, event)["statusCode"] == 401
 
 
+@pytest.mark.parametrize("token", ["sim-key-not-real", "anything", TOKEN + "x"])
+def test_only_the_stage_token_gets_in(world: Any, token: str) -> None:
+    """The public fake key (it's in the repo) or any other bearer is refused: nobody else can make the
+    double sign a webhook (ADR 010)."""
+    w, _ = world
+    body = {"amount": 1, "phoneNumber": "0000000001"}
+    status, out = w.call("POST", "/platform/codi/pn", body, token=token)
+    assert status == 401 and out["error"]["type"] == "UNAUTHORIZED"
+    assert w.call("GET", "/platform/transaction/api-key", token=token)[0] == 401
+    assert w.scheduled == []
+
+
+def test_an_unseeded_store_secret_only_fails_the_store(table: Any, world: Any) -> None:
+    hook_world, inbox = world
+    w = World(
+        table, hook_world.env["PEY_SIM_PLATFORM_HOOK_URL"], [204], store_secret="Random-CfnValue-32chars"
+    )
+    status, out = w.call("POST", "/store/codi/pn", {"amount": 1, "phoneNumber": "0000000001"})
+    assert status == 503 and out["error"]["type"] == "SIMULATOR_NOT_CONFIGURED"
+    assert "seed it" in out["error"]["message"] and "Random" not in out["error"]["message"]
+
+    txn_id = w.push("platform")  # the platform demo still works end to end
+    consume(w.sims, w.release())
+    body, headers = inbox.get(timeout=3)
+    assert verify_and_parse(w.secret, body, headers).event.transactionId == txn_id
+
+
+def test_no_store_hook_url_means_no_store_tenant(table: Any, world: Any) -> None:
+    w = world[0]
+    env = {k: v for k, v in w.env.items() if k != "PEY_SIM_STORE_HOOK_URL"}
+    sims = tenant_sims(env, {"arn:platform": w.secret, "arn:token": TOKEN}.__getitem__, table, FakeSqs())
+    with pytest.raises(TenantUnavailable):
+        sims("store")
+    assert sims("platform") is sims("platform")
+
+
 @pytest.mark.parametrize(
     "value", ["", "not-a-secret", "whsec_!!!", "whsec_" + base64.b64encode(b"short").decode()]
 )
 def test_an_unseeded_secret_fails_without_showing_it(value: str) -> None:
-    with pytest.raises(RuntimeError, match="store webhook secret") as exc:
+    with pytest.raises(TenantUnavailable, match="store webhook secret") as exc:
         check_secret(value, "store")
     assert not value or value not in str(exc.value)

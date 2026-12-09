@@ -122,15 +122,23 @@ platform stack, so the demo survives a sleeping laptop.
 
 1. Deploy the platform with the double. The store hook URL is the one `sim_demo.py --store-hook-url` took:
    `scripts/deploy_clean.sh dev -c peySim=true -c peySimStoreHookUrl=https://<app>/pey/webhooks/<shopKey>`.
-   The outputs include `PeySimStoreUrl` and `PeySimStoreSecretArn`.
+   The outputs include `PeySimStoreUrl`, `PeySimStoreSecretArn` and `PeySimTokenSecretArn`. The platform side
+   already works at this point; only `/store/…` answers 503 until step 2.
 2. Seed the store tenant's secret once, with the store's `whsec_` typed at a hidden prompt (never echoed):
    `read -s "S?store whsec: "; printf %s "$S" | aws secretsmanager put-secret-value --secret-id <PeySimStoreSecretArn>
-   --secret-string file:///dev/stdin; unset S`. Until you seed it, the store's pushes get a 500 from the double.
-3. Deploy the checkout app with `-c pey_base_url=<PeySimStoreUrl>` and its usual context.
+   --secret-string file:///dev/stdin; unset S`. Until you seed it, the store's pushes get a 503
+   (`SIMULATOR_NOT_CONFIGURED`) from the double.
+3. Deploy the checkout app with `-c pey_base_url=<PeySimStoreUrl> -c peySimTokenSecretArn=<PeySimTokenSecretArn>`
+   and its usual context. Without the token ARN, every call to the double gets a 401: it refuses the public fake
+   key.
 4. Prove it: run `scripts/dev_agent_run.py` as in §5b step 3, then place one dev-store order and check that it's
    marked paid about 8 s later.
-5. Back to normal: redeploy both stacks without `peySim` / `pey_base_url`. This deletes the double, its table and
-   its secret.
+5. Back to normal, **in this order**:
+   1. Redeploy the platform without `peySim`. This deletes the double, its table, the store secret copy and the
+      token.
+   2. Then redeploy the checkout app without `pey_base_url` (or with `peyLive`).
+
+   Never put the checkout app on live Pey while the double still holds the store's `whsec_` (ADR 010).
 
 If a payment never lands, check the `PeySimDlq` alarm and the double's log group (`sim.webhook_failed`).
 

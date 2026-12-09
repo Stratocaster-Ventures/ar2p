@@ -339,7 +339,24 @@ def test_hosted_sim_wires_both_tenants_and_points_the_mandate_web_at_it() -> Non
     t.has_resource_properties("AWS::SQS::Queue", {"RedrivePolicy": {"maxReceiveCount": 5}})
     t.has_resource_properties("AWS::DynamoDB::Table", {"TimeToLiveSpecification": {"AttributeName": "ttl"}})
     t.has_resource_properties("AWS::CloudWatch::Alarm", {"MetricName": "ApproximateNumberOfMessagesVisible"})
-    assert {"PeySimStoreUrl", "PeySimStoreSecretArn"} <= set(t.find_outputs("*"))
+    assert {"PeySimStoreUrl", "PeySimStoreSecretArn", "PeySimTokenSecretArn"} <= set(t.find_outputs("*"))
+
+
+def test_hosted_sim_callers_share_a_generated_token_by_arn() -> None:
+    t = _sim_stack()
+    (fn,) = _sim_fns(t)
+    token = fn["Environment"]["Variables"]["PEY_SIM_TOKEN_SECRET_ARN"]
+    assert _fn(t, "MandateWeb")["Environment"]["Variables"]["PEY_SIM_TOKEN_SECRET_ARN"] == token
+    t.has_resource_properties(
+        "AWS::SecretsManager::Secret",
+        {"GenerateSecretString": {"ExcludePunctuation": True, "PasswordLength": 40}},
+    )
+    reads = [
+        st
+        for st in _statements(t, "MandateWeb")
+        if "secretsmanager:GetSecretValue" in _list(st["Action"]) and token in _list(st["Resource"])
+    ]
+    assert reads  # the mandate web may read the token it must send
 
 
 def test_hosted_sim_cannot_read_platform_tables_or_decrypt_outside_secrets_manager() -> None:

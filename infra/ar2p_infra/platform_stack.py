@@ -319,6 +319,8 @@ class PlatformStack(cdk.Stack):
         data_key.grant_encrypt_decrypt(fn)  # phones (encryption context = mandate id) and the two secrets
         pey_key.grant_read(fn)
         hook_secret.grant_read(fn)
+        if sim:
+            sim.token.grant_read(fn)  # its Pey bearer for the hosted double
 
         integration = integrations.HttpLambdaIntegration("MandateWebIntegration", fn)
         get_post = [apigw.HttpMethod.GET, apigw.HttpMethod.POST]
@@ -437,7 +439,12 @@ class PlatformStack(cdk.Stack):
         """`-c pey_base_url=https://…` or `-c peySim=true`: point a non-prod stage at a Pey double (ADR 009,
         010). The client then sends a fake key and allows only the simulator phone."""
         if sim:
-            return {"PEY_BASE_URL": f"{sim.base_url}/platform", "CODI_TEST_PHONE": SIM_PHONE}
+            url = f"{sim.base_url}/platform"
+            return {
+                "PEY_BASE_URL": url,
+                "CODI_TEST_PHONE": SIM_PHONE,
+                "PEY_SIM_TOKEN_SECRET_ARN": sim.token.secret_arn,
+            }
         url = str(self.node.try_get_context("pey_base_url") or "")
         if stage == "prod" or not url:
             return {}

@@ -15,7 +15,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from functools import cache
 from typing import Any
 
@@ -111,6 +111,10 @@ def sqs_schedule(sqs: Any, queue_url: str, tenant: str) -> Schedule:
     return schedule
 
 
+class TenantUnavailable(Exception):
+    """A tenant the stage didn't configure, or whose secret isn't seeded. Only that tenant fails."""
+
+
 def check_secret(secret: str, tenant: str) -> str:
     """A Standard Webhooks secret, or a clear error that never shows the value (an unseeded store secret)."""
     try:
@@ -118,27 +122,41 @@ def check_secret(secret: str, tenant: str) -> str:
     except binascii.Error:
         ok = False
     if not ok:
-        raise RuntimeError(f"the {tenant} webhook secret is not whsec_ + base64; seed it (runbook, ADR 010)")
+        raise TenantUnavailable(f"the {tenant} webhook secret is not whsec_ + base64; seed it (ADR 010)")
     return secret
 
 
-def http_response(sims: Mapping[str, Simulator], event: dict[str, Any]) -> dict[str, Any]:
-    """API Gateway HTTP API (payload 2.0) → `dispatch` under the tenant named by the first path segment."""
-    tenant, _, rest = event["rawPath"].lstrip("/").partition("/")
-    sim = sims.get(tenant)
-    if sim is None:
-        status, payload = 404, {"error": {"message": "Route not found", "type": "NOT_FOUND"}}
-    else:
-        target = "/" + rest + (f"?{event['rawQueryString']}" if event.get("rawQueryString") else "")
-        raw = event.get("body") or ""
-        body = base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode()
-        auth = (event.get("headers") or {}).get("authorization", "")
-        method = event["requestContext"]["http"]["method"]
-        status, payload, after = dispatch(sim, method, target, auth, body)
-        if after:
-            # shortcut: Lambda can't act after it responds, so knob 0007's two redeliveries land before the
-            # create response instead of after it. Still duplicates, still out of order with the client.
-            after()
+SimFor = Callable[[str], Simulator]  # raises TenantUnavailable
+
+
+def tenant_sims(env: Mapping[str, str], get_secret: Callable[[str], str], table: Any, sqs: Any) -> SimFor:
+    """Build each tenant on first use, independently: an unseeded store secret never takes `/platform` down.
+    A failed build isn't cached, so seeding the secret fixes the next request without a redeploy."""
+    built: dict[str, Simulator] = {}
+
+    def sim_for(tenant: str) -> Simulator:
+        if tenant in built:
+            return built[tenant]
+        hook = env.get(f"PEY_SIM_{tenant.upper()}_HOOK_URL")
+        if tenant not in TENANTS or not hook:  # no store hook URL: the stage has no store tenant
+            raise TenantUnavailable(f"no {tenant!r} tenant on this simulator")
+        config = Config(
+            webhook_url=hook,
+            webhook_secret=check_secret(
+                get_secret(env[f"PEY_SIM_{tenant.upper()}_SECRET_ARN"]).strip(), tenant
+            ),
+            pay_after=float(env.get("PEY_SIM_PAY_AFTER_SECONDS", "8")),
+            slow_seconds=float(env.get("PEY_SIM_SLOW_SECONDS", "15")),
+            access_token=get_secret(env["PEY_SIM_TOKEN_SECRET_ARN"]).strip(),
+        )
+        schedule = sqs_schedule(sqs, env["PEY_SIM_QUEUE_URL"], tenant)
+        built[tenant] = Simulator(config, DynamoStore(table, tenant), schedule)
+        return built[tenant]
+
+    return sim_for
+
+
+def _response(status: int, payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "statusCode": status,
         "headers": {"content-type": "application/json", "x-pey-simulator": "true"},
@@ -146,39 +164,50 @@ def http_response(sims: Mapping[str, Simulator], event: dict[str, Any]) -> dict[
     }
 
 
-def consume(sims: Mapping[str, Simulator], event: dict[str, Any]) -> None:
+def http_response(sim_for: SimFor, event: dict[str, Any]) -> dict[str, Any]:
+    """API Gateway HTTP API (payload 2.0) → `dispatch` under the tenant named by the first path segment."""
+    tenant, _, rest = event["rawPath"].lstrip("/").partition("/")
+    try:
+        sim = sim_for(tenant)
+    except TenantUnavailable as exc:
+        return _response(503, {"error": {"message": str(exc), "type": "SIMULATOR_NOT_CONFIGURED"}})
+    target = "/" + rest + (f"?{event['rawQueryString']}" if event.get("rawQueryString") else "")
+    raw = event.get("body") or ""
+    body = base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode()
+    auth = (event.get("headers") or {}).get("authorization", "")
+    status, payload, after = dispatch(sim, event["requestContext"]["http"]["method"], target, auth, body)
+    if after:
+        # shortcut: Lambda can't act after it responds, so knob 0007's two redeliveries land before the
+        # create response instead of after it. Still duplicates, still out of order with the client.
+        after()
+    return _response(status, payload)
+
+
+def consume(sim_for: SimFor, event: dict[str, Any]) -> None:
     """SQS batch (size 1): pay, deliver, raise if the webhook didn't land so SQS retries."""
     for record in event["Records"]:
         msg = json.loads(record["body"])
-        if not sims[msg["tenant"]].pay(msg["txnId"], msg["eventType"], send_webhook=msg["sendWebhook"]):
+        if not sim_for(msg["tenant"]).pay(msg["txnId"], msg["eventType"], send_webhook=msg["sendWebhook"]):
             raise RuntimeError(f"webhook for {msg['txnId']} not delivered; SQS will retry")
 
 
 @cache
-def _sims() -> dict[str, Simulator]:  # pragma: no cover - AWS wiring; the parts above are tested
+def _sim_for() -> SimFor:  # pragma: no cover - boto3 wiring; tenant_sims is tested
     import boto3  # type: ignore[import-untyped]
 
+    secrets = boto3.client("secretsmanager")
     table = boto3.resource("dynamodb").Table(os.environ["PEY_SIM_TABLE"])
-    sqs, secrets = boto3.client("sqs"), boto3.client("secretsmanager")
-    sims = {}
-    for tenant in TENANTS:
-        arn = os.environ[f"PEY_SIM_{tenant.upper()}_SECRET_ARN"]
-        secret = check_secret(secrets.get_secret_value(SecretId=arn)["SecretString"].strip(), tenant)
-        config = Config(
-            webhook_url=os.environ.get(f"PEY_SIM_{tenant.upper()}_HOOK_URL") or None,
-            webhook_secret=secret,
-            pay_after=float(os.environ.get("PEY_SIM_PAY_AFTER_SECONDS", "8")),
-            slow_seconds=float(os.environ.get("PEY_SIM_SLOW_SECONDS", "15")),
-        )
-        schedule = sqs_schedule(sqs, os.environ["PEY_SIM_QUEUE_URL"], tenant)
-        sims[tenant] = Simulator(config, DynamoStore(table, tenant), schedule)
-    return sims
+
+    def get_secret(arn: str) -> str:
+        return str(secrets.get_secret_value(SecretId=arn)["SecretString"])
+
+    return tenant_sims(os.environ, get_secret, table, boto3.client("sqs"))
 
 
 def handler(event: dict[str, Any], _context: Any) -> dict[str, Any] | None:  # pragma: no cover
     if os.environ.get("STAGE") == "prod":  # synth refuses this too; a double must never serve prod
         raise RuntimeError("the Pey simulator never runs on prod")
     if "Records" in event:
-        consume(_sims(), event)
+        consume(_sim_for(), event)
         return None
-    return http_response(_sims(), event)
+    return http_response(_sim_for(), event)

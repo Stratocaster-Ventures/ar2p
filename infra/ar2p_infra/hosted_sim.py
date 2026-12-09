@@ -64,6 +64,17 @@ class HostedPeySim(Construct):
             description="Pey simulator only: copy of the dev store's whsec_ (seed by hand; runbook)",
             removal_policy=destroy,
         )
+        # The bearer every caller must send (ADR 010): the public fake key would let anyone get webhooks
+        # signed with the store's real secret. The mandate web and the checkout app read it from here.
+        self.token = secretsmanager.Secret(
+            self,
+            "AccessToken",
+            description="Pey simulator only: bearer token its callers send instead of a Pey key",
+            generate_secret_string=secretsmanager.SecretStringGenerator(
+                exclude_punctuation=True, password_length=40
+            ),
+            removal_policy=destroy,
+        )
         fn = lambda_.Function(
             self,
             "Function",
@@ -81,6 +92,7 @@ class HostedPeySim(Construct):
                 "PEY_SIM_PLATFORM_HOOK_URL": platform_hook_url,
                 "PEY_SIM_PLATFORM_SECRET_ARN": platform_secret.secret_arn,
                 "PEY_SIM_STORE_SECRET_ARN": store_secret.secret_arn,
+                "PEY_SIM_TOKEN_SECRET_ARN": self.token.secret_arn,
                 **({"PEY_SIM_STORE_HOOK_URL": store_hook_url} if store_hook_url else {}),
             },
             log_group=logs.LogGroup(
@@ -91,6 +103,7 @@ class HostedPeySim(Construct):
         payments.grant_send_messages(fn)
         platform_secret.grant_read(fn)
         store_secret.grant_read(fn)
+        self.token.grant_read(fn)
         fn.add_event_source(sources.SqsEventSource(payments, batch_size=1))
 
         api = apigw.HttpApi(self, "Api", create_default_stage=False)
@@ -112,6 +125,7 @@ class HostedPeySim(Construct):
         cdk.CfnOutput(stack, "PeySimPlatformUrl", value=f"{self.base_url}/platform")
         cdk.CfnOutput(stack, "PeySimStoreUrl", value=f"{self.base_url}/store")
         cdk.CfnOutput(stack, "PeySimStoreSecretArn", value=store_secret.secret_arn)
+        cdk.CfnOutput(stack, "PeySimTokenSecretArn", value=self.token.secret_arn)
 
 
 def hosted_sim_from_context(
