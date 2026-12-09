@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ar2p": {
+      "type": "http",
+      "url": "https://PLATFORM_HOST/mcp"
+    }
+  }
+}

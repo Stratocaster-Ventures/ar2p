@@ -1,5 +1,7 @@
 # AR2P: Agent Request-to-Pay
 
+[![CI](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml)
+
 Let AI assistants buy for you, paid with a CoDi request you approve in your own bank app, inside a spending mandate
 the assistant can't exceed.
 
