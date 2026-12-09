@@ -5,15 +5,19 @@ import json
 import logging
 import secrets
 import sys
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
+from ar2p_mandate_web.rules import TZ
 from ar2p_mcp.deps import LIBRARY_LOGGERS, JsonFormatter
 
 HERE = Path(__file__).resolve().parent
@@ -25,8 +29,8 @@ CSP = "; ".join(
     [
         "default-src 'none'",
         "script-src 'self'",
-        "style-src 'self' https://fonts.googleapis.com",
-        "font-src https://fonts.gstatic.com",
+        "style-src 'self'",
+        "font-src 'self'",
         "img-src 'self' data:",
         "connect-src 'self'",
         "form-action 'self'",
@@ -46,9 +50,27 @@ HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def mxn(pesos: str | int | Decimal) -> str:
+    """Pesos as shown to people: 1000 → "$1,000.00 MXN"."""
+    return f"${Decimal(str(pesos)):,.2f} MXN"
+
+
+def fecha(value: date | str) -> str:
+    """A day as "7 ene 2027"; a datetime as "7 ene 2027, 18:00" in Mexico City time (naive means UTC)."""
+    v = (datetime if "T" in value else date).fromisoformat(value) if isinstance(value, str) else value
+    if isinstance(v, datetime):
+        v = (v if v.tzinfo else v.replace(tzinfo=UTC)).astimezone(ZoneInfo(TZ))
+    day = f"{v.day} {MESES[v.month - 1]} {v.year}"
+    return f"{day}, {v:%H:%M}" if isinstance(v, datetime) else day
+
+
 templates = Environment(
     loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape(["html"]), auto_reload=False
 )
+templates.filters |= {"mxn": mxn, "fecha": fecha}
 
 
 class SecurityHeaders(BaseHTTPMiddleware):

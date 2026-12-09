@@ -163,9 +163,9 @@ MIME type by `apps.add_html_resource(...)`.
 | Resource | Bound to tools | Shows |
 |----------|----------------|-------|
 | `ui://ar2p/cart.html` | `create_checkout`, `update_checkout` | Store name, items with images, total, and a "Pagar con CoDi" hint (the user still tells the agent to pay) |
-| `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | "Revisa tu celular" with a phone icon, beneficiary and amount, a countdown to `expires_at`, then **Pagado ✓ Pedido #1042** or **Venció** with a resend hint |
+| `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | The amount as the headline, the store and a countdown to `expires_at` below it, "Revisa tu celular" with a hairline phone icon, then **Pedido #1042** with one square "Pagado" status and a check, or **Venció** with a resend hint |
 
-**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~10 KB, registered by `widgets.apps()`
+**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~15 KB, styled with the tokens in `services/mandate_web/README.md`, registered by `widgets.apps()`
 as an `Apps` extension; `_meta.ui.resourceUri` on `pay_with_codi`, `resend_codi_request`, `get_checkout_status`).
 Wire protocol checked against `@modelcontextprotocol/ext-apps` 2.0.4 (Dec 7): JSON-RPC 2.0 over `postMessage`;
 `ui/initialize` `{appInfo, appCapabilities, protocolVersion: "2026-01-26"}` → `ui/notifications/initialized`; the

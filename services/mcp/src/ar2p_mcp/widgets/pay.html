@@ -7,59 +7,65 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: var(--color-background-primary, light-dark(#ffffff, #171717));
-    --fg: var(--color-text-primary, light-dark(#111111, #f2f2f2));
-    --muted: var(--color-text-secondary, light-dark(#5f6368, #a1a1a1));
-    --line: var(--color-border-primary, light-dark(#e6e6e6, #2e2e2e));
-    --ok: light-dark(#0f7b3f, #4ade80);
-    --warn: light-dark(#a15c00, #fbbf24);
-    --bad: light-dark(#b42318, #f87171);
-    --accent: light-dark(#1d4ed8, #93c5fd);
-    --font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    --bg: var(--color-background-primary, light-dark(#f3f0ea, #12151c));
+    --fg: var(--color-text-primary, light-dark(#111111, #e9e6df));
+    --muted: var(--color-text-secondary, light-dark(#5b5f66, #a3a7ad));
+    --line: var(--color-border-primary, light-dark(#d9d4ca, #2c313a));
+    --accent: light-dark(#3f5a78, #9db4cc);  /* slate blue for text and links (AA on paper) */
+    --wait: #5e7c9b; --ok: #2f7d4f; --warn: #c2611f; --bad: #b3261e;  /* status bullets */
+    --font: var(--font-sans, "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: transparent; color: var(--fg); font: 15px/1.45 var(--font); }
-  .card { border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; background: var(--bg); }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600;
-          padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; }
-  .pill.wait { color: var(--accent); } .pill.ok { color: var(--ok); }
-  .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-  .wait .dot { animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .25; } }
-  @media (prefers-reduced-motion: reduce) { .wait .dot, .wait .phone .notif { animation: none; } }
-  h1 { font-size: 21px; line-height: 1.2; margin: 12px 0 4px; font-weight: 650; letter-spacing: -.01em; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px 16px; background: var(--bg); }
+  .big { margin-top: 14px; white-space: nowrap; font-size: clamp(26px, 9vw, 36px); line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .meta { margin-top: 6px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12.5px; font-weight: 600;
+          padding: 4px 9px; border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; background: var(--wait); }
+  .ok .dot { background: var(--ok); } .warn .dot { background: var(--warn); } .bad .dot { background: var(--bad); }
+  .wait .dot, .wait .notif { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .wait .dot, .wait .notif { animation: none; } }
+  h1 { font-size: 19px; line-height: 1.2; margin: 18px 0 4px; font-weight: 700; letter-spacing: -.03em; }
   p { margin: 0; color: var(--muted); }
-  .row { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
-  .phone { flex: none; width: 44px; height: 72px; border-radius: 10px; border: 2px solid var(--fg); position: relative; }
-  .phone::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 12px; height: 3px;
-                  margin-left: -6px; border-radius: 2px; background: var(--fg); }
-  .phone .notif { position: absolute; left: 4px; right: 4px; top: 10px; height: 16px; border-radius: 4px;
-                  background: var(--accent); opacity: .85; }
-  .wait .phone .notif { animation: pulse 1.4s ease-in-out infinite; }
+  .row { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .row svg { flex: none; display: block; }
+  .phone { color: var(--fg); } .notif { fill: var(--wait); }
+  .check rect { fill: var(--ok); } .check path { stroke: #fff; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
   dt { color: var(--muted); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-  .foot { margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px;
+          font-size: 13px; color: var(--muted); }
+  .mark { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 11.5px; font-weight: 700;
+          letter-spacing: -.02em; color: var(--fg); }
+  .mark::before { content: ""; width: 6px; height: 6px; background: var(--fg); }
   a { color: var(--accent); }
-  .check { width: 44px; height: 44px; border-radius: 50%; background: var(--ok); color: var(--bg);
-           display: grid; place-items: center; font-size: 26px; font-weight: 800; flex: none; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="card" id="card">
+  <span class="pill wait" id="pill"><span class="dot" aria-hidden="true"></span><span id="pill-text">Preparando</span></span>
+  <div class="big" id="amount" hidden></div>
+  <div class="meta" id="meta" hidden><span id="store"></span><span id="left-k"> · vence en </span><span id="left" role="timer" aria-live="off">—</span></div>
   <div role="status" aria-live="polite">
-    <span class="pill wait" id="pill"><span class="dot"></span><span id="pill-text">Preparando</span></span>
     <h1 id="title">Un momento…</h1>
+    <p id="sub"></p>
   </div>
-  <p id="sub"></p>
   <div class="row" id="body" hidden>
-    <div class="phone" id="phone" aria-hidden="true"><div class="notif"></div></div>
-    <div class="check" id="check" aria-hidden="true" hidden>✓</div>
+    <svg class="phone" id="phone" width="36" height="58" viewBox="0 0 36 58" fill="none" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="35" height="57" rx="6" stroke="currentColor"/>
+      <path d="M14 52.5h8" stroke="currentColor" stroke-linecap="round"/>
+      <rect class="notif" x="5" y="8" width="26" height="9" rx="2"/>
+      <path d="M5 22.5h18M5 26.5h12" stroke="currentColor" stroke-opacity=".35"/>
+    </svg>
+    <svg class="check" id="check" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true" hidden>
+      <rect width="36" height="36" rx="6"/><path d="M10.5 18.5l5 5 10-11" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
     <dl id="facts"></dl>
   </div>
-  <div class="foot" id="foot"></div>
+  <div class="foot"><span id="foot"></span><span class="mark">AR2P</span></div>
 </div>
 <script>
 (() => {
@@ -91,6 +97,8 @@
     MERCHANT_UNAVAILABLE: "La tienda no respondió. Intenta de nuevo en un momento.",
   };
   const $ = (id) => document.getElementById(id);
+  const show = (id, on) => { const el = $(id); if (el) el.toggleAttribute("hidden", !on); };  // works on <svg> too
+  const dropTimer = () => { for (const id of ["left", "left-k"]) { const el = $(id); if (el) el.remove(); } };
   let nextId = 1, checkoutId = null, expiresAt = null, startedAt = Date.now();
   let canPoll = true, isPayTool = false, pollTimer = null, ticking = null, done = false, errors = 0;
   const pending = new Map();
@@ -162,39 +170,37 @@
       const a = sc.action;
       state("wait", "Esperando tu aprobación", "Revisa tu celular",
         "Abre la app de tu banco y aprueba el cobro CoDi. Nadie mueve tu dinero sin tu aprobación.");
-      $("body").hidden = false; $("phone").hidden = false; $("check").hidden = true;
+      show("body", true); show("phone", true); show("check", false);
       if (a) {
         facts.replaceChildren();
-        fact(facts, "Monto", a.amount && a.amount.display);
-        fact(facts, "Para", a.beneficiary_name);
+        $("amount").textContent = (a.amount && a.amount.display) || ""; show("amount", !!$("amount").textContent);
+        $("store").textContent = a.beneficiary_name || "Tienda"; show("meta", true);
         fact(facts, "Celular", a.phone_last4 ? "•••• " + a.phone_last4 : null);
-        fact(facts, "Vence en", "—", "left");
         expiresAt = Date.parse(a.expires_at) || expiresAt;
       } else if (sc.seconds_left != null) {
-        expiresAt = Date.now() + sc.seconds_left * 1000;
+        expiresAt = Date.now() + sc.seconds_left * 1000; show("meta", true);
       }
       tick(); if (fromHost && isPayTool) schedulePoll();
     } else if (sc.status === "paid") {
       finish();
-      state("ok", "Pagado", sc.order && sc.order.name ? "Pagado ✓ Pedido " + sc.order.name : "Pagado ✓",
+      state("ok", "Pagado", sc.order && sc.order.name ? "Pedido " + sc.order.name : "Pago recibido",
         "Tu banco confirmó el pago CoDi. La tienda ya tiene tu pedido.");
-      $("body").hidden = false; $("phone").hidden = true; $("check").hidden = false;
-      for (const id of ["left", "left-k"]) { const el = $(id); if (el) el.remove(); }
+      show("body", true); show("phone", false); show("check", true); dropTimer();
       if (sc.order && sc.order.url) link(sc.order.url, "Ver pedido");
     } else if (sc.status === "expired") {
       finish();
       state("warn", "Venció", "La solicitud venció", "No se cobró nada. Pídele al asistente que la reenvíe.");
-      $("phone").hidden = true;
+      show("body", false); dropTimer();
     } else if (sc.status === "refused") {
       finish();
       state("bad", "No se envió", "No se pidió el pago", spanish(sc, "Tus reglas de gasto no lo permiten."));
-      $("body").hidden = true;
+      show("body", false); show("meta", false);
       if (sc.add_store_url) link(sc.add_store_url, "Agregar esta tienda a tus reglas");
       else if (sc.rules_url) link(sc.rules_url, "Ver mis reglas de gasto");
     } else if (sc.status === "failed" || sc.status === "canceled" || (fromHost && result.isError)) {
       finish();
       state("bad", "Falló", "No se pudo completar", spanish(sc, "No se cobró nada."));
-      $("body").hidden = true;
+      show("body", false); show("meta", false);
     }
     resize();
   }
