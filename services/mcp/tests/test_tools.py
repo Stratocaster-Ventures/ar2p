@@ -240,4 +240,31 @@ async def test_variant_ids_may_be_shopify_gids_but_not_carry_url_syntax(
                 "shipping_address": ADDRESS,
             },
         )
-        assert r.is_error and "validation error" in str(r.content), bad
+        assert r.is_error and sc(r)["reason"] == "INVALID_ARGUMENT", bad
+
+
+@pytest.mark.parametrize(
+    ("args", "field"),
+    [
+        ({"phone_number": "0000000009"}, "phone_number"),
+        ({"amount": 424242}, "amount"),
+        ({"items": [{"variant_id": "var_taza", "quantity": 50}]}, "items.0.quantity"),
+        ({"items": [{"variant_id": "var_taza", "quantity": "muchas"}]}, "items.0.quantity"),
+    ],
+)
+async def test_invalid_arguments_get_the_error_shape(world: World, args: dict[str, Any], field: str) -> None:
+    secret = world.code  # a valid-looking mandate code must never be echoed back
+    base = {
+        "store_id": HANDLER_ID,
+        "items": [{"variant_id": "var_taza", "quantity": 1}],
+        "shipping_address": ADDRESS,
+        "email": f"{secret}@x.mx",
+    }
+    r = await world.call("create_checkout", base | args)
+    out = sc(r)
+    assert r.is_error and out["reason"] == "INVALID_ARGUMENT"
+    assert field in out["message"]
+    text = str(r.content) + str(out)
+    assert "pydantic" not in text and secret not in text
+    for v in ("0000000009", "424242", "muchas"):
+        assert v not in text

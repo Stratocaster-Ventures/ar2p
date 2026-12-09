@@ -103,7 +103,8 @@ async def test_injected_phone_or_amount_argument_is_rejected(world: World) -> No
     cid = await world.cart()
     for extra in ({"phone": "0000000009"}, {"amount": 100}, {"phone_number": "0000000009"}):
         r = await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": world.code, **extra})
-        assert r.is_error
+        assert r.is_error and sc(r)["reason"] == "INVALID_ARGUMENT"
+        assert world.code not in str(r.content) + str(sc(r))
     assert world.pusher.pushes == [] and world.merchant.complete_calls == 0
 
 
