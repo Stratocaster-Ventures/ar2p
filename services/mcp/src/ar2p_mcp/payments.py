@@ -79,8 +79,10 @@ def _action_out(cfg: dict[str, Any]) -> ActionOut:
 
 
 def _seconds_left(action: dict[str, Any] | None, now: datetime) -> int | None:
+    if action is None:
+        return None
     try:
-        return max(0, int((datetime.fromisoformat(str(action["expires_at"])) - now).total_seconds()))  # type: ignore[index]
+        return max(0, int((datetime.fromisoformat(str(action["expires_at"])) - now).total_seconds()))
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -124,7 +126,8 @@ class Payments:
         co = self._get(store, rec.checkout_id)
         self.s._check_codi(store, co)
         handler = co.codi_handler()
-        assert handler is not None  # _check_codi
+        if handler is None:  # _check_codi already refused this; kept explicit so -O can't drop it
+            raise ToolFail("STORE_NO_CODI", "This checkout does not offer CoDi from the registered store.")
         binding = handler.config.get("checkout_binding") or {}
         if co.id != rec.checkout_id or (binding and binding.get("id") != rec.checkout_id):
             raise ToolFail("MERCHANT_ERROR", "The store returned a different checkout.")
@@ -161,13 +164,14 @@ class Payments:
             return self._refused(rec.checkout_id, Reason.RATE_LIMITED, m, store, now)
 
         attempt = rec.attempt + 1
+        spend_id = f"{rec.checkout_id}#{attempt}"
         claim = self.d.checkouts.save(
             rec.model_copy(
                 update={
                     "state": PayState.PAYING,
                     "mandate_id": m.id,
                     "attempt": attempt,
-                    "spend_id": f"{rec.checkout_id}#{attempt}",
+                    "spend_id": spend_id,
                     "idem_key": str(uuid.uuid4()),
                     "amount": total,
                     "action": None,
@@ -177,20 +181,19 @@ class Payments:
         )
         if claim is None:  # a concurrent call claimed it first
             return self._replay(self.s.record(rec.checkout_id))
-        assert claim.spend_id is not None
         expires = (
             now
             + timedelta(seconds=int(handler.config.get("request_expiration_seconds", 600)))
             + RESERVE_GRACE
         )
         try:
-            reserved = self.d.spends.reserve(m, claim.spend_id, handler.id, total, now, expires)
+            reserved = self.d.spends.reserve(m, spend_id, handler.id, total, now, expires)
         except Exception:
             logger.exception(
                 "reserve failed", extra={"event": "pay.reserve_error", "checkout": rec.checkout_id}
             )
             try:  # the write may have landed before the error; don't leave it holding the cap
-                self.d.spends.release(m.id, claim.spend_id)
+                self.d.spends.release(m.id, spend_id)
             except Exception:
                 logger.warning("release after reserve error failed", extra={"event": "spend.release_refused"})
             self.d.checkouts.save(claim.model_copy(update={"state": rec.state}))
@@ -212,8 +215,9 @@ class Payments:
         co: Checkout,
         now: datetime,
     ) -> PayResult:
-        assert claim.amount is not None and claim.idem_key is not None
         try:
+            if claim.amount is None or claim.idem_key is None:
+                raise ValueError("claimed checkout has no amount or idempotency key")
             phone = normalize_phone(self.d.phones.decrypt(m.id, mrec.phone_enc))  # the only phone source
             if not hmac.compare_digest(phone_binding(m.id, phone), m.payer.phone_binding):
                 raise ValueError("stored phone does not match the mandate's phone_binding")

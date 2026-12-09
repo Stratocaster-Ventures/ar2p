@@ -351,3 +351,18 @@ async def test_a_merchant_order_link_that_is_not_https_never_reaches_the_user(
     world.pusher.pay("txn_1")
     s = sc(await world.call("get_checkout_status", {"checkout_id": cid}))
     assert s["status"] == "paid" and s["order"].get("url") is None
+
+
+async def test_failure_preparing_the_request_is_a_structured_error_not_a_crash(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: Any) -> str:
+        raise RuntimeError("kms unavailable")
+
+    monkeypatch.setattr(world.deps.phones, "decrypt", broken)
+    cid = await world.cart()
+    r = await pay(world, cid)
+    assert r.is_error and sc(r)["reason"] == "INTERNAL"
+    assert world.merchant.complete_calls == 0 and world.pusher.pushes == []
+    assert [e.state for e in world.deps.spends.entries(world.mandate_id)] == [SpendState.RELEASED]
+    assert world.deps.checkouts.get(cid).state is PayState.FAILED  # type: ignore[union-attr]
