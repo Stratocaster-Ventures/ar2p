@@ -87,10 +87,17 @@ Table `Spends` (PK `mandateId`, SK `sk`):
   - `GET /m/privacidad`: the aviso de privacidad (Reglas §16, LFPDPPP), linked from every page's footer and from the MCP
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
-  - `GET /`: the landing page judges and shoppers open first: a one-line pitch, the "Crea tus reglas" link to
-    `/m/new`, how it works, why it's safe, the MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) with a
-    Copiar button (the URL is selectable text without JS), and a "Demo: pagos simulados" note only when `pey-mode`
-    is `double`. Screenshots: `docs/features/img/landing/`.
+  - `GET /`: the landing page judges and shoppers open first, with its own layout (not `base.html`): a hero with a
+    3D carousel of the five moments of one purchase (search, rules, CoDi request, paid, injected prompt refused),
+    "Crea tus reglas" → `/m/new` in the nav, hero and closing banner, then Cómo funciona, the mandate vs an injected
+    prompt, Para tiendas, and Abierto with the MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a
+    Copiar button (the URL is selectable text without JS). Examples use the demo store's real product ($649.00) and
+    masked phones only. When `pey-mode` is `double` every paid example says "Simulado · sin dinero real" and the proof
+    strip and footer say "Demo: pagos simulados"; otherwise paid examples say "Ejemplo". CSS and JS are
+    `static/landing.css` and `static/landing.js` (the CSP allows no inline style or script); fonts are self-hosted
+    (Space Grotesk for display, Geist, Geist Mono; OFL). The carousel works by keyboard (arrows while focused),
+    pauses on hover and focus, and doesn't auto-advance under reduced motion. Screenshots:
+    `docs/features/img/landing/`.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated
@@ -203,7 +210,7 @@ through the edit form is a widening like any other; the store-request flow (§4)
   phone in logs), `test_web_edit_store.py` (narrow, every widening kind refused without the bank, stale edit, wrong
   code lock, revoke, store approve/decline/late payment/expiry/retries, two approvals landing), `test_web_dynamo.py`
   (repos on memory and DynamoDB Local; the MCP reader reads what the web writes), `test_web_landing.py` (`/`: CTA,
-  MCP URL from config, demo note only against a Pey double). E2E: `scripts/mandate_web_e2e.py`.
+  MCP URL from config, demo labels only against a Pey double, no inline style or script for the CSP). E2E: `scripts/mandate_web_e2e.py`.
 - Store approval (planned list, now covered as above): create twice → one request; 4th request in a day → `RATE_LIMITED`; unknown store →
   `STORE_UNKNOWN`; paid webhook delivered twice → one allowlist entry and one `version` bump; decline then late
   payment → not added; two approvals racing on one mandate → both stores present; no Pey call on any refusal.

@@ -13,6 +13,12 @@ Feature docs keep only a one-word Status; the PR history lives here.
   tenants `/platform` and `/store`. Synth refuses it on prod and with live Pey
   ([ADR 010](docs/adr/010-host-the-pey-double-on-lambda.md)).
 
+### Changed
+
+- Landing page at `/` redesigned: hero carousel of one purchase, the mandate vs an injected prompt, Para tiendas,
+  Abierto; own layout with `static/landing.css` and `static/landing.js` under the same strict CSP; self-hosted Space
+  Grotesk; paid examples labelled "Simulado · sin dinero real" on simulator stages and "Ejemplo" elsewhere.
+
 ### Fixed
 
 - Invalid MCP tool arguments (an injected `phone_number`, `quantity` over 10, a wrong type) return the structured
