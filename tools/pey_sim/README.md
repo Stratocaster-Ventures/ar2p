@@ -42,6 +42,14 @@ own `UNAUTHORIZED` error envelope (real Pey answers from an API Gateway authoriz
 
 State is in memory and resets on restart.
 
+## Hosted on Lambda (non-prod stages, ADR 010)
+
+`pey_sim.aws.handler` serves the same routes under `/platform/…` and `/store/…` (one tenant per Pey key). It keeps
+state in DynamoDB and pays through an SQS message delayed `PEY_SIM_PAY_AFTER_SECONDS` (8). A delivery that fails
+(network error or 5xx) raises, so SQS retries with the same `webhook-id`. Deploy it with `-c peySim=true` on the
+platform stack (`docs/reference/testing.md` §5c). On Lambda, knob `0007` sends its redeliveries before the create
+response, not after it.
+
 ## Knobs (last 4 digits of `phoneNumber`; for `/codi/qr`, of `numRef`, since a QR has no phone)
 
 | Suffix | Behaviour |

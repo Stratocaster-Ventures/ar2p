@@ -79,7 +79,7 @@ class World:
         return self.deps.flows
 
     def pushes(self) -> list[dict[str, Any]]:
-        return sorted(self.sim.transactions.values(), key=lambda t: t["seq"])
+        return self.sim.store.newest_first()[::-1]
 
     def form(self, path: str) -> dict[str, str]:
         html = self.client.get(path).text
@@ -102,8 +102,7 @@ class World:
     def pay(self, txn_id: str, webhook: bool = True) -> httpx.Response | None:
         """The payer approves in the bank app: the simulator marks it paid and (optionally) the signed
         webhook is delivered to our endpoint, exactly as the simulator would send it."""
-        txn = self.sim.transactions[txn_id]
-        self.sim._mark_paid(txn)
+        txn = self.sim.store.mark_paid(txn_id)
         if not webhook:
             return None
         return self.deliver(self.sim._event(txn, "codi.pn.payment_received"), "msg_" + txn_id)

@@ -9,6 +9,9 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 - Landing page at `/` (was a redirect to `/m/new`), with the MCP server URL (`MCP_URL` or derived from
   `PLATFORM_HOST`) and a demo note on simulator stages; API Gateway routes `GET /` to the mandate web.
+- `-c peySim=true` hosts the Pey simulator on Lambda on a non-prod stage: DynamoDB state, SQS-delayed approval,
+  tenants `/platform` and `/store`. Synth refuses it on prod and with live Pey
+  ([ADR 010](docs/adr/010-host-the-pey-double-on-lambda.md)).
 
 ## 2026-12-08
 

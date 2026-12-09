@@ -58,6 +58,9 @@ every response and webhook with `X-Pey-Simulator: true`. Run it with `make sim` 
 For a recorded demo on the deployed dev stage, `scripts/sim_demo.py` runs two of them behind cloudflared quick
 tunnels, signing with the stage's real webhook secrets so the deployed endpoints verify them unchanged; the
 Lambdas send them a fake key ([ADR 009](../adr/009-pey-double-on-a-deployed-stage.md), `reference/testing.md` §5b).
+`-c peySim=true` hosts the same simulator on Lambda instead, so dev works without a laptop. Its "pays after 8 s"
+is an SQS delay, and a redelivered approval repeats the same `webhook-id` ([ADR 010](../adr/010-host-the-pey-double-on-lambda.md),
+§5c).
 
 - Routes: `POST /codi/pn`, `POST /codi/qr`, `GET /transaction/{id}`, `GET /transaction/api-key`, `GET /healthz`, with
   the spec's shapes and validation. Without `Authorization: Bearer …` it answers 401 with its own `UNAUTHORIZED`

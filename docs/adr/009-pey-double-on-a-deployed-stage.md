@@ -1,6 +1,6 @@
 # 009: A deployed non-prod stage may point at a Pey double
 
-Status: accepted (Dec 4, 2026)
+Status: accepted (Dec 4, 2026); amended by [ADR 010](010-host-the-pey-double-on-lambda.md) (the double runs on Lambda)
 
 ## Context
 

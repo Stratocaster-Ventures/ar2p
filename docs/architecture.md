@@ -191,7 +191,7 @@ sequenceDiagram
 | Stage | Purpose | Pey |
 |-------|---------|-----|
 | `local` | unit + contract tests, Pey simulator, DynamoDB Local | mock only |
-| `dev` | deployed CDK stack | off by default (`NoPey`: every push fails closed). `-c peyLive=true -c codiTestPhone=…`: live, $0.01 and that phone only ([ADR 008](adr/008-live-pey-outside-prod-only-by-opt-in.md)). `-c pey_base_url=https://…`: the simulator behind a tunnel, fake key, phone `0000000001` only ([ADR 009](adr/009-pey-double-on-a-deployed-stage.md)) |
+| `dev` | deployed CDK stack | off by default (`NoPey`: every push fails closed). `-c peyLive=true -c codiTestPhone=…`: live, $0.01 and that phone only ([ADR 008](adr/008-live-pey-outside-prod-only-by-opt-in.md)). `-c pey_base_url=https://…`: the simulator behind a tunnel, fake key, phone `0000000001` only ([ADR 009](adr/009-pey-double-on-a-deployed-stage.md)). `-c peySim=true`: the same simulator hosted in the stack (`HostedPeySim`: its own HTTP API, Lambda, SQS delay queue + DLQ, TTL table; tenants `/platform` and `/store`), never on prod ([ADR 010](adr/010-host-the-pey-double-on-lambda.md)) |
 | `prod` | public platform | live |
 
 - One AWS account, region `us-east-2` (Q-REGION, decided Dec 1), CLI profile `ar2p`. AWS budget alarm.
@@ -212,7 +212,8 @@ sequenceDiagram
   error); Lambda errors (crashes, timeouts) > 0 in 5 min on the MCP server (`McpServerErrors`) and the mandate web
   (`MandateWebErrors`);
   metric filters on the mandate web's JSON logs: `push.needs_attention` > 0 (`PushNeedsAttention`) and
-  `webhook.rejected` > 5 in 5 min (`WebhookRejected`, namespace `AR2P/{stage}`).
+  `webhook.rejected` > 5 in 5 min (`WebhookRejected`, namespace `AR2P/{stage}`). With `peySim`, the double's
+  DLQ holding any message (`PeySimDlq`): a simulated payment whose webhook never landed.
 - Throttling: stage default 10 rps / burst 20; `POST /webhooks/pey/platform` has its own route setting (20 / 40):
   an explicit, higher limit for Pey's deliveries.
 - Not built yet ([Roadmap](../README.md#roadmap)): Lambda Powertools metrics and tracing (`PayRequested`, `PayRefused{reason}`, `PayCompleted`,

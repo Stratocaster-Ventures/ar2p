@@ -115,6 +115,25 @@ No money moves: the Lambdas send the simulator a fake key and may only charge `0
 4. Record. Every frame that shows a payment says it was simulated.
 5. Back to normal: Ctrl-C the script, then redeploy both stacks without `pey_base_url`.
 
+## 5c. Deployed dev on the hosted simulator (24/7, no laptop; ADR 010)
+
+Same rules as §5b (fake key, phone `0000000001` only, no money moves), but the simulator runs on Lambda in the
+platform stack, so the demo survives a sleeping laptop.
+
+1. Deploy the platform with the double. The store hook URL is the one `sim_demo.py --store-hook-url` took:
+   `scripts/deploy_clean.sh dev -c peySim=true -c peySimStoreHookUrl=https://<app>/pey/webhooks/<shopKey>`.
+   The outputs include `PeySimStoreUrl` and `PeySimStoreSecretArn`.
+2. Seed the store tenant's secret once, with the store's `whsec_` typed at a hidden prompt (never echoed):
+   `read -s "S?store whsec: "; printf %s "$S" | aws secretsmanager put-secret-value --secret-id <PeySimStoreSecretArn>
+   --secret-string file:///dev/stdin; unset S`. Until you seed it, the store's pushes get a 500 from the double.
+3. Deploy the checkout app with `-c pey_base_url=<PeySimStoreUrl>` and its usual context.
+4. Prove it: run `scripts/dev_agent_run.py` as in §5b step 3, then place one dev-store order and check that it's
+   marked paid about 8 s later.
+5. Back to normal: redeploy both stacks without `peySim` / `pey_base_url`. This deletes the double, its table and
+   its secret.
+
+If a payment never lands, check the `PeySimDlq` alarm and the double's log group (`sim.webhook_failed`).
+
 If a deploy stalls on "Publishing …/Code" (an S3 upload that stops moving), upload the asset zip with
 `aws s3 cp` to the CDK assets bucket under its asset key and deploy again: CDK skips assets that already exist.
 
