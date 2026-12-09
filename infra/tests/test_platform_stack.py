@@ -298,3 +298,94 @@ def test_stack_is_tagged_with_the_deployed_commit() -> None:
     t = Template.from_stack(PlatformStack(app, "AR2PPlatform-sha", stage="dev"))
     tables = t.find_resources("AWS::DynamoDB::Table").values()
     assert tables and all({"Key": "commit", "Value": "abc123"} in r["Properties"]["Tags"] for r in tables)
+
+
+# ---- hosted Pey simulator (ADR 010) ---------------------------------------------------------------------
+
+SIM_HANDLER = "pey_sim.aws.handler"
+STORE_HOOK = "https://app.example.test/pey/webhooks/shopKeyNotReal"
+
+
+def _sim_stack(**ctx: Any) -> Template:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "peySim": "true", **ctx})
+    return Template.from_stack(PlatformStack(app, "AR2PPlatform-sim-test", stage="dev"))
+
+
+def _sim_fns(t: Template) -> list[dict[str, Any]]:
+    fns = t.find_resources("AWS::Lambda::Function", {"Properties": {"Handler": SIM_HANDLER}})
+    return [f["Properties"] for f in fns.values()]
+
+
+def test_hosted_sim_is_off_by_default(template: Template) -> None:
+    assert _sim_fns(template) == []
+    template.resource_count_is("AWS::SQS::Queue", 0)
+
+
+def test_hosted_sim_wires_both_tenants_and_points_the_mandate_web_at_it() -> None:
+    t = _sim_stack(peySimStoreHookUrl=STORE_HOOK)
+    (fn,) = _sim_fns(t)
+    env = fn["Environment"]["Variables"]
+    assert env["STAGE"] == "dev" and env["PEY_SIM_PAY_AFTER_SECONDS"] == "8"
+    assert env["PEY_SIM_STORE_HOOK_URL"] == STORE_HOOK
+    assert "/webhooks/pey/platform" in json.dumps(env["PEY_SIM_PLATFORM_HOOK_URL"])
+    assert not any("whsec" in json.dumps(v) for v in env.values())  # secrets by ARN, read at runtime
+    assert fn["Timeout"] < 30
+    web = _fn(t, "MandateWeb")["Environment"]["Variables"]
+    assert web["CODI_TEST_PHONE"] == "0000000001" and "PEY_LIVE" not in web
+    base = json.dumps(web["PEY_BASE_URL"])
+    assert "PeySimApi" in base and base.endswith('/platform"]]}')
+    t.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /{tenant}/{proxy+}"})
+    t.has_resource_properties("AWS::Lambda::EventSourceMapping", {"BatchSize": 1})
+    t.has_resource_properties("AWS::SQS::Queue", {"RedrivePolicy": {"maxReceiveCount": 5}})
+    t.has_resource_properties("AWS::DynamoDB::Table", {"TimeToLiveSpecification": {"AttributeName": "ttl"}})
+    t.has_resource_properties("AWS::CloudWatch::Alarm", {"MetricName": "ApproximateNumberOfMessagesVisible"})
+    assert {"PeySimStoreUrl", "PeySimStoreSecretArn", "PeySimTokenSecretArn"} <= set(t.find_outputs("*"))
+
+
+def test_hosted_sim_callers_share_a_generated_token_by_arn() -> None:
+    t = _sim_stack()
+    (fn,) = _sim_fns(t)
+    token = fn["Environment"]["Variables"]["PEY_SIM_TOKEN_SECRET_ARN"]
+    assert _fn(t, "MandateWeb")["Environment"]["Variables"]["PEY_SIM_TOKEN_SECRET_ARN"] == token
+    t.has_resource_properties(
+        "AWS::SecretsManager::Secret",
+        {"GenerateSecretString": {"ExcludePunctuation": True, "PasswordLength": 40}},
+    )
+    reads = [
+        st
+        for st in _statements(t, "MandateWeb")
+        if "secretsmanager:GetSecretValue" in _list(st["Action"]) and token in _list(st["Resource"])
+    ]
+    assert reads  # the mandate web may read the token it must send
+
+
+def test_hosted_sim_cannot_read_platform_tables_or_decrypt_outside_secrets_manager() -> None:
+    t = _sim_stack()
+    tables = {k for k in t.find_resources("AWS::DynamoDB::Table") if not k.startswith("PeySim")}
+    sts = _statements(t, "PeySim")
+    assert sts
+    for st in sts:
+        assert not any(k in json.dumps(st.get("Resource")) for k in tables), st
+        assert "kms:Encrypt" not in _list(st["Action"])
+        if "kms:Decrypt" in _list(st["Action"]):  # the platform secret's CMK, only via Secrets Manager
+            assert "kms:ViaService" in json.dumps(st.get("Condition")), st
+    assert not [s for s in _statements(t) if "*" in _list(s.get("Resource", []))]
+
+
+@pytest.mark.parametrize(
+    ("ctx", "match"),
+    [
+        ({"peyLive": "true", "codiTestPhone": "0000000000"}, "exclusive"),
+        ({"pey_base_url": "https://sim.example.test"}, "exclusive"),
+        ({"peySimStoreHookUrl": "http://app.example.test/pey/webhooks/x"}, "https"),
+    ],
+)
+def test_hosted_sim_refuses_live_pey_a_second_double_and_plain_http(ctx: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        _sim_stack(**ctx)
+
+
+def test_hosted_sim_is_refused_on_prod() -> None:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "peySim": "true", **PRIVACY})
+    with pytest.raises(ValueError, match="never on prod"):
+        PlatformStack(app, "AR2PPlatform-prod-sim-test", stage="prod")

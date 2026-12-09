@@ -91,11 +91,11 @@ def test_paid_webhook_twice_applies_once(world: World) -> None:
     assert first is not None and first.text == "processed"
     v = world.flows.mandates.get(mid).version
     redelivered = world.deliver(
-        world.sim._event(world.sim.transactions[txn], "codi.pn.payment_received"), "msg_" + txn
+        world.sim._event(world.sim.store.get(txn), "codi.pn.payment_received"), "msg_" + txn
     )
     assert redelivered.text == "duplicate"
     other_id = world.deliver(
-        world.sim._event(world.sim.transactions[txn], "codi.pn.payment_received"), "msg_other"
+        world.sim._event(world.sim.store.get(txn), "codi.pn.payment_received"), "msg_other"
     )
     assert other_id.status_code == 200  # a different webhook-id for the same payment is still one effect
     assert world.flows.mandates.get(mid).version == v
@@ -104,7 +104,7 @@ def test_paid_webhook_twice_applies_once(world: World) -> None:
 def test_webhook_with_bad_signature_or_wrong_amount_changes_nothing(world: World) -> None:
     r = world.create()
     mid = r.headers["location"].split("/")[2]
-    txn = world.sim.transactions[world.pushes()[0]["id"]]
+    txn = world.sim.store.get(world.pushes()[0]["id"])
     event = world.sim._event(txn, "codi.pn.payment_received")
     body = json.dumps(event).encode()
     bad = world.client.post(

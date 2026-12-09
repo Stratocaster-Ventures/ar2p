@@ -317,7 +317,7 @@ aws dynamodb update-item --table-name <MerchantsTable output> \
 `GET /m/pey-mode` reports which Pey the mandate web talks to: `off`, `double` or `live` (`app.py` `pey_mode`). It
 exposes no key, URL or phone.
 
-- **Platform pushes (dev):** `off` is the default. Without `peyLive` or `pey_base_url`, `pey_client` returns `NoPey`
+- **Platform pushes (dev):** `off` is the default. Without `peyLive`, `pey_base_url` or `peySim`, `pey_client` returns `NoPey`
   and every push fails closed (`deps.py`). To turn pushes off, redeploy dev without those contexts.
 - **Platform pushes (prod):** always live (`deps.py`). **Gap: there's no runtime switch (Q-KILL-SWITCH).**
 - **Agent payments:** the MCP server never calls Pey. The store's own app charges with its own key (ADR 002). To
@@ -336,13 +336,15 @@ Emergency fallback for prod, or for everything at once: stop the function with
 |------|---------------|---------------|----------|----------------|------------|
 | Off (dev default) | `cdk deploy -c stage=dev` | `off` | none (`NoPey`) | none | n/a |
 | Simulator double ([ADR 009](../adr/009-pey-double-on-a-deployed-stage.md)) | `-c pey_base_url=https://<tunnel>` with `scripts/sim_demo.py` running ([testing.md](testing.md) §5b) | `double` | fake `sim-key-not-real` | `0000000001` only | $0.01 |
+| Hosted double ([ADR 010](../adr/010-host-the-pey-double-on-lambda.md)) | `-c peySim=true -c peySimStoreHookUrl=https://<app>/pey/webhooks/<shopKey>`, store secret seeded once ([testing.md](testing.md) §5c); tear it down before the checkout app goes live | `double` | the double's generated token (`PeySimTokenSecretArn`) | `0000000001` only | $0.01 |
 | Live opt-in ([ADR 008](../adr/008-live-pey-outside-prod-only-by-opt-in.md)) | `-c peyLive=true -c codiTestPhone=<10 digits>` after the maintainer's "go live" | `live` | `/dev/ar2p/pey-api-key` | the one test phone | $0.01 |
 | Prod | `cdk deploy -c stage=prod` (needs the `privacy*` context) | `live` | `/prod/ar2p/pey-api-key` | any | none in the client; platform pushes are fixed at $0.01 (`flows.py` `AMOUNT`) |
 
 Run CDK from `infra/` with the pinned CLI (`$(CDK)` in the `Makefile`).
 
 - Synth enforces the modes (`platform_stack.py` `_pey_live_env`, `_pey_double_env`):
-  - `peyLive` and `pey_base_url` are exclusive.
+  - `peyLive`, `pey_base_url` and `peySim` are exclusive; `peySim` fails synth on prod
+    (`hosted_sim.py` `hosted_sim_from_context`).
   - `pey_base_url` must be https and never a `pey.mx` host.
   - `peyLive` needs a 10-digit phone.
   - Prod ignores both contexts.

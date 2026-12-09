@@ -47,14 +47,21 @@ def pey_client(env: Mapping[str, str]) -> Pey:
     allowed = {test_phone} if test_phone else None
     common: dict[str, Any] = {"stage": stage, "allowed_phones": allowed, "max_live_amount": Decimal("0.01")}
     if base and stage != "prod":
-        # A Pey double (local, or the simulator behind a tunnel) never sees the real key.
+        # A Pey double never sees the real key. The hosted one (ADR 010) wants its stage token; a local or
+        # tunnelled one takes any bearer.
+        token = env.get("PEY_SIM_TOKEN_SECRET_ARN")
+        if token:
+            import boto3  # type: ignore[import-untyped]
+
+            key = boto3.client("secretsmanager").get_secret_value(SecretId=token)["SecretString"]
+            return PeyClient(SecretStr(key), base_url=base, **common)
         return PeyClient(SecretStr(SIM_KEY), base_url=base, **common)
     opted_in = env.get("PEY_LIVE") == "1" and stage != "prod"
     if opted_in and not test_phone:
         raise PeyGuardError("PEY_LIVE=1 outside prod needs CODI_TEST_PHONE")
     if stage != "prod" and not opted_in:
         return NoPey()
-    import boto3  # type: ignore[import-untyped]
+    import boto3
 
     key = boto3.client("secretsmanager").get_secret_value(SecretId=env["PEY_KEY_SECRET_ARN"])["SecretString"]
     return PeyClient(SecretStr(key), live=True, **common)  # prod, or the opt-in with its guards

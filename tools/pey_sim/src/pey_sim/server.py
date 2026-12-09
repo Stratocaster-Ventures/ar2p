@@ -2,11 +2,13 @@
 
 Shapes follow spec/pey-openapi.json and docs/PEY_API.md §1-4, §7. Behaviour knobs are picked by the last 4
 digits of `phoneNumber` (push) or `numRef` (QR, which has no phone); see README.md.
-stdlib http.server keeps the workspace free of a web framework for five routes.
+stdlib http.server keeps the workspace free of a web framework for five routes. State and the "pays after N s"
+timer are pluggable: here in memory and `threading.Timer`; on Lambda (`aws.py`, ADR 010) DynamoDB and SQS.
 """
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -19,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 from standardwebhooks.webhooks import Webhook
@@ -53,6 +55,8 @@ class Config:
     webhook_secret: str = field(default_factory=lambda: "whsec_" + secrets.token_urlsafe(24), repr=False)
     pay_after: float = 3.0  # seconds until a payable request is paid
     slow_seconds: float = 15.0  # how long knob 0006 stalls its first response (longer than a client timeout)
+    # Hosted double only (ADR 010): the bearer token callers must send. None (local): any bearer passes.
+    access_token: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> Config:
@@ -114,14 +118,69 @@ def _json_number(value: Decimal) -> int | float:
     return int(value) if value == value.to_integral_value() else float(value)
 
 
-class Simulator:
-    """In-memory Pey state plus the timers that 'pay' requests and deliver webhooks."""
+class Store(Protocol):
+    def add(self, txn: dict[str, Any]) -> None: ...
+    def get(self, txn_id: str) -> dict[str, Any] | None: ...
+    def newest_first(self) -> list[dict[str, Any]]: ...
+    def mark_paid(self, txn_id: str) -> dict[str, Any]: ...
+    def first_request(self, phone: str) -> bool: ...
 
-    def __init__(self, config: Config) -> None:
-        self.config = config
+
+# (transactionId, event type, send the webhook?, delay in s): later, call Simulator.pay with the first three.
+Schedule = Callable[[str, str, bool, float], None]
+
+
+def paid_fields() -> dict[str, Any]:
+    return {
+        "status": "PAID",
+        "datePaid": int(time.time()),
+        "trackingKey": "".join(secrets.choice("0123456789") for _ in range(10)),
+    }
+
+
+class MemoryStore:
+    """In-process state for the local server; resets on restart."""
+
+    def __init__(self) -> None:
         self.lock = threading.Lock()
         self.transactions: dict[str, dict[str, Any]] = {}
         self.slow_seen: set[str] = set()
+
+    def add(self, txn: dict[str, Any]) -> None:
+        with self.lock:
+            txn["seq"] = len(self.transactions)
+            self.transactions[txn["id"]] = txn
+
+    def get(self, txn_id: str) -> dict[str, Any] | None:
+        with self.lock:
+            txn = self.transactions.get(txn_id)
+            return dict(txn) if txn else None
+
+    def newest_first(self) -> list[dict[str, Any]]:
+        with self.lock:
+            return [dict(t) for t in sorted(self.transactions.values(), key=lambda t: t["seq"], reverse=True)]
+
+    def mark_paid(self, txn_id: str) -> dict[str, Any]:
+        with self.lock:
+            txn = self.transactions[txn_id]
+            if txn["status"] != "PAID":  # paid once: a second call keeps datePaid and trackingKey
+                txn.update(paid_fields())
+            return dict(txn)
+
+    def first_request(self, phone: str) -> bool:
+        with self.lock:
+            first = phone not in self.slow_seen
+            self.slow_seen.add(phone)
+            return first
+
+
+class Simulator:
+    """Pey routes over a `Store`, plus a `Schedule` that later 'pays' requests and delivers webhooks."""
+
+    def __init__(self, config: Config, store: Store | None = None, schedule: Schedule | None = None) -> None:
+        self.config = config
+        self.store: Store = store or MemoryStore()
+        self._schedule = schedule or self._timer
         self._webhook = Webhook(config.webhook_secret)
 
     # ---- routes -------------------------------------------------------------------------------------------
@@ -148,16 +207,14 @@ class Simulator:
             "codiId": "".join(secrets.choice("0123456789") for _ in range(20)),
         }
         after: Callable[[], None] | None = None
-        if knob == "0006":
-            with self.lock:
-                first = phone not in self.slow_seen
-                self.slow_seen.add(phone)
-            if first:  # the txn already exists: a blind client retry creates a second one
-                time.sleep(self.config.slow_seconds)
+        if knob == "0006" and self.store.first_request(phone):
+            time.sleep(
+                self.config.slow_seconds
+            )  # the txn already exists: a blind client retry creates another
         if knob == "0007":
             # Paid at once; the first delivery is sent before this create response, then 2 redeliveries.
-            self._mark_paid(txn)
-            payload, webhook_id = self._event(txn, "codi.pn.payment_received"), "msg_" + ulid()
+            txn = self.store.mark_paid(txn["id"])
+            payload, webhook_id = self._event(txn, "codi.pn.payment_received"), "msg_" + txn["id"]
             self._deliver(webhook_id, payload)
 
             def after() -> None:
@@ -193,11 +250,10 @@ class Simulator:
         return 201, {"id": qr_id, "qrString": qr_string, "qrImage": None}, None
 
     def get_transaction(self, txn_id: str) -> dict[str, Any]:
-        with self.lock:
-            txn = self.transactions.get(txn_id)
-            if txn is None:
-                raise ApiError(404, "NOT_FOUND", "Transaction not found")
-            return self._view(txn)
+        txn = self.store.get(txn_id)
+        if txn is None:
+            raise ApiError(404, "NOT_FOUND", "Transaction not found")
+        return self._view(txn)
 
     def list_transactions(self, next_token: str | None) -> dict[str, Any]:
         start = 0
@@ -205,9 +261,8 @@ class Simulator:
             if not next_token.isdigit():
                 raise ApiError(400, "INVALID_PARAMETERS", "invalid nextToken")
             start = int(next_token)
-        with self.lock:
-            ordered = sorted(self.transactions.values(), key=lambda t: t["seq"], reverse=True)
-            page = [self._view(t) for t in ordered[start : start + PAGE_SIZE]]
+        ordered = self.store.newest_first()
+        page = [self._view(t) for t in ordered[start : start + PAGE_SIZE]]
         more = start + PAGE_SIZE < len(ordered)
         return {"items": page, "nextToken": str(start + PAGE_SIZE) if more else None}
 
@@ -242,26 +297,24 @@ class Simulator:
             "datePaid": None,
             "trackingKey": None,
         }
-        with self.lock:
-            txn["seq"] = len(self.transactions)
-            self.transactions[txn["id"]] = txn
+        self.store.add(txn)
         return txn
 
-    def _mark_paid(self, txn: dict[str, Any]) -> None:
-        with self.lock:
-            txn["status"], txn["datePaid"] = "PAID", int(time.time())
-            txn["trackingKey"] = "".join(secrets.choice("0123456789") for _ in range(10))
+    def pay(self, txn_id: str, event_type: str, *, send_webhook: bool) -> bool:
+        """Mark the transaction paid (idempotent) and send its webhook. False when the webhook didn't land and
+        a retry may help. The webhook-id is derived from the transaction, so a retry is a duplicate that the
+        receiver's dedupe drops, as with Pey's own redeliveries."""
+        txn = self.store.mark_paid(txn_id)
+        _log("transaction paid", "sim.paid", transactionId=txn_id)
+        return not send_webhook or self._deliver("msg_" + txn_id, self._event(txn, event_type))
 
     def _schedule_payment(
         self, txn: dict[str, Any], event_type: str, *, send_webhook: bool, extra_delay: float = 0
     ) -> None:
-        def pay() -> None:
-            self._mark_paid(txn)
-            _log("transaction paid", "sim.paid", transactionId=txn["id"])
-            if send_webhook:
-                self._deliver("msg_" + ulid(), self._event(txn, event_type))
+        self._schedule(txn["id"], event_type, send_webhook, self.config.pay_after + extra_delay)
 
-        timer = threading.Timer(self.config.pay_after + extra_delay, pay)
+    def _timer(self, txn_id: str, event_type: str, send_webhook: bool, delay: float) -> None:
+        timer = threading.Timer(delay, self.pay, (txn_id, event_type), {"send_webhook": send_webhook})
         timer.daemon = True
         timer.start()
 
@@ -320,11 +373,12 @@ class Simulator:
             "x-pey-simulator": "true",
         }
 
-    def _deliver(self, webhook_id: str, payload: dict[str, Any]) -> None:
+    def _deliver(self, webhook_id: str, payload: dict[str, Any]) -> bool:
+        """One attempt. False on a network error or a 5xx (worth a retry); a 4xx won't change on retry."""
         url = self.config.webhook_url
         if not url:
             _log("no webhook URL configured; event dropped", "sim.webhook_skipped", webhookId=webhook_id)
-            return
+            return True
         body = json.dumps(payload, separators=(",", ":")).encode()
         try:
             status = httpx.post(url, content=body, headers=self.sign(webhook_id, body), timeout=5).status_code
@@ -335,10 +389,51 @@ class Simulator:
                 webhookId=webhook_id,
                 error=type(exc).__name__,
             )
-            return
+            return False
         _log(
             "webhook delivered", "sim.webhook_sent", webhookId=webhook_id, status=status, type=payload["type"]
         )
+        return status < 500
+
+
+Response = tuple[int, dict[str, Any], Callable[[], None] | None]  # status, JSON body, run after responding
+
+
+def _error(err: ApiError) -> Response:
+    return err.status, {"error": {"message": err.message, "type": err.type, "requestId": ulid()}}, None
+
+
+def dispatch(sim: Simulator, method: str, target: str, authorization: str, raw: bytes) -> Response:
+    """Route one request (local server and Lambda alike). `target` is the path plus any query string."""
+    path, _, query = target.partition("?")
+    if method == "GET" and path == "/healthz":
+        return 200, {"ok": True, "simulator": True}, None
+    routes = {"/codi/pn": sim.create_push, "/codi/qr": sim.create_qr}
+    if (method == "POST" and path not in routes) or method not in {"GET", "POST"}:
+        return _error(ApiError(404, "NOT_FOUND", "Route not found"))
+    token, want = authorization[7:].strip(), sim.config.access_token
+    if not (authorization.startswith("Bearer ") and token) or (
+        want is not None and not hmac.compare_digest(token.encode(), want.encode())
+    ):
+        # Real Pey answers from an API Gateway authorizer here; the envelope is the simulator's own.
+        return _error(ApiError(401, "UNAUTHORIZED", "Missing or malformed bearer token"))
+    try:
+        if method == "GET":
+            if path == "/transaction/api-key":
+                params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+                return 200, sim.list_transactions(params.get("nextToken")), None
+            if path.startswith("/transaction/") and path.count("/") == 2:
+                return 200, sim.get_transaction(path.removeprefix("/transaction/")), None
+            raise ApiError(404, "NOT_FOUND", "Route not found")
+        try:
+            body = json.loads(raw, parse_float=Decimal)
+            if not isinstance(body, dict):
+                raise ValueError("body must be an object")
+        except ValueError:
+            raise ApiError(400, "INVALID_REQUEST", "Body must be a JSON object") from None
+        return routes[path](body)
+    except ApiError as err:
+        return _error(err)
 
 
 def make_handler(sim: Simulator) -> type[BaseHTTPRequestHandler]:
@@ -348,7 +443,10 @@ def make_handler(sim: Simulator) -> type[BaseHTTPRequestHandler]:
         def log_message(self, format: str, *args: Any) -> None:
             pass  # the default access log isn't JSON; routes log their own events
 
-        def _send(self, status: int, payload: dict[str, Any]) -> None:
+        def _handle(self, raw: bytes) -> None:
+            status, payload, after = dispatch(
+                sim, self.command, self.path, self.headers.get("Authorization", ""), raw
+            )
             data = json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -356,60 +454,14 @@ def make_handler(sim: Simulator) -> type[BaseHTTPRequestHandler]:
             self.send_header("X-Pey-Simulator", "true")
             self.end_headers()
             self.wfile.write(data)
-
-        def _error(self, err: ApiError) -> None:
-            self._send(err.status, {"error": {"message": err.message, "type": err.type, "requestId": ulid()}})
-
-        def _authorized(self) -> bool:
-            auth = self.headers.get("Authorization", "")
-            if auth.startswith("Bearer ") and auth[7:].strip():
-                return True
-            # Real Pey answers from an API Gateway authorizer here; the envelope is the simulator's own.
-            self._error(ApiError(401, "UNAUTHORIZED", "Missing or malformed bearer token"))
-            return False
-
-        def do_GET(self) -> None:
-            path, _, query = self.path.partition("?")
-            if path == "/healthz":
-                self._send(200, {"ok": True, "simulator": True})
-                return
-            if not self._authorized():
-                return
-            try:
-                if path == "/transaction/api-key":
-                    params = dict(p.partition("=")[::2] for p in query.split("&") if p)
-                    self._send(200, sim.list_transactions(params.get("nextToken")))
-                elif path.startswith("/transaction/") and path.count("/") == 2:
-                    self._send(200, sim.get_transaction(path.removeprefix("/transaction/")))
-                else:
-                    self._error(ApiError(404, "NOT_FOUND", "Route not found"))
-            except ApiError as err:
-                self._error(err)
-
-        def do_POST(self) -> None:
-            routes = {"/codi/pn": sim.create_push, "/codi/qr": sim.create_qr}
-            route = routes.get(self.path)
-            raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-            if route is None:
-                self._error(ApiError(404, "NOT_FOUND", "Route not found"))
-                return
-            if not self._authorized():
-                return
-            try:
-                body = json.loads(raw, parse_float=Decimal)
-                if not isinstance(body, dict):
-                    raise ValueError("body must be an object")
-            except ValueError:
-                self._error(ApiError(400, "INVALID_REQUEST", "Body must be a JSON object"))
-                return
-            try:
-                status, payload, after = route(body)
-            except ApiError as err:
-                self._error(err)
-                return
-            self._send(status, payload)
             if after:
                 after()
+
+        def do_GET(self) -> None:
+            self._handle(b"")
+
+        def do_POST(self) -> None:
+            self._handle(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
 
     return Handler
 

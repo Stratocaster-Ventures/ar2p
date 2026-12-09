@@ -20,6 +20,8 @@ from aws_cdk import aws_secretsmanager as secretsmanager
 from aws_cdk import aws_sns as sns
 from constructs import Construct
 
+from ar2p_infra.hosted_sim import SIM_DIR, HostedPeySim, hosted_sim_from_context
+
 REPO = Path(__file__).resolve().parents[2]
 MCP_SERVICE = REPO / "services" / "mcp"
 WEB_SERVICE = REPO / "services" / "mandate_web"
@@ -37,9 +39,10 @@ class UvBundling:
     Installs the member and its locked dependencies as manylinux aarch64 wheels into the asset directory.
     """
 
-    def __init__(self, package: str, service: Path) -> None:
+    def __init__(self, package: str, service: Path, module: str = "ar2p") -> None:
         self.package = package
         self.service = service
+        self.module = module  # what the bundle must be able to import
 
     def try_bundle(self, output_dir: str, *, image: cdk.DockerImage, **_: Any) -> bool:
         requirements = Path(output_dir) / "requirements.txt"
@@ -65,8 +68,8 @@ class UvBundling:
         # which Lambda can't import (dev deploy, Dec 1: ModuleNotFoundError: ar2p). Fail synth, not deploy.
         out = Path(output_dir)
         editable = sorted(p.name for p in out.glob("*.pth") if "editable" in p.name)
-        if editable or not (out / "ar2p" / "__init__.py").is_file():
-            raise RuntimeError(f"Lambda bundle would not import ar2p (editable: {editable})")
+        if editable or not (out / self.module / "__init__.py").is_file():
+            raise RuntimeError(f"Lambda bundle would not import {self.module} (editable: {editable})")
         stale = stale_sources(out, [self.service / "src", MCP_SERVICE / "src", AR2P_LIB / "src"])
         if stale:
             raise RuntimeError(f"Lambda bundle differs from the source tree: {stale[:5]}")
@@ -75,7 +78,8 @@ class UvBundling:
         assert sys.version_info[:2] == (3, 12), "bytecode must match the Lambda runtime"
         compileall = [sys.executable, "-m", "compileall", "-q", "--invalidation-mode", "unchecked-hash"]
         subprocess.run([*compileall, output_dir], check=True, stdout=subprocess.DEVNULL)  # noqa: S603
-        shutil.copy2(self.service / "run.sh", Path(output_dir) / "run.sh")
+        if (self.service / "run.sh").is_file():  # Web Adapter services; the simulator is a plain handler
+            shutil.copy2(self.service / "run.sh", Path(output_dir) / "run.sh")
         return True
 
 
@@ -231,8 +235,8 @@ class PlatformStack(cdk.Stack):
         # UCP platform profile with the public JWK that merchants verify purchase authorizations against.
         api.add_routes(path="/.well-known/ucp", methods=[apigw.HttpMethod.GET], integration=integration)
 
-        web_fn = self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
-        self._alarms(stage, api, mcp_fn, web_fn)
+        web_fn, sim = self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
+        self._alarms(stage, api, mcp_fn, web_fn, sim)
 
         cdk.CfnOutput(self, "McpUrl", value=f"https://{platform_host}/mcp")
         cdk.CfnOutput(self, "MerchantsTable", value=tables["MERCHANTS_TABLE"].table_name)
@@ -245,7 +249,7 @@ class PlatformStack(cdk.Stack):
         tables: dict[str, dynamodb.Table],
         signing_key: kms.Key,
         data_key: kms.Key,
-    ) -> lambda_.Function:
+    ) -> tuple[lambda_.Function, HostedPeySim | None]:
         """Mandate web pages + the platform Pey key's webhook (docs/features/mandate.md, sections 3 to 5)."""
         # Values are set by hand after deploy (Secrets Manager console/CLI); never in code or CDK context.
         pey_key = secretsmanager.Secret(
@@ -264,6 +268,7 @@ class PlatformStack(cdk.Stack):
             encryption_key=data_key,
             removal_policy=self._removal(stage),
         )
+        sim = self._hosted_sim(stage, platform_host, hook_secret)
         fn = lambda_.Function(
             self,
             "MandateWeb",
@@ -298,7 +303,7 @@ class PlatformStack(cdk.Stack):
                 "PEY_WEBHOOK_SECRET_ARN": hook_secret.secret_arn,
                 **{env: tables[env].table_name for env in WEB_TABLES},
                 **self._pey_live_env(stage),
-                **self._pey_double_env(stage),
+                **self._pey_double_env(stage, sim),
                 **self._privacy_env(stage),
             },
             log_group=logs.LogGroup(
@@ -314,6 +319,8 @@ class PlatformStack(cdk.Stack):
         data_key.grant_encrypt_decrypt(fn)  # phones (encryption context = mandate id) and the two secrets
         pey_key.grant_read(fn)
         hook_secret.grant_read(fn)
+        if sim:
+            sim.token.grant_read(fn)  # its Pey bearer for the hosted double
 
         integration = integrations.HttpLambdaIntegration("MandateWebIntegration", fn)
         get_post = [apigw.HttpMethod.GET, apigw.HttpMethod.POST]
@@ -332,10 +339,15 @@ class PlatformStack(cdk.Stack):
         self._http_stage.node.add_dependency(*hook_routes)  # the stage may only name routes that exist
         cdk.CfnOutput(self, "MandateWebUrl", value=f"https://{platform_host}/m/new")
         cdk.CfnOutput(self, "PlatformWebhookUrl", value=f"https://{platform_host}/webhooks/pey/platform")
-        return fn
+        return fn, sim
 
     def _alarms(
-        self, stage: str, api: apigw.HttpApi, mcp_fn: lambda_.Function, web_fn: lambda_.Function
+        self,
+        stage: str,
+        api: apigw.HttpApi,
+        mcp_fn: lambda_.Function,
+        web_fn: lambda_.Function,
+        sim: HostedPeySim | None,
     ) -> None:
         """Lambda errors and the two mandate-web log events an operator must see (architecture.md §8).
 
@@ -361,6 +373,8 @@ class PlatformStack(cdk.Stack):
         alarm("Api5xx", api.metric_server_error(period=five_min))
         alarm("McpServerErrors", mcp_fn.metric_errors(period=five_min))
         alarm("MandateWebErrors", web_fn.metric_errors(period=five_min))
+        if sim:  # a simulated payment whose webhook never landed after 5 tries
+            alarm("PeySimDlq", sim.dlq.metric_approximate_number_of_messages_visible(period=five_min))
         # A paid amount that doesn't match (flows.py, push.needs_attention) and webhook signature failures.
         # One mismatch is worth a look; one bad signature is likely a scanner, so that one alarms on a spike.
         for name, event, threshold in (
@@ -404,9 +418,33 @@ class PlatformStack(cdk.Stack):
             )
         return {k: v for k, v in env.items() if v}
 
-    def _pey_double_env(self, stage: str) -> dict[str, str]:
-        """`-c pey_base_url=https://…`: point a non-prod stage at a Pey double (the simulator behind a
-        tunnel, for the backup demo). The client then sends a fake key and allows only the simulator phone."""
+    def _hosted_sim(
+        self, stage: str, platform_host: str, hook_secret: secretsmanager.Secret
+    ) -> HostedPeySim | None:
+        def code() -> lambda_.Code:
+            return lambda_.Code.from_asset(
+                str(SIM_DIR),
+                asset_hash_type=cdk.AssetHashType.CUSTOM,
+                asset_hash=_source_hash(SIM_DIR),
+                bundling=cdk.BundlingOptions(
+                    image=lambda_.Runtime.PYTHON_3_12.bundling_image,
+                    local=UvBundling("pey-sim", SIM_DIR, module="pey_sim"),
+                ),
+            )
+
+        hook_url = f"https://{platform_host}/webhooks/pey/platform"
+        return hosted_sim_from_context(self, stage, code, hook_url, hook_secret)
+
+    def _pey_double_env(self, stage: str, sim: HostedPeySim | None = None) -> dict[str, str]:
+        """`-c pey_base_url=https://…` or `-c peySim=true`: point a non-prod stage at a Pey double (ADR 009,
+        010). The client then sends a fake key and allows only the simulator phone."""
+        if sim:
+            url = f"{sim.base_url}/platform"
+            return {
+                "PEY_BASE_URL": url,
+                "CODI_TEST_PHONE": SIM_PHONE,
+                "PEY_SIM_TOKEN_SECRET_ARN": sim.token.secret_arn,
+            }
         url = str(self.node.try_get_context("pey_base_url") or "")
         if stage == "prod" or not url:
             return {}
