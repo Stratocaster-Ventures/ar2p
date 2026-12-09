@@ -61,7 +61,7 @@ CLAIMED ──push ok──▶ SENT ──paid (webhook or poll)──▶ PAID (
   the creating browser reveals the code and starts a widening edit (ADR 007).
 - CSRF: double-submit cookie `__Host-ar2p_csrf` (Secure, HttpOnly, SameSite=Strict) + hidden field, plus an `Origin`
   check. The webhook is exempt and checks its signature instead.
-- Headers: strict CSP (`default-src 'none'`, scripts and styles from self, fonts from Google Fonts only), no inline
+- Headers: strict CSP (`default-src 'none'`, scripts, styles and self-hosted fonts from self only), no inline
   JS, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (the store link carries the request token), HSTS,
   `nosniff`, `Cache-Control: no-store` on pages.
 - Rate limits (`RateLimits`): 5 creates per IP per hour; 6 platform pushes per phone per Mexico City day (keyed by a
@@ -83,47 +83,47 @@ drives the MCP service layer on the same tables. Screenshots of every page: `doc
 
 ## Design tokens
 
-The visual language for AR2P's user-facing surfaces (these pages now; the MCP widget and the Thank-you block can reuse
-it). Defined as CSS variables at the top of `static/app.css`.
+The visual language for AR2P's user-facing surfaces, shared with the MCP pay widget (`ui://ar2p/pay.html`), the deck
+and the Shopify app. Defined as CSS variables at the top of `static/app.css`; dark values apply under
+`prefers-color-scheme: dark`.
 
-**Feel.** Calm, airy and plainspoken. One column, lots of white space, big confident headline, short sentences.
-Near-black pill buttons on white cards that float on a pale sky wash; the page sits inside one large rounded frame.
-Color is reserved for state (ok, error, waiting); the brand is mostly ink and sky.
+**Feel.** Warm paper, ink and hairlines. One column, bold tight headline, short sentences. The page sits in one
+hairline frame on paper. Colour is reserved for
+state, shown as small **square** bullets. No gradients on frames, no coloured shadows, no emoji.
 
-| Token | Value | Use |
-|-------|-------|-----|
-| `--ink` | `#0a0d0e` | Text, primary button fill |
-| `--ink-hover` | `#252c2f` | Primary button hover |
-| `--ink-2` | `#3c4447` | Lede, secondary text |
-| `--muted` | `#5f686c` | Hints (AA 4.5:1 on white and on `--bg`) |
-| `--bg` | `#f5f7f8` | Page |
-| `--surface` | `#ffffff` | Cards, inputs |
-| `--line` / `--line-strong` | ink at 10% / 18% | Card and input borders |
-| `--sky-top` → `--sky-mid` → `--bg` | `#b9e6fb` → `#e3f4fd` → `#f5f7f8` | Vertical wash at the top of the frame (0 → 280 → 560 px) |
-| `--accent` / `--accent-soft` | `#0369a1` / `#e0f2fe` | Links, focus ring, badges, selected checkbox rows |
-| `--ok` / `--ok-soft` | `#046c4e` / `#dcf5ea` | Approved |
-| `--err` / `--err-soft` | `#b42318` / `#fde8e6` | Errors, revoke |
-| `--warn-soft` | `#fff7e6` | The $0.01 disclosure box |
+| Token | Light | Dark | Use |
+|-------|-------|------|-----|
+| `--paper` | `#f3f0ea` | `#12151c` | Page and frame |
+| `--surface` | `#faf8f4` | `#181c24` | Cards, inputs |
+| `--ink` | `#111111` | `#e9e6df` | Text, primary button, the mark, hero line drawing |
+| `--ink-2` / `--muted` | `#33363b` / `#5b5f66` | `#c9c6bf` / `#a3a7ad` | Lede / hints (5.6:1 on paper) |
+| `--line` / `--line-strong` | `#d9d4ca` / `#bfb8ab` | `#2c313a` / `#434955` | Hairlines / input borders |
+| `--accent` | `#5e7c9b` | same | Slate blue: waiting bullet, the hero's travelling request, focus ring (not for text) |
+| `--accent-text` | `#3f5a78` | `#9db4cc` | Links and slate text (6.2:1 on paper) |
+| `--accent-soft` | `#e6eaee` | `#1d2531` | The $0.01 disclosure box, selected checkbox rows |
+| Status bullets | waiting `#5e7c9b`, paid/ok `#2f7d4f`, expired `#c2611f`, failed/error `#b3261e` | same | 8 px squares; label text stays ink |
 
 | Type | Value |
 |------|-------|
-| Families | **Geist** (UI and headings), **Geist Mono** (codes, masked phones, URLs); system fallbacks |
-| H1 | `clamp(2.125rem, 7vw, 3.25rem)`, weight 500, line-height 1.06, tracking `-0.03em` |
+| Families | **Geist** (variable) and **Geist Mono** 500, self-hosted in `static/fonts/` (SIL OFL 1.1, `OFL.txt`); system fallbacks |
+| H1 | `clamp(2.125rem, 7vw, 3.25rem)`, weight 700, line-height 1.04, tracking `-0.03em` |
 | Lede | 1.125rem, `--ink-2` |
 | Body / small / xs | 1rem/1.5, 0.875rem, 0.75rem |
-| Labels and legends | 0.875rem 500; legends 1.125rem 600 |
+| Labels and legends | 0.875rem 500; legends 1.125rem 700 |
 
 | Shape and space | Value |
 |-----------------|-------|
 | Spacing | 4 px base: 4, 8, 12, 16, 24, 32, 48, 64 |
-| Radius | 10 (sm), 14 (inputs, rows), 20 (cards), 28 (page frame), 999 (buttons, badges) |
-| Card shadow | `0 1px 2px rgba(10,13,14,.04), 0 10px 30px -14px rgba(10,13,14,.16)` |
-| Frame shadow | `0 1px 0 rgba(255,255,255,.6) inset, 0 20px 60px -30px rgba(3,105,161,.35)` |
-| Focus | `0 0 0 3px #fff, 0 0 0 5px var(--accent)` on every interactive element |
+| Radius | two only: 6 px controls (buttons, inputs, rows), 12 px cards and the frame. Labels are square. |
+| Shadows | none; hairlines only |
+| Focus | `0 0 0 2px var(--paper), 0 0 0 4px var(--accent)` on every interactive element |
 | Content width | 36rem (forms), frame 72rem |
 
-**Components.** Primary button: ink pill, white text, 44 px min height (52 px "lg", full width on mobile). Ghost
-button: translucent white pill with `--line-strong` border. Badge: small pill, accent text on a translucent white with
-an accent border; `ok`/`err` variants. Cards: white, 1 px line, 20 px radius, 24 px padding. Inputs: 48 px tall, 14 px
-radius. Checkbox rows: full-width 48 px tappable rows that turn `--accent-soft` when checked. Facts lists: label left
-muted, value right, hairline dividers.
+**Components.** Primary button: ink fill, 6 px radius, 44 px min height (52 px "lg", full width on mobile). Ghost
+button: transparent with `--line-strong` border. Text-link button (`.btn-link`) for secondary actions like
+"Rechazar". Badge: square-cornered label with a square bullet; `ok`/`warn`/`err`/`wait` variants (`wait` pulses
+unless reduced motion). The create page opens with a hairline drawing (inline SVG): a store, a dashed wire and a
+phone, with a slate square (the $0.01 request) travelling to the phone; it stands still under
+`prefers-reduced-motion`. Facts lists: label left muted, value right, hairline
+dividers. Money and dates go through the `mxn` ("$1,000.00 MXN") and `fecha` ("7 ene 2027, 18:00", Mexico City)
+Jinja filters in `web.py`; never print raw ISO timestamps.

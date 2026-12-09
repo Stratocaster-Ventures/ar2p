@@ -8,23 +8,30 @@
 </section>
 <div class="card">
   <dl class="facts">
-    <div><dt>Tienda</dt><dd>{{ req.store_name }}</dd></div>
     {% if store and (store.url or store.profile_url) %}<div><dt>Sitio</dt><dd class="mono break">{{ store.url or store.profile_url }}</dd></div>{% endif %}
+    <div><dt>Tienda</dt><dd>{{ req.store_name }}</dd></div>
     <div><dt>Celular</dt><dd class="mono">{{ m.phone_masked }}</dd></div>
-    <div><dt>Vence</dt><dd>{{ req.expires_at.astimezone(tz).strftime("%d/%m/%Y %H:%M") if tz else req.expires_at }}</dd></div>
+    <div><dt>Vence</dt><dd>{{ req.expires_at|fecha }}</dd></div>
   </dl>
 </div>
 {% if req.status == S.PENDING and m.status.value == "ACTIVE" and not expired %}
+{% set left = max_pushes - req.push_count %}
+{% if left > 0 %}
 <div class="card notice">
   <p><strong>Se te cobrará $0.01 para confirmar. Este cobro no se reembolsa.</strong></p>
   <p class="hint">Al tocar Aprobar te llegará una solicitud CoDi “Agregar tienda AR2P” a {{ m.phone_masked }}. La tienda se agrega solo cuando la apruebes en tu banco.
-  {% if req.push_count %}Te quedan {{ max_pushes - req.push_count }} intentos.{% endif %}</p>
+  {% if req.push_count %}Te {{ "queda 1 intento" if left == 1 else "quedan " ~ left ~ " intentos" }}.{% endif %}</p>
 </div>
+{% endif %}
 <form class="actions" method="post" action="/m/{{ m.mandate_id }}/stores/add">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="req" value="{{ req.request_id }}">
-  <button class="btn btn-lg" type="submit" name="action" value="approve"{{ " disabled" if req.push_count >= max_pushes }}>Aprobar</button>
-  <button class="btn btn-ghost btn-lg" type="submit" name="action" value="decline">Rechazar</button>
+  {% if left <= 0 %}
+  <p class="lede"><span class="badge badge-warn">Sin intentos</span> Ya usaste tus {{ max_pushes }} intentos. Pide a tu agente que solicite la tienda de nuevo.</p>
+  {% else %}
+  <button class="btn btn-lg" type="submit" name="action" value="approve">Aprobar con cobro de $0.01</button>
+  {% endif %}
+  <button class="btn-link" type="submit" name="action" value="decline">Rechazar</button>
 </form>
 {% elif req.status == S.PUSH_SENT and current %}
 <p class="lede">Ya enviamos la solicitud a tu celular.</p>

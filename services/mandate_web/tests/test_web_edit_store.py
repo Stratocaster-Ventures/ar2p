@@ -242,6 +242,8 @@ def test_expired_push_can_be_retried_up_to_three_times(world: World) -> None:
         assert "La solicitud expiró" in world.client.get(r.headers["location"]).text
     capped = world.client.post(f"/m/{mid}/stores/add", data=base)
     assert capped.status_code == 429
+    page = world.client.get(f"/m/{mid}/stores/add?req={req.request_id}").text  # says why, not a dead button
+    assert "Ya usaste tus 3 intentos" in page and 'value="approve"' not in page
     assert len([s for s in world.sent if s["concept"] == "Agregar tienda AR2P"]) == 3
 
 

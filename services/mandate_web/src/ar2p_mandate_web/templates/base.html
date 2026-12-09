@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>{% block title %}AR2P{% endblock %} · AR2P</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap">
+  <link rel="preload" href="/static/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
 </head>
@@ -15,7 +13,7 @@
   <a class="skip" href="#main">Saltar al contenido</a>
   <div class="frame">
     <header class="top">
-      <a class="mark" href="/m/new" aria-label="AR2P, inicio"><span class="mark-dot" aria-hidden="true"></span>AR2P</a>
+      <a class="mark" href="/m/new" aria-label="AR2P, inicio"><span class="mark-sq" aria-hidden="true"></span>AR2P</a>
       <span class="top-note">Reglas de gasto para tu agente</span>
     </header>
     <main id="main" class="main">

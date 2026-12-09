@@ -4,17 +4,17 @@
 <section class="hero">
   {% if m.status.value == "ACTIVE" and not expired %}<span class="badge badge-ok">Activas</span>
   {% elif m.status.value == "REVOKED" %}<span class="badge badge-err">Revocadas</span>
-  {% else %}<span class="badge badge-err">Vencidas</span>{% endif %}
+  {% else %}<span class="badge badge-warn">Vencidas</span>{% endif %}
   <h1>Tus reglas de gasto</h1>
   <p class="lede">Ligadas al celular <strong class="mono">{{ m.phone_masked }}</strong>.</p>
 </section>
 <div class="card">
   <dl class="facts">
-    <div><dt>Por compra</dt><dd>${{ s.limits.per_purchase }}</dd></div>
-    <div><dt>Por día</dt><dd>{{ "$" ~ s.limits.per_day if s.limits.per_day else "Sin límite" }}</dd></div>
-    <div><dt>Por semana</dt><dd>{{ "$" ~ s.limits.per_week if s.limits.per_week else "Sin límite" }}</dd></div>
-    <div><dt>Por mes</dt><dd>{{ "$" ~ s.limits.per_month if s.limits.per_month else "Sin límite" }}</dd></div>
-    <div><dt>Vencen el</dt><dd>{{ s.expires_on }}</dd></div>
+    <div><dt>Por compra</dt><dd>{{ s.limits.per_purchase|mxn }}</dd></div>
+    <div><dt>Por día</dt><dd>{{ s.limits.per_day|mxn if s.limits.per_day else "Sin límite" }}</dd></div>
+    <div><dt>Por semana</dt><dd>{{ s.limits.per_week|mxn if s.limits.per_week else "Sin límite" }}</dd></div>
+    <div><dt>Por mes</dt><dd>{{ s.limits.per_month|mxn if s.limits.per_month else "Sin límite" }}</dd></div>
+    <div><dt>Vencen el</dt><dd>{{ s.expires_on|fecha }}</dd></div>
     <div><dt>Tiendas</dt><dd>{% for st in s.stores %}{{ st.name }}{{ ", " if not loop.last }}{% endfor %}</dd></div>
   </dl>
 </div>
