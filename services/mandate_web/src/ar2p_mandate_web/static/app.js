@@ -27,7 +27,7 @@
     copy.addEventListener("click", function () {
       navigator.clipboard.writeText(copy.getAttribute("data-copy")).then(function () {
         var ok = document.querySelector(".copy-ok");
-        if (ok) { ok.textContent = "Copiado. Pégalo en tu chat."; }
+        if (ok) { ok.textContent = copy.getAttribute("data-copied") || "Copiado. Pégalo en tu chat."; }
         copy.textContent = "Copiado";
       });
     });

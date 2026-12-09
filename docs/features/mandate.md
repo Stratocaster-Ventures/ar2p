@@ -87,6 +87,10 @@ Table `Spends` (PK `mandateId`, SK `sk`):
   - `GET /m/privacidad`: the aviso de privacidad (Reglas §16, LFPDPPP), linked from every page's footer and from the MCP
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
+  - `GET /`: the landing page judges and shoppers open first: a one-line pitch, the "Crea tus reglas" link to
+    `/m/new`, how it works, why it's safe, the MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) with a
+    Copiar button (the URL is selectable text without JS), and a "Demo: pagos simulados" note only when `pey-mode`
+    is `double`. Screenshots: `docs/features/img/landing/`.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated
@@ -198,7 +202,8 @@ through the edit form is a widening like any other; the store-request flow (§4)
   webhook twice, bad signature/amount, webhook before the create response, guards, CSRF, rate limits, headers, no
   phone in logs), `test_web_edit_store.py` (narrow, every widening kind refused without the bank, stale edit, wrong
   code lock, revoke, store approve/decline/late payment/expiry/retries, two approvals landing), `test_web_dynamo.py`
-  (repos on memory and DynamoDB Local; the MCP reader reads what the web writes). E2E: `scripts/mandate_web_e2e.py`.
+  (repos on memory and DynamoDB Local; the MCP reader reads what the web writes), `test_web_landing.py` (`/`: CTA,
+  MCP URL from config, demo note only against a Pey double). E2E: `scripts/mandate_web_e2e.py`.
 - Store approval (planned list, now covered as above): create twice → one request; 4th request in a day → `RATE_LIMITED`; unknown store →
   `STORE_UNKNOWN`; paid webhook delivered twice → one allowlist entry and one `version` bump; decline then late
   payment → not added; two approvals racing on one mandate → both stores present; no Pey call on any refusal.

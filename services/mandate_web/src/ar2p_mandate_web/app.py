@@ -376,8 +376,19 @@ def build_app(deps: WebDeps) -> Starlette:
         outcome = process_once(deps.dedupe, hook.webhook_id, effect)
         return PlainTextResponse(outcome.value, 409 if outcome is Outcome.IN_FLIGHT else 200)
 
+    def mode() -> str:
+        """Which Pey this stage talks to: `off`, `double` or `live`."""
+        base = getattr(f.pey, "base_url", None)
+        live = base is not None and httpx.URL(base).host == httpx.URL(LIVE_BASE_URL).host
+        return "off" if base is None else ("live" if live else "double")
+
     async def root(request: Request) -> Response:
-        return RedirectResponse("/m/new", 302)
+        # MCP_URL overrides the URL the McpUrl output derives from PLATFORM_HOST (e.g. a custom domain).
+        env = os.environ
+        host = env.get("PLATFORM_HOST")
+        derived = f"https://{host}/mcp" if host else str(request.url.replace(path="/mcp", query=""))
+        mcp_url = env.get("MCP_URL") or derived
+        return page(request, "home.html", mcp_url=mcp_url, demo=mode() == "double")
 
     async def health(request: Request) -> Response:
         return PlainTextResponse("ok")
@@ -396,13 +407,10 @@ def build_app(deps: WebDeps) -> Starlette:
     async def pey_mode(request: Request) -> Response:
         """Which Pey this stage talks to: `off`, `double` or `live`. Scripts that create mandates check it
         first, so they never send a push to a live stage by mistake. No key, URL or phone is exposed."""
-        base = getattr(f.pey, "base_url", None)
-        live = base is not None and httpx.URL(base).host == httpx.URL(LIVE_BASE_URL).host
-        mode = "off" if base is None else ("live" if live else "double")
-        return JSONResponse({"pey": mode})
+        return JSONResponse({"pey": mode()})
 
     routes = [
-        Route("/", root),
+        Route("/", root, methods=["GET"]),
         Route("/healthz", health),
         Route("/m/pey-mode", pey_mode, methods=["GET"]),  # before /m/{mid}
         Route("/m/privacidad", privacy, methods=["GET"]),  # before /m/{mid}

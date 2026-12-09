@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Tu agente compra, tú apruebas el pago{% endblock %}
+{% block main_class %} main-wide{% endblock %}
+{% block main %}
+<section class="hero land-hero" aria-labelledby="hero-title">
+  <div class="land-hero-text">
+    <span class="badge">Pagos con CoDi</span>
+    <h1 id="hero-title">Tu agente compra.<br>Tú apruebas el&nbsp;pago.</h1>
+    <p class="lede">Tu agente de IA compra en tiendas Shopify de México. Cada pago te llega como una solicitud CoDi y lo apruebas en la app de tu banco, sin dar tu tarjeta.</p>
+    <div class="actions">
+      <a class="btn btn-lg" href="/m/new">Crea tus reglas</a>
+      <a class="btn-link land-more" href="#como">Ver cómo funciona</a>
+    </div>
+  </div>
+  <div class="land-fig">{% include "_route.html" %}</div>
+</section>
+
+<section class="land-sec" id="como" aria-labelledby="como-title">
+  <h2 id="como-title">Cómo funciona</h2>
+  <ol class="steps">
+    <li>
+      <span class="step-n mono" aria-hidden="true">01</span>
+      <div>
+        <h3>Creas tus reglas</h3>
+        <p>Pones un límite por compra y uno al mes, eliges las tiendas y verificas tu celular con un cobro de $0.01. Recibes un código para tu agente.</p>
+      </div>
+    </li>
+    <li>
+      <span class="step-n mono" aria-hidden="true">02</span>
+      <div>
+        <h3>Tu agente compra</h3>
+        <p>Arma el carrito en una tienda Shopify y pide el pago. Antes de cobrar, el servidor revisa que la compra cumpla tus reglas.</p>
+      </div>
+    </li>
+    <li>
+      <span class="step-n mono" aria-hidden="true">03</span>
+      <div>
+        <h3>Apruebas en tu banco</h3>
+        <p>Te llega la solicitud de cobro CoDi. La apruebas en la app de tu banco y la tienda ve el pedido como <span class="badge badge-ok badge-inline">Pagado</span></p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section class="land-sec" aria-labelledby="seguro-title">
+  <h2 id="seguro-title">Por qué es seguro</h2>
+  <dl class="rules">
+    <div>
+      <dt>Límites que el agente no puede subir</dt>
+      <dd>Un tope por compra y otro por mes (también por día o semana, si quieres). Para subirlos tienes que aprobarlo tú, en tu banco.</dd>
+    </div>
+    <div>
+      <dt>Solo las tiendas que tú autorizas</dt>
+      <dd>Si tu agente quiere comprar en una tienda nueva, te la pide. Se agrega a tu lista solo cuando apruebas un cobro de $0.01 en tu banco.</dd>
+    </div>
+    <div>
+      <dt>Nadie cambia quién paga</dt>
+      <dd>Ninguna herramienta del agente recibe un número de teléfono. El celular que paga y los límites salen de tus reglas guardadas, así que ningún mensaje en el chat puede cambiar quién paga ni cuánto.</dd>
+    </div>
+    <div>
+      <dt>Sin tarjetas guardadas</dt>
+      <dd>Tu agente no tiene nada que filtrar: cada pago es una solicitud que tú apruebas o rechazas en la app de tu banco.</dd>
+    </div>
+  </dl>
+</section>
+
+<section class="land-sec" aria-labelledby="dev-title">
+  <h2 id="dev-title">Para agentes</h2>
+  <div class="land-body">
+    <p>Conecta tu agente al servidor MCP de AR2P. Es HTTP sin inicio de sesión; la primera vez, tu agente te pedirá tu código de reglas.</p>
+    <div class="endpoint">
+      <code class="mono endpoint-url" id="mcp-url">{{ mcp_url }}</code>
+      <button class="btn btn-ghost" type="button" data-copy="{{ mcp_url }}" data-copied="URL copiada." aria-describedby="mcp-url" hidden>Copiar</button>
+    </div>
+    <p class="hint copy-ok" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="land-sec" aria-labelledby="tiendas-title">
+  <h2 id="tiendas-title">Para tiendas</h2>
+  <div class="land-body">
+    <p>La app AR2P Checkout para Shopify conecta la cuenta de pey de tu propia tienda: cada cobro CoDi lo envía tu cuenta y el pedido se marca como pagado cuando el cliente lo aprueba.</p>
+  </div>
+</section>
+
+<section class="land-cta">
+  <p class="land-cta-text">Empieza con tus límites.<br>Tu agente nunca podrá pasar de&nbsp;ahí.</p>
+  <a class="btn btn-lg" href="/m/new">Crea tus reglas</a>
+</section>
+{% endblock %}
+{% block foot_extra %}
+    {% if demo %}<p><span class="badge">Demo: pagos simulados, sin dinero real</span></p>{% endif %}
+    <p>AR2P es código abierto (Apache-2.0).</p>
+{% endblock %}

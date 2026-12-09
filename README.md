@@ -8,8 +8,11 @@ the assistant can't exceed.
 ## See it work
 
 - Video: (link added on submission)
-- Live dev deployment: the mandate pages at `https://PLATFORM_HOST/m/new` and the MCP server at
-  `https://PLATFORM_HOST/mcp` (the stack's `MandateWebUrl` and `McpUrl` outputs; the URL is added on submission).
+- Live dev deployment: the landing page at `https://PLATFORM_HOST/`, the mandate pages at
+  `https://PLATFORM_HOST/m/new` and the MCP server at `https://PLATFORM_HOST/mcp` (the stack's `MandateWebUrl` and
+  `McpUrl` outputs; the URL is added on submission).
+
+![Landing page](docs/features/img/landing/landing-desktop-light.png)
 
 | Phone verified by a $0.01 CoDi request | Store added after the user approved it in their bank app |
 |---|---|

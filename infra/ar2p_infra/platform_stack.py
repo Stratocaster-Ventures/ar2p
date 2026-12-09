@@ -317,6 +317,7 @@ class PlatformStack(cdk.Stack):
 
         integration = integrations.HttpLambdaIntegration("MandateWebIntegration", fn)
         get_post = [apigw.HttpMethod.GET, apigw.HttpMethod.POST]
+        api.add_routes(path="/", methods=[apigw.HttpMethod.GET], integration=integration)  # landing page
         api.add_routes(path="/m/{proxy+}", methods=get_post, integration=integration)
         api.add_routes(path="/static/{proxy+}", methods=[apigw.HttpMethod.GET], integration=integration)
         post = [apigw.HttpMethod.POST]

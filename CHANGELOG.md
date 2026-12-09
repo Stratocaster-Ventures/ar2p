@@ -5,6 +5,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Added
+
+- Landing page at `/` (was a redirect to `/m/new`), with the MCP server URL (`MCP_URL` or derived from
+  `PLATFORM_HOST`) and a demo note on simulator stages; API Gateway routes `GET /` to the mandate web.
+
 ## 2026-12-08
 
 ### Added
