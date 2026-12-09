@@ -81,6 +81,10 @@ Every tool returns **structured content** (pydantic models give an output schema
 returned as tool results with `isError: true` and a `reason` code. Don't raise opaque exceptions. A `pay_with_codi` or
 `resend_codi_request` result with status `refused` or `failed` is also `isError: true` (Q-MCP-REFUSAL-ISERROR).
 Unknown arguments (an injected `phone` or `amount`) are rejected by schema (`additionalProperties: false`).
+Any argument that fails the input schema (an unknown field, `quantity` over 10, a wrong type) returns
+`isError: true` with `{reason: "INVALID_ARGUMENT", message}`: the message names each field and its constraint
+(`items.0.quantity: Input should be less than or equal to 10`) and never echoes the submitted values or links to
+validator docs. One place handles it for every tool (`Server.call_tool` in `tools.py`).
 
 ### P0 tools
 
@@ -105,6 +109,7 @@ Besides the mandate reasons of [protocol.md](protocol.md) §3.6 (`MANDATE_NOT_FO
 
 | Reason | When |
 |--------|------|
+| `INVALID_ARGUMENT` | The arguments fail the tool's input schema (unknown field, out-of-range value, wrong type); nothing ran |
 | `CODE_LOCKED` | Too many wrong mandate codes for this prefix (§2) |
 | `STORE_UNKNOWN` | `store_id` isn't a verified store from `list_stores` |
 | `STORE_NO_CODI` | The checkout doesn't offer `dev.ar2p.codi_push` with the registered store's handler id |

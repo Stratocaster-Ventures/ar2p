@@ -10,6 +10,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 - Landing page at `/` (was a redirect to `/m/new`), with the MCP server URL (`MCP_URL` or derived from
   `PLATFORM_HOST`) and a demo note on simulator stages; API Gateway routes `GET /` to the mandate web.
 
+### Fixed
+
+- Invalid MCP tool arguments (an injected `phone_number`, `quantity` over 10, a wrong type) return the structured
+  `INVALID_ARGUMENT` error like every other refusal, without echoing values or pydantic links.
+
 ## 2026-12-08
 
 ### Added

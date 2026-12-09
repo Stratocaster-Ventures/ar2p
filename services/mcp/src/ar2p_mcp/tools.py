@@ -2,7 +2,7 @@
 
 Every tool returns structured content plus a one-line text summary. Errors are tool results with
 `isError: true` and a `reason` code, never protocol errors. Unknown arguments (a `phone`, an `amount`)
-are rejected by schema.
+are rejected by schema, and every argument error comes back as `INVALID_ARGUMENT` (`Server.call_tool`).
 """
 
 import time
@@ -10,8 +10,10 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+from mcp.types import CallToolResult, InputRequiredResult, TextContent, ToolAnnotations
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ar2p_mcp.deps import Deps, ToolFail, elapsed_ms, logger
 from ar2p_mcp.models import (
@@ -155,6 +157,48 @@ def _pay_text(r: PayResult) -> str:
         )
     extra = " Ask the user whether to add the store; give them add_store_url." if r.add_store_url else ""
     return f"NOT paid. {r.status.upper()} ({r.reason}): {r.message}{extra} Rules: {r.rules_url or '-'}"
+
+
+def _invalid(tool: str, exc: ValidationError) -> CallToolResult:
+    """Argument errors in the tool error shape: field names and constraints, never the submitted values
+    (a mandate code or an injected phone) and no pydantic doc links."""
+    errs = [
+        (".".join(str(p) for p in e["loc"]) or "arguments", e["msg"]) for e in exc.errors(include_url=False)
+    ]
+    message = f"Invalid arguments for {tool}: " + "; ".join(f"{loc}: {msg}" for loc, msg in errs)
+    logger.info(
+        "tool failed",
+        extra={
+            "event": "tool.call",
+            "tool": tool,
+            "reason": "INVALID_ARGUMENT",
+            "fields": [f for f, _ in errs],
+        },
+    )
+    return CallToolResult(
+        content=[TextContent(type="text", text=f"INVALID_ARGUMENT: {message}")],
+        structured_content={"reason": "INVALID_ARGUMENT", "message": message},
+        is_error=True,
+    )
+
+
+class Server(MCPServer[Any]):
+    """`MCPServer` whose argument-validation failures follow the tool error contract.
+
+    `mcp` 2.3 raises a `ToolError` caused by the arg model's `ValidationError` from `call_tool` and would send
+    its text (values, pydantic URLs) as the result; we catch it here, once for every tool.
+    """
+
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context[Any, Any] | None = None
+    ) -> CallToolResult | InputRequiredResult:
+        try:
+            return await super().call_tool(name, arguments, context)
+        except ToolError as e:
+            # UnexpectedToolError may wrap an output-model ValidationError: that's our bug, not the caller's.
+            if isinstance(e, UnexpectedToolError) or not isinstance(e.__cause__, ValidationError):
+                raise
+            return _invalid(name, e.__cause__)
 
 
 def _strict(server: MCPServer) -> None:
