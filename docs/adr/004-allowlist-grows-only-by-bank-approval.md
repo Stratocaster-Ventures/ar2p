@@ -1,6 +1,6 @@
 # 004: The merchant allowlist grows only by approval in the bank app
 
-Status: accepted (Dec 1, 2026). Jose approved the $0.01-per-store cost.
+Status: accepted (Dec 1, 2026). The maintainer approved the $0.01-per-store cost.
 
 ## Context
 

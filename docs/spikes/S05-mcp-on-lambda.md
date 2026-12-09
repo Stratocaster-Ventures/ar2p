@@ -79,7 +79,7 @@ The fallback Docker image in `BundlingOptions` is never used: local bundling eit
 - Python `ToolAnnotations` uses snake_case kwargs (`read_only_hint=True`); the wire format is camelCase
   (`readOnlyHint`).
 
-## Not verified (needs a deployed URL; S6 with Jose)
+## Not verified (needs a deployed URL; S6 with the maintainer)
 
 - Real Lambda Init Duration.
 - That API Gateway forwards `Host` = the execute-api domain through LWA (expected; a wrong `PLATFORM_HOST` would show

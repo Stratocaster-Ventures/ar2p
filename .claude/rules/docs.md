@@ -8,7 +8,7 @@ A behavior change ships with its docs in the **same PR**. `REVIEW.md` treats a m
 | If you changed… | Update |
 |-----------------|--------|
 | What a feature does (inputs, outputs, states, errors, limits) | Its `docs/features/<feature>.md`: behavior, edge cases, tests, and the **Status** line |
-| A feature's status (PR opened, merged, dropped) | The Status line: `planned` → `in PR #n` → `shipped (date)` |
+| A feature's status (PR opened, merged, dropped) | The Status line, one word and a date (`Planned`, `In review (date)`, `Shipped (date)`); the PR goes in `CHANGELOG.md` under its merge date |
 | A new feature | New `docs/features/<name>.md` from `_template.md`; add it to `docs/README.md` |
 | What an actor can do, or an acceptance criterion | `docs/user-stories.md` (new `US-NN`; never renumber or reuse) |
 | A decision with alternatives (or reversing one) | New `docs/adr/NNN-*.md` from `000-template.md`; mark a replaced ADR `superseded by NNN` |

@@ -3,7 +3,7 @@
     PLATFORM_HOST=127.0.0.1 uv run uvicorn ar2p_mcp.server:app --port 8765 &
     uv run python scripts/mcp_smoke.py http://127.0.0.1:8765/mcp
 
-Against a deployed URL (Jose, after `cdk deploy`): AR2P_SMOKE_ALLOW_REMOTE=1 ... https://<api>/mcp
+Against a deployed URL (the operator, after `cdk deploy`): AR2P_SMOKE_ALLOW_REMOTE=1 ... https://<api>/mcp
 
 Exits non-zero on any failure. Runs both protocol eras: the 2026-07-28 stateless one ("auto") and the
 initialize handshake ("legacy") that older clients still use.

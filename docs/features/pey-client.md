@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Shipped (2026-12-01, #3), with spike S1 (`docs/spikes/S01-pey-models.md`). |
+| **Status** | Shipped (2026-12-01) |
 | **Code** | `packages/py/ar2p/src/ar2p/pey/` (`client.py`, `models.py`, `errors.py`, `concept.py`, `README.md`), `packages/py/ar2p/src/ar2p/money.py`, `packages/py/ar2p/src/ar2p/phone.py` |
 | **Related** | [reference/pey-api.md](../reference/pey-api.md); ADR [002](../adr/002-each-merchant-uses-its-own-pey-key.md); stories US-13, US-14; Q-PEY-PENDING, Q-PEY-401 |
 

@@ -36,7 +36,7 @@ Agentic run (real server over HTTP, two fake UCP merchants, the Pey simulator, D
 export AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1
 export DYNAMODB_ENDPOINT=http://localhost:8011            # any DynamoDB Local
 uv run python scripts/local_tables.py --endpoint $DYNAMODB_ENDPOINT --prefix "e2e-$(date +%s)-" > /tmp/t.env
-# Pey simulator (feat/pey-sim): PEY_SIM_PORT=8095 PEY_SIM_PAY_AFTER_SECONDS=2 python -m pey_sim
+# Pey simulator (tools/pey_sim): PEY_SIM_PORT=8095 PEY_SIM_PAY_AFTER_SECONDS=2 python -m pey_sim
 (set -a; . /tmp/t.env; PLATFORM_HOST=127.0.0.1 STAGE=local uv run uvicorn ar2p_mcp.server:app --port 8770) &
 uv run python scripts/fake_ucp_merchant.py --port 8771 --platform-profile http://127.0.0.1:8770/.well-known/ucp \
   --pey-sim http://127.0.0.1:8095 &

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | planned \| in PR #n \| shipped (date) |
+| **Status** | One word and a date: Planned, In review (date) or Shipped (date). PR history goes in `CHANGELOG.md`. |
 | **Code** | paths to the modules, services and infra this feature lives in |
 | **Related** | ADRs, user stories (`US-NN`), open questions (`Q-…`), other feature docs |
 

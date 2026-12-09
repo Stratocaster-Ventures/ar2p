@@ -12,6 +12,7 @@ install:
 lint:
 	$(UV) ruff check .
 	$(UV) ruff format --check .
+	$(UV) python scripts/check_links.py
 
 fmt:
 	$(UV) ruff check --fix .

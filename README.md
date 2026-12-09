@@ -3,19 +3,28 @@
 Let AI assistants buy for you, paid with a CoDi request you approve in your own bank app, inside a spending mandate
 the assistant can't exceed.
 
+## See it work
+
+- Video: (link added on submission)
+- Live dev deployment: the mandate pages at `https://PLATFORM_HOST/m/new` and the MCP server at
+  `https://PLATFORM_HOST/mcp` (the stack's `MandateWebUrl` and `McpUrl` outputs; the URL is added on submission).
+
+| Phone verified by a $0.01 CoDi request | Store added after the user approved it in their bank app |
+|---|---|
+| ![Phone verified](docs/features/img/mandate-web/04-verified-desktop.png) | ![Store approved](docs/features/img/mandate-web/10-store-approved-desktop.png) |
+
 ## Why
 
 **Mexico already pays by bank transfer.** SPEI is Banxico's real-time payment rail, and CoDi is request-to-pay on
-top of it: a merchant sends a payment request to your phone, and you approve it in your bank app.
+top of it: a store sends a CoDi request to your phone, and you approve it in your bank app.
 
-**Handing an AI assistant your card is scary and limiting.** A card number is a bearer secret: whoever holds it can
-spend it. With CoDi, every payment is a request you approve in your own bank app. No card is stored, nothing for the
-assistant to leak, and no PCI scope.
+**Handing an agent your card is risky and limiting.** A card number is a bearer secret: whoever holds it can spend
+it. With CoDi, every payment is a request you approve in your own bank app. No card is stored, nothing for the agent
+to leak, and no PCI scope.
 
-**The assistant is on a leash you control.** You set a spending mandate: a per-purchase cap, daily, weekly and
-monthly caps, a merchant allowlist, and the phone that approves. The server enforces it, not the model. The assistant
-keeps track of the allowlist and *asks* you before a new store gets added, and you confirm in your bank app. It can
-never widen its own limits.
+**You set the limits, the server enforces them.** Your spending mandate holds a per-purchase cap, daily, weekly and
+monthly caps, a store allowlist and the phone that approves. The agent can only *ask* to add a store, and you
+confirm it in your bank app. It can never widen its own limits.
 
 ## What's in here
 
@@ -25,12 +34,14 @@ never widen its own limits.
 - **MCP server**: tools any MCP client can use to find products, check out and pay.
 - **`ar2p` Python library**: Pey client with real-money guards, Standard Webhooks verification, mandate engine.
 
+Terms are defined once in [docs/glossary.md](docs/glossary.md).
+
 ## How a purchase works
 
 ```mermaid
 sequenceDiagram
     actor U as You
-    participant A as AI assistant (MCP host)
+    participant A as Agent (MCP host)
     participant M as AR2P MCP server
     participant S as Store (UCP, e.g. AR2P Checkout)
     participant P as Pey (CoDi)
@@ -43,41 +54,18 @@ sequenceDiagram
     M->>M: check the mandate: cap, period limits, allowed store, bound phone
     M->>S: complete + signed purchase authorization
     S->>P: POST /codi/pn (the store's own Pey key)
-    P->>B: CoDi payment request
+    P->>B: CoDi request
     U->>B: approve
     P-->>S: codi.pn.payment_received (signed webhook)
     S->>S: order marked paid
     A->>M: get_checkout_status → "Pagado ✓ Pedido #…"
 ```
 
-The assistant never holds a payment method. It can only *ask*, and the server refuses anything outside your mandate
-before any request is sent. A store that isn't allowed yet can only be *requested*, and you approve it with a
+The agent never holds a payment method. It can only *ask*, and the server refuses anything outside your mandate
+before any CoDi request is sent. A store that isn't allowed yet can only be *requested*, and you approve it with a
 $0.01 CoDi request in your bank app ([ADR 004](docs/adr/004-allowlist-grows-only-by-bank-approval.md)).
 
 How it fits together: [docs/architecture.md](docs/architecture.md). All docs: [docs/README.md](docs/README.md).
-
-## Try it with an assistant
-
-1. Create your spending rules at `https://<platform>/m/new`: your CoDi phone, limits and stores. A $0.01 CoDi
-   request verifies the phone, and the page shows your rules code once.
-2. Add the MCP server `https://<platform>/mcp` to your assistant (a remote MCP server or custom connector; no sign-in).
-3. Ask it to buy something from an allowed store and give it your code. Approve the request in your bank app.
-
-Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
-
-## See the spending-rules flow locally (no money, no account)
-
-With `make up` running, this drives the real services against the Pey simulator (a test double that never moves
-money):
-
-```sh
-uv run --all-packages python scripts/mandate_web_e2e.py   # rules: create → $0.01 verified → add a store → edit → revoke
-```
-
-`docs/reference/testing.md` lists every scenario. §5b runs a full agent purchase on a deployed stage, with
-the simulator behind a tunnel (`scripts/dev_agent_run.py`).
-
-Status: built for Hackatón México 2026; in use on a dev deployment with a Shopify store.
 
 ## Quickstart
 
@@ -90,6 +78,44 @@ make check     # lint, types, tests, cdk synth
 ```
 
 Tests never touch real money or the real Pey API. Contributors and coding agents: read [CLAUDE.md](CLAUDE.md) first.
+
+## Run the mandate flow locally (no money, no AWS account)
+
+With `make up` running, this drives the real services against the Pey simulator (a test double that never moves
+money):
+
+```sh
+uv run --all-packages python scripts/mandate_web_e2e.py   # create → $0.01 verified → add a store → edit → revoke
+```
+
+[docs/reference/testing.md](docs/reference/testing.md) lists every scenario. §5b runs a full agent purchase on a
+deployed stage, with the simulator behind a tunnel (`scripts/dev_agent_run.py`).
+
+## Try it with an agent
+
+1. Create your spending mandate at `https://PLATFORM_HOST/m/new`: your CoDi phone, limits and stores. A $0.01 CoDi
+   request verifies the phone, and the page shows your mandate code once.
+2. Add the MCP server `https://PLATFORM_HOST/mcp` to your MCP host (a remote MCP server or custom connector; no
+   sign-in).
+3. Ask it to buy something from an allowed store and give it your mandate code. Approve the CoDi request in your
+   bank app.
+
+Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
+
+## Roadmap
+
+Built for Hackatón México 2026 and running on a dev deployment with a Shopify store. Not built yet:
+
+- **TS SDK** (`@ar2p/sdk`): schema types, validators, the mandate evaluator and a UCP client
+  ([protocol.md §5](docs/features/protocol.md)).
+- **Cart widget** in the chat, next to the existing pay widget ([mcp-server.md §5](docs/features/mcp-server.md)).
+- **OAuth 2.1** for the MCP server, binding the mandate to the signed-in user instead of a mandate code (spike S20).
+- **Per-IP limits** (60 tool calls per minute) and Lambda Powertools metrics and tracing.
+- **Platform registration endpoint** for store apps, replacing the operator script.
+- **Strict JCS** canonicalization for mandate signatures (Q-JWS-JCS in [open-questions.md](docs/open-questions.md)).
+- Remaining scripted scenarios (E5–E9, E13) and red-team prompts against a deployed stage.
+
+Changes so far: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

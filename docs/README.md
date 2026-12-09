@@ -11,6 +11,7 @@ How to keep them current: `.claude/rules/docs.md`.
 | [architecture.md](architecture.md) | Components, flows, money and phone rules, data model, environments |
 | [user-stories.md](user-stories.md) | What each actor can do, with acceptance criteria (`US-NN`) |
 | [adr/](adr/) | Decisions and why (`000-template.md` to start a new one) |
+| [glossary.md](glossary.md) | The terms we use (mandate, spend, store request, CoDi request…) and their Spanish UI words |
 
 ## By task
 
@@ -34,6 +35,8 @@ user-stories.md        US-NN stories
 adr/                   NNN-*.md decisions
 features/              one doc per feature (_template.md), each starting with its Status
 reference/             Pey API facts, testing, operator runbook
+glossary.md            one term per concept, with code names and Spanish UI terms
+live-runs.md           log of live $0.01 runs
 open-questions.md      technical unknowns and safe defaults
 spikes/                SNN-*.md time-boxed experiments
 conventions/           definition of done, docs conventions

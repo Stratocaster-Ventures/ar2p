@@ -55,7 +55,7 @@ or the FSM invalidates consumers across the tree.
 
 - Tests must not see a live key. Before running: `test -n "$PEY_API_KEY" && echo "WARNING: unset PEY_API_KEY first"`.
   Never print it.
-- No `cdk deploy` as part of verification. `synth` and `diff` only; deploys are Jose's call.
+- No `cdk deploy` as part of verification. `synth` and `diff` only; deploys are the maintainer's call.
 
 ## Per-task (subagent-driven development)
 

@@ -11,8 +11,8 @@ way the UCP Payment Handler Guide prescribes? And can CI check that offline?
 ## What we did
 
 1. Read the pinned UCP docs from the `v2026-08-25` tag of `github.com/Universal-Commerce-Protocol/ucp`
-   (`docs/specification/payment/guide.md`, `template.md`, `docs/specification/overview/index.md`,
-   `docs/documentation/schema-authoring.md`) and the published schemas at `https://ucp.dev/2026-08-25/schemas/`.
+   (upstream files, not in this repo: `docs/specification/payment/guide.md`, `template.md`,
+   `docs/specification/overview/index.md`, `docs/documentation/schema-authoring.md`) and the published schemas at `https://ucp.dev/2026-08-25/schemas/`.
 2. Wrote `scripts/vendor_ucp.py`: crawls the `$ref` closure of the 8 root schemas we use from the published site,
    asserts each file's `$id` equals its URL, and writes 43 files plus `SOURCES.json` (URL + sha256) under
    `spec/vendor/ucp/2026-08-25/`.

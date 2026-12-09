@@ -1,0 +1,56 @@
+# Changelog
+
+Notable changes, grouped by the date they merged to `main`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Feature docs keep only a one-word Status; the PR history lives here.
+
+## [Unreleased]
+
+## 2026-12-08
+
+### Added
+
+- Pay widget `ui://ar2p/pay.html` in the chat through MCP Apps (#18).
+- Aviso de privacidad at `/m/privacidad` (#19) and `/m/pey-mode` (#16).
+- Deployed-stage agent run (`scripts/dev_agent_run.py`), with Shopify variant GIDs accepted (#16).
+- Dev can point at a Pey double behind a tunnel, never with the real key ([ADR 009](docs/adr/009-pey-double-on-a-deployed-stage.md)) (#15).
+- Platform alarms and a webhook throttle bucket (#23), and the operator runbook (#24).
+- Deploys from a clean `origin/main` worktree (#26), with an explicit opt-in for unattended deploys (#27).
+
+### Fixed
+
+- Lambda bundles rebuild workspace packages every time (#14), and zip assets are uploaded with the AWS CLI before
+  `cdk deploy` (#30).
+- Logs say why Pey refused a push (#17), and Pey error fields and library events reach CloudWatch (#25).
+- Prod log groups are kept when the stack is deleted (#28).
+- The MCP server's role can only read the `Merchants` table (#29).
+- A test uses a placeholder phone instead of a realistic number (#20).
+
+### Docs
+
+- README: purchase flow, try it, run it locally (#22). Status lines (#21).
+
+## 2026-12-03
+
+### Added
+
+- Live Pey on dev only by explicit opt-in ([ADR 008](docs/adr/008-live-pey-outside-prod-only-by-opt-in.md)) (#13).
+
+## 2026-12-01
+
+### Added
+
+- `dev.ar2p.codi_push` handler and spending-mandate JSON Schemas, validated against UCP `2026-08-25` (spike S08)
+  (#1).
+- Pey simulator (test double) and Standard Webhooks verification (#2).
+- Pey API client with money and phone primitives (spike S1) (#3).
+- Stateless MCP server on Lambda behind API Gateway (spike S5) (#4).
+- Mandate evaluation engine, spend reservations and mandate codes (#6).
+- The 10 P0 MCP tools, with `pay_with_codi` gated by the mandate, and the platform profile (#8).
+- Mandate web pages: phone verification, widening that needs bank approval, and store approval (#10).
+- Maintainer docs: architecture, user stories, ADRs, feature docs (#7, #11).
+
+### Fixed
+
+- gitleaks can read pull request commits in CI (#5).
+- Workspace packages are bundled non-editable so Lambda can import `ar2p` (#9).
+- Store-request pointer items expire with their request (#12).
