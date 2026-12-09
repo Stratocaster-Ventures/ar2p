@@ -215,8 +215,8 @@ function render(){
     c.classList.toggle('on', i === k);
     c.setAttribute('aria-hidden', i === k ? 'false' : 'true');
   });
-  curEl.textContent = pad(k + 1);
-  momEl.textContent = labels[k];
+  // Write only on change: render() runs every frame, and rewriting the text would re-announce it.
+  if (curEl.textContent !== pad(k + 1)) { curEl.textContent = pad(k + 1); momEl.textContent = labels[k]; }
   [...dots.children].forEach((b, i) => b.setAttribute('aria-current', i === k));
   timerEl.style.transform = `scaleX(${auto ? held / HOLD : 1})`;
 }

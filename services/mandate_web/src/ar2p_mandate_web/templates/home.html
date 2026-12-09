@@ -218,7 +218,7 @@
             <tr class="hot"><td class="m">#1001</td><td>Caja de regalo: Trío de salsas de la casa</td><td class="m">$649.00</td><td><span class="st ok" id="st">Pagado · {{ sim }}</span></td></tr>
           </tbody>
         </table>
-        <div class="events" aria-live="polite">
+        <div class="events">
           <div class="lit"><time>12:04:11</time><span>#1001 cobro CoDi enviado a 55••••••78</span></div>
           <div class="lit" id="ev2"><time>12:04:38</time><span class="g">#1001 cobro aprobado · orden marcada como pagada</span></div>
         </div>
@@ -232,8 +232,8 @@
     <div class="g12 shead">
       <div class="snum rv"><b>05</b><span>Abierto</span></div>
       <div class="stitle">
-        <h2 class="rv" id="abierto-title">Abierto, para que cualquiera lo revise.</h2>
-        <p class="lead rv d1">La especificación y el código tienen licencia Apache-2.0. Conecta tu agente al servidor MCP{% if demo %} y prueba la demo con pagos simulados{% endif %}.</p>
+        <h2 class="rv" id="abierto-title">Abierto, con licencia Apache-2.0.</h2>
+        <p class="lead rv d1">La especificación y el código usan una licencia abierta. Conecta tu agente al servidor MCP{% if demo %} y prueba la demo con pagos simulados{% endif %}.</p>
       </div>
     </div>
     <div class="g12 cols">
@@ -270,7 +270,7 @@
 
 <template id="progTpl">
   <div class="prog">
-    <span class="count" aria-live="polite"><b id="cur">01</b> / 05</span>
+    <span class="count"><b id="cur">01</b> / 05</span>
     <div class="dots" id="dots" role="tablist" aria-label="Momentos"></div>
     <span class="moment" id="moment"></span>
     <div class="arrows">
