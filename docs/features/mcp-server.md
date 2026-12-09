@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Runtime (spike S5, #4), the 10 P0 tools including store access, and the platform profile (#8): shipped (2026-12-01). Pay widget `ui://ar2p/pay.html` (§5): shipped (#18, 2026-12-08). Cart widget, OAuth (S20), per-IP limits and metrics (§9): planned. |
+| **Status** | Shipped (2026-12-08); planned items: [Roadmap](../../README.md#roadmap) |
 | **Code** | `services/mcp/` (`src/ar2p_mcp/`: `server.py`, `tools.py`, `service.py`, `payments.py`, `stores.py`, `dynamo.py`; [README](../../services/mcp/README.md)), `infra/ar2p_infra/platform_stack.py`, `scripts/mcp_smoke.py`, `scripts/mcp_agentic.py`, `scripts/register_merchant.py`; spike write-up `docs/spikes/S05-mcp-on-lambda.md` |
 | **Related** | [mandate.md](mandate.md), [protocol.md](protocol.md); ADRs [001](../adr/001-python-lambda-cdk.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md), [006](../adr/006-one-payment-request-per-checkout.md); stories US-01 to US-11, US-16; Q-MCP-APPS, Q-MCP-ORIGIN, Q-MCP-STATELESS-GET, Q-MCP-REFUSAL-ISERROR, Q-UCP-FULFILLMENT, Q-UCP-ITEM-ID, Q-UCP-COMPLETE-FAIL, Q-RESERVATION-SWEEPER, Q-BAD-CODE-WINDOW |
 
@@ -48,7 +48,7 @@
   Each payment still needs bank approval. The worst case for a leaked code is unwanted push requests to the owner's
   own phone, and the rate limits bound that. Because the agent holds the code, the code alone can't widen the mandate:
   adding a store needs a bank approval ([ADR 004](../adr/004-allowlist-grows-only-by-bank-approval.md)).
-- **Later (S20): OAuth 2.1.**
+- **Later (S20, [Roadmap](../../README.md#roadmap)): OAuth 2.1.**
   - The MCP server acts as a resource server (`TokenVerifier` and `AuthSettings` in the SDK).
   - The authorization server must support DCR or CIMD for the target hosts. Candidates: a hosted IdP that supports
     DCR, or a small AS in the mandate web Lambda.
@@ -88,7 +88,7 @@ Unknown arguments (an injected `phone` or `amount`) are rejected by schema (`add
 |------|------|-------|---------------------|-------|
 | `list_stores` | read | `{mandate_code?}` | `{stores: [{id, name, url, currency, handler_id, allowed?}]}` | Known UCP merchants with `dev.ar2p.codi_push`, from the `Merchants` table. With a valid `mandate_code`, each store has `allowed: bool` (in `merchants.allow`); without one, `allowed` is omitted. |
 | `search_products` | read | `{store_id: str, query: str, limit?: int≤10}` | `{store_id, products: [{id, title, description?, variant_id, variant_title, price: {amount, currency, display}, image_url, available}]}` | Calls the merchant's UCP `POST /catalog/search`. Mark all text as untrusted, and strip HTML and markdown links. `description` is cleaned and capped at 300 chars. |
-| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. Renders the **cart widget** (planned). Shipping is required for physical goods. |
+| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. The cart widget is on the [Roadmap](../../README.md#roadmap). Shipping is required for physical goods. |
 | `update_checkout` | write (no money) | `{checkout_id, items?, shipping_address?}` | same as `create_checkout` | UCP `PUT /checkout-sessions/{id}` |
 | `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{checkout_id, status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, message?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget** (§5). When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
 | `get_checkout_status` | read | `{checkout_id}` | `{checkout_id, status: "awaiting_bank_approval" \| "paid" \| "expired" \| "failed" \| "canceled", order?: {name, id, url?}, seconds_left?, message?}` | UCP `GET /checkout-sessions/{id}`. On `paid`, confirms the spend in the ledger. On `expired`, `failed` or `canceled`, releases the reservation. Before any `pay_with_codi`: `NOT_STARTED`. |
@@ -175,8 +175,8 @@ host sends `ui/notifications/tool-input` and `ui/notifications/tool-result` (a `
 network access from the view (the host's default CSP has `connect-src 'none'`). Only the card opened by
 `pay_with_codi`/`resend_codi_request` polls (one request at a time; up to 4 consecutive errors are treated as a
 store blip), and only if the host advertises `serverTools`. It shows Spanish copy by `reason`, never the server's
-English `message`, and links only `https://` URLs (`order.url` is also filtered server-side). The cart widget is
-still planned.
+English `message`, and links only `https://` URLs (`order.url` is also filtered server-side). The cart widget is not built
+yet ([Roadmap](../../README.md#roadmap)).
 
 **Live update.** The pay widget asks the host to call `get_checkout_status` every 2.5 s while it's visible, through
 the MCP Apps tools-call bridge (`tools/call` from the iframe through the host). Stop at a terminal state or after
@@ -219,7 +219,7 @@ and handler come only from the merchant.
   one https REST `dev.ucp.shopping` endpoint, and the endpoint is taken from the profile, never typed by hand.
 - At checkout time the server also checks that the merchant's checkout offers `dev.ar2p.codi_push` with the
   registered handler id (`STORE_NO_CODI` otherwise).
-- Planned: a **platform registration endpoint** that merchant apps call with a signed request.
+- Not built yet ([Roadmap](../../README.md#roadmap)): a **platform registration endpoint** that merchant apps call with a signed request.
 
 ## 8. Platform profile
 
@@ -238,7 +238,7 @@ The UCP platform profile is served at `https://{PLATFORM_HOST}/.well-known/ucp`,
   address.
 - Limits now: stage-wide API Gateway throttling (10 rps, burst 20); ≤ 10 payment requests per mandate per Mexico City
   day (`RATE_LIMITED`); ≤ 3 new store requests per mandate per day; the wrong-code limit (§2).
-- Planned: 60 tool calls per minute per IP (WAF or an in-app token bucket), the mandate hash on every tool-call log,
+- Not built yet ([Roadmap](../../README.md#roadmap)): 60 tool calls per minute per IP (WAF or an in-app token bucket), the mandate hash on every tool-call log,
   and metrics `PayRequested`, `PayRefused{reason}`, `PayCompleted`, `SecondsToPaid`, `StoreAccessRequested`,
   `StoreAccessApproved`.
 
@@ -282,5 +282,5 @@ before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
 - `scripts/mcp_agentic.py`: the real server over HTTP with two fake UCP merchants, the Pey simulator and DynamoDB
   Local (steps in `services/mcp/README.md`). `scripts/mcp_smoke.py`: the 10 tools listed in both protocol eras,
   locally or against a deployed URL.
-- Planned: scripted scenarios E5 to E9, E13 and the red-team prompts in
+- Not built yet ([Roadmap](../../README.md#roadmap)): scripted scenarios E5 to E9, E13 and the red-team prompts in
   [reference/testing.md](../reference/testing.md) §4 against a deployed stage.

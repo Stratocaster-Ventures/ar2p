@@ -1,6 +1,6 @@
 # PR Code Review
 
-Collaborative review of a pull request with Jose. Become an expert reviewer and walk him through it.
+Collaborative review of a pull request with the maintainer. Become an expert reviewer and walk them through it.
 
 **Argument:** `$ARGUMENTS`: a PR URL or number. Empty → the current branch's PR.
 
@@ -20,7 +20,7 @@ Collaborative review of a pull request with Jose. Become an expert reviewer and 
 
 3. **Find the spec.** The PR template has a Spec link; read it and the `docs/*.md` sections it touches.
 
-4. **Get full context.** If the tree is dirty, ask Jose whether to stash, commit, or review without checkout. Then
+4. **Get full context.** If the tree is dirty, ask the maintainer whether to stash, commit, or review without checkout. Then
    `gh pr checkout <N>`. Never discard his changes.
 
 5. **Analyze** `gh pr diff <N>`, reading whole functions around each hunk, not just the hunk.
@@ -51,7 +51,7 @@ Collaborative review of a pull request with Jose. Become an expert reviewer and 
    ### Spec alignment
    Does it meet the acceptance criteria? Gaps?
 
-8. **Interactive.** Ask what Jose wants to dig into: a file, an alternative, a test to add.
+8. **Interactive.** Ask what the maintainer wants to dig into: a file, an alternative, a test to add.
 
 ## Always check
 

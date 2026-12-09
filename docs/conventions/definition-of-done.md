@@ -38,7 +38,7 @@ Read it as a lookup table: find the row for what you changed, do what it owes.
 | A **webhook endpoint** (Pey or Shopify) | Signature test (valid, wrong secret, tampered body, old timestamp, replayed id); dedupe with TTL; fast 2xx + enqueue; reserved concurrency in CDK |
 | A **state / transition** (spend, mandate, store request) | Test for every new allowed and forbidden transition; conditional update on `state` + `version`; the state diagram in its feature doc; UCP status mapping (`docs/features/protocol.md` §1.6) if it shows on a checkout |
 | A **mandate rule or MCP payment tool** | Evaluation-table tests (`docs/features/protocol.md` §3.6); concurrency test on spend reservation; phone/amount sourced from mandate; "no Pey call made" assertion on refusals; tool description says when *not* to use it |
-| An **MCP tool name, schema or description** | `docs/features/mcp-server.md`; tool-description lint test; scripted MCP client scenario in `make e2e-local`; treat as a public contract (one-way) |
+| An **MCP tool name, schema or description** | `docs/features/mcp-server.md`; tool-description lint test; scripted MCP client scenario in `scripts/mcp_agentic.py`; treat as a public contract (one-way) |
 | A **published JSON Schema / handler spec** (`spec/`) | Test vectors in `spec/test-vectors/`; Python and TS validators agree; version bump note |
 | A **DynamoDB table or GSI** | `docs/architecture.md` §6 data model; PITR + `RETAIN` on prod; least-privilege grants; call out replacement in Risk |
 | A **queue, schedule or async path** | DLQ + alarm; idempotent consumer; retry/backoff stated; sweeper/backstop if a message can be lost |
@@ -52,6 +52,6 @@ Read it as a lookup table: find the row for what you changed, do what it owes.
 ## Un-CI-able work belongs in the PR body
 
 Creating or rotating a secret, `cdk deploy`, Shopify dashboard settings, a live $0.01 run: name them under "Needs a
-human after merge" so Jose sees what's still owed. Deliberately deferred work goes in `docs/open-questions.md` or
+human after merge" so the maintainer sees what's still owed. Deliberately deferred work goes in `docs/open-questions.md` or
 the PR's "Needs a human after merge" section, with enough context to act on later. A decision that is written down is a decision; one
 that is only remembered is a bug.

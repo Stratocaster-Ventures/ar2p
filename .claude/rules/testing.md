@@ -11,7 +11,7 @@ paths:
 Full technique: `.claude/skills/writing-valuable-tests/SKILL.md`. Layers and scenarios: `docs/reference/testing.md`.
 
 - Layers: **unit** (pure logic), **contract** (requests/responses validated against `spec/pey-openapi.json`),
-  **simulated end-to-end** (Pey simulator / Prism, DynamoDB Local or moto), **live $0.01** (manual, Jose present,
+  **simulated end-to-end** (Pey simulator / Prism, DynamoDB Local or moto), **live $0.01** (manual, the maintainer present,
   never in CI).
 - **No test may reach `https://api.pey.mx` or real AWS.** Use a fake base URL (`https://pey.test`), `respx`, `moto`,
   DynamoDB Local. A `conftest.py` guard fails the session if `PEY_API_KEY` is set.

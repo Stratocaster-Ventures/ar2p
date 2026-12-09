@@ -6,7 +6,7 @@ description: Use when an approved plan exists and the goal is to autonomously im
 # Ship via AI Review
 
 Take an **approved plan** to a **converged PR**: implement → verify → open PR → loop through review until 5/5 or the
-round cap. The deliverable is the PR, not a description of one. Jose merges; you never do.
+round cap. The deliverable is the PR, not a description of one. The maintainer merges; you never do.
 
 **Core principle:** a PR isn't done when it's open. It's done when a reviewer that didn't write it has scored it and
 every scored (TIER 1) finding is resolved. Self-assess before external assessment, every time.
@@ -48,7 +48,7 @@ reasoning**.
    findings, at most five TIER 2 notes, and a verdict. Read-only: no edits, no network, no env vars."
 4. For a re-review, give it the previous review text and `git diff <prev-sha>..HEAD` as the delta, plus the author
    replies, so it follows REVIEW.md's re-review rules.
-5. Paste each round's review into the PR as a comment headed `## Local AI Code Review — X/5 (<short sha>)` so Jose
+5. Paste each round's review into the PR as a comment headed `## Local AI Code Review — X/5 (<short sha>)` so the maintainer
    sees it. A round = one subagent run on one commit.
 
 ## The Loop
@@ -75,7 +75,7 @@ reasoning**.
 7. **Read the verdict.** GitHub: `gh pr view <n> --json reviews,headRefOid` and `gh pr checks <n>`; confirm
    `commit_id` == head. Local: the subagent's output.
 8. **Decide.** 5/5 or clean Approve **and** CI green → DONE. Else if 3 rounds done → STOP and post a summary of
-   remaining findings (fixed / rebutted / open) for Jose. Else resolve and loop.
+   remaining findings (fixed / rebutted / open) for the maintainer. Else resolve and loop.
 9. **Resolve findings** with `superpowers:receiving-code-review`: verify each claim against current code; fix real
    ones; rebut wrong ones with reasons in a reply. No performed agreement.
 10. **Next round.** Push (no `--no-verify`, no force-push on shared branches). GitHub: comment `@claude PTAL`.
@@ -87,7 +87,7 @@ reasoning**.
 - CI green on the PR (`gh pr checks <n>`).
 - Self-review findings resolved before the PR opened.
 - Docs updated per `.claude/rules/docs.md` and `docs/open-questions.md`; human-only steps named in the PR body.
-- Reviewer at 5/5 / clean Approve on the head commit, or 3 rounds done and a summary posted for Jose.
+- Reviewer at 5/5 / clean Approve on the head commit, or 3 rounds done and a summary posted for the maintainer.
 
 ## Common Mistakes
 
@@ -100,7 +100,7 @@ reasoning**.
 | Opening as draft | Never reviewed. |
 | Agreeing with every finding to reach 5/5 | Verify first; a reasoned rebuttal counts as resolved. |
 | A 4th round | Cap is 3. Hand off. |
-| Calling live Pey to "really" verify | Never. Simulator/Prism only; live is Jose's "go live" + the live-test script. |
+| Calling live Pey to "really" verify | Never. Simulator/Prism only; live is the maintainer's "go live" + the live-test script. |
 
 ## Red Flags — STOP
 

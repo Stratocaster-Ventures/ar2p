@@ -47,8 +47,8 @@ the input (a plan), the framing (failure stories) and the output.
    yourself and confirm. Drop or correct what doesn't hold; say which you checked.
 4. **Apply accepted edits to the plan**, each in the task it names, so execution picks them up. The plan should end
    with the top 5 causes and a mitigation or test for each (CLAUDE.md §2.5).
-5. **Surface product decisions to Jose** (block vs. warn, which shops get it first, cap values) with options and
-   trade-offs. Don't decide them yourself. If Jose isn't around, list them under "Needs Jose" in the PR description.
+5. **Surface product decisions to the maintainer** (block vs. warn, which shops get it first, cap values) with options and
+   trade-offs. Don't decide them yourself. If the maintainer isn't around, list them under "Needs the maintainer" in the PR description.
 
 ## Subagent brief
 
@@ -88,6 +88,6 @@ Output, in this order:
 | Sending the reviewer your own take | Paths and checklist only. An anchored reviewer agrees with you. |
 | Relaying findings without opening the cited lines | Subagent mistakes sound as confident as its hits. Verify top claims. |
 | Edits written as advice ("consider idempotency") | Rewrite as a change to a named task, then apply it. |
-| Deciding product trade-offs to keep moving | List them for Jose with options. |
+| Deciding product trade-offs to keep moving | List them for the maintainer with options. |
 | Stories with no evidence | Each needs `file:line` (code or docs), or it's speculation. |
 | Running it on a shipped diff | Use PRA directly. |

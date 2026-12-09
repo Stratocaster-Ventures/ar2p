@@ -35,7 +35,7 @@ make demo        simulators behind tunnels for a deployed-stage demo (AWS creds,
 ## Critical rules
 
 - **Real money, no sandbox.** Never call `https://api.pey.mx` from tests, CI or a dev server; use respx, Prism or the
-  simulator. Live calls only via the live-test script, at 0.01 MXN, to `CODI_TEST_PHONE`, after Jose says "go live"
+  simulator. Live calls only via the live-test script, at 0.01 MXN, to `CODI_TEST_PHONE`, after the maintainer says "go live"
   in the session (`@pytest.mark.live`).
 - **Secrets.** Never print, log or commit `PEY_API_KEY`, `whsec_…` secrets, tokens or mandate codes. Check presence
   with `test -n "$PEY_API_KEY" && echo set`; never run `env` or `printenv`.
@@ -53,7 +53,7 @@ make demo        simulators behind tunnels for a deployed-stage demo (AWS creds,
 
 | Change | Update |
 |--------|--------|
-| Feature behavior or status | `docs/features/<feature>.md` (Status line too) |
+| Feature behavior or status | `docs/features/<feature>.md` (Status line too), `CHANGELOG.md` |
 | What an actor can do | `docs/user-stories.md` (`US-NN`, reference it in the PR) |
 | A decision with alternatives | `docs/adr/NNN-*.md` |
 | Components, tables, flows, alarms | `docs/architecture.md` |
@@ -66,4 +66,4 @@ make demo        simulators behind tunnels for a deployed-stage demo (AWS creds,
 Per feature: brainstorm → spike → spec → plan → `plan-premortem` → implement → `agentic-testing` →
 `production-readiness-assessment` → PR. Skills in `.claude/skills/`, rules in `.claude/rules/`, done criteria in
 `docs/conventions/definition-of-done.md`, review policy in `REVIEW.md`. One feature per PR, conventional commit
-titles (`feat(pey): …`). Jose merges; never push to `main`.
+titles (`feat(pey): …`). The maintainer merges; never push to `main`.

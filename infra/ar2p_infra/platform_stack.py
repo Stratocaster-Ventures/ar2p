@@ -338,7 +338,7 @@ class PlatformStack(cdk.Stack):
     ) -> None:
         """Lambda errors and the two mandate-web log events an operator must see (architecture.md §8).
 
-        The topic has no subscription in code: Jose subscribes his email by hand (no address in the repo).
+        No subscription in code: the operator subscribes an email by hand (no address in the repo).
         """
         topic = sns.Topic(self, "Alerts", topic_name=f"ar2p-{stage}-alerts", enforce_ssl=True)
         action = cw_actions.SnsAction(topic)

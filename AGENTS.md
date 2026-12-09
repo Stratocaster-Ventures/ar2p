@@ -1,12 +1,12 @@
 # AGENTS.md
 
 Instructions for any coding agent (non-Claude agents included). The source of truth is **`CLAUDE.md`**: read it in
-full before doing anything. Its §0 safety rules override everything else.
+full before doing anything. Its "Critical rules" section overrides everything else.
 
 The short version:
 
 - **Real money, no sandbox.** Never call `https://api.pey.mx` from tests, CI or local runs. Use the Prism mock or the
-  Pey simulator. Live calls only via the live-test script, only when Jose says "go live".
+  Pey simulator. Live calls only via the live-test script, only when the maintainer says "go live".
 - **Secrets.** Never print, log or commit `PEY_API_KEY` or any token/secret. Check presence with `test -n`.
 - **No real phone numbers** anywhere: `0000000000` in tests, `55XXXXXXXX` in prose.
 - **No outbound communication** and **no invented API fields** (Pey fields only from `spec/pey-openapi.json`).

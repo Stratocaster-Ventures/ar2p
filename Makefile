@@ -17,6 +17,7 @@ install: ## uv sync + lefthook git hooks
 lint: ## ruff check + format check
 	$(UV) ruff check .
 	$(UV) ruff format --check .
+	$(UV) python scripts/check_links.py
 
 fmt: ## ruff fix + format
 	$(UV) ruff check --fix .

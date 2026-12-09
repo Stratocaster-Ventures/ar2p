@@ -17,7 +17,7 @@ handed back to the asker.
 ## The Iron Rule: Answer, Don't Ask
 
 Every question the review raises, **you answer by looking**. Hand back a question only when the answer needs
-something outside the repo (a product decision, a Pey behavior not in `pey-openapi.json`, Jose's intent). Those go
+something outside the repo (a product decision, a Pey behavior not in `pey-openapi.json`, the maintainer's intent). Those go
 to `docs/open-questions.md`.
 
 | You're about to write… | Instead |
@@ -100,7 +100,7 @@ Work through the dimensions in order. Investigate first, then state a finding wi
    silently skipped; a clean dimension is a finding too.
 3. **What you verified:** one or two lines of the concrete facts you checked.
 4. **Recommendation:** what to do before merge vs. what to defer, and where deferred work is written down
-   (`docs/open-questions.md`, a follow-up issue, or "Needs Jose" in the PR description).
+   (`docs/open-questions.md`, a follow-up issue, or "Needs the maintainer" in the PR description).
 
 ## Red Flags — STOP
 

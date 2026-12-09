@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Schemas, examples and test vectors (#1), mandate evaluation §3.6 (#6), purchase authorization §3.5 (#8) and mandate signing §3.3 (#10): shipped (2026-12-01). Strict JCS (Q-JWS-JCS) and TS SDK (§5): planned. |
+| **Status** | Shipped (2026-12-01); planned items: [Roadmap](../../README.md#roadmap) |
 | **Code** | `spec/handlers/codi_push/`, `spec/mandate/`, `spec/test-vectors/`, `spec/vendor/ucp/2026-08-25/`, `spec/tests/test_schemas.py`; Python: `packages/py/ar2p/src/ar2p/mandate/` |
 | **Related** | ADRs [001](../adr/001-python-lambda-cdk.md), [003](../adr/003-names-and-namespace.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md); stories US-04, US-05, US-06, US-12, US-13, US-14; [mandate.md](mandate.md); open questions Q-UCP-EXT, Q-SPEC-VERSION-PATH, Q-AJV-STRICT |
 
@@ -432,7 +432,7 @@ The full set (≥ 20 vectors, including ISO-week edges and month-end) is in `spe
   implement it.
 - **MCP**: the platform side is an MCP server, so any MCP client can use the handler ([mcp-server.md](mcp-server.md)).
 
-## 5. TS SDK surface (`@ar2p/sdk`, P1)
+## 5. TS SDK surface (`@ar2p/sdk`, not built yet: [Roadmap](../../README.md#roadmap))
 
 ```ts
 export type CodiPhoneInstrument = { id: string; handler_id: string; type: "codi_phone";

@@ -8,7 +8,7 @@ and a REST `dev.ucp.shopping` endpoint (mcp-server.md §7). The endpoint comes f
         --profile-url https://<APP_HOST>/s/<shopKey>/ucp/profile \\
         --table <MerchantsTable output>  [--endpoint-url http://localhost:8011]
 
-Writing to a deployed table needs AWS credentials (Jose); no money is involved.
+Writing to a deployed table needs AWS credentials (the operator's); no money is involved.
 """
 
 import argparse

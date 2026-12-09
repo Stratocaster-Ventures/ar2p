@@ -14,7 +14,7 @@ paths:
 - **Pey takes a JSON `number` in MXN with 2 decimals.** Convert once, at the Pey client edge: `centavos / 100` as a
   2-decimal value. Nowhere else.
 - Reject: non-MXN currency, amounts ≤ 0, more than 2 decimals, above 1,000,000 MXN (the `/codi/pn` max).
-- **Live cap:** the Pey client refuses any amount above `PEY_MAX_LIVE_AMOUNT` (default `0.01`) unless Jose raises it.
+- **Live cap:** the Pey client refuses any amount above `PEY_MAX_LIVE_AMOUNT` (default `0.01`) unless the maintainer raises it.
   Outside `STAGE=prod`, the client refuses any payer phone other than `CODI_TEST_PHONE`.
 - Amount on a webhook must equal the charge amount; a mismatch → `NEEDS_ATTENTION`, never mark paid.
 - Phone and amount for an agent payment come from the **mandate and the checkout**, never from tool input.

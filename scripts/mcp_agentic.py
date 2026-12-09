@@ -3,7 +3,7 @@ send pushes through the Pey simulator, with state in DynamoDB Local. No AWS, no 
 
 Expects running (see docs/features/mcp-server.md "Agentic run"):
   - DynamoDB Local          DYNAMODB_ENDPOINT   (e.g. http://localhost:8011)
-  - Pey simulator           PEY_SIM_URL         (from the feat/pey-sim worktree, PEY_SIM_PAY_AFTER_SECONDS=2)
+  - Pey simulator           PEY_SIM_URL         (`make sim`, PEY_SIM_PAY_AFTER_SECONDS=2)
   - MCP server (uvicorn)    MCP_URL             with the table env vars printed by scripts/local_tables.py
   - fake merchants          STORE1_URL (codi_push_tienda_fake), STORE2_URL (codi_push_tienda_dos)
 
