@@ -21,7 +21,7 @@ paths:
 | Permissions | Top-level `permissions: {}` or minimal; grant per job (`contents: read` by default). |
 | Dangerous triggers | No `pull_request_target` that checks out PR head. |
 | Env injection | No untrusted input into `$GITHUB_ENV` / `$GITHUB_OUTPUT`. |
-| Live money | No workflow step may reach `api.pey.mx`. No `cdk deploy` from CI without Jose's explicit setup. |
+| Live money | No workflow step may reach `api.pey.mx`. No `cdk deploy` from CI without the maintainer's explicit setup. |
 
 ## CDK (infra/)
 

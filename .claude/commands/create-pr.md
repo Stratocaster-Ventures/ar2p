@@ -1,7 +1,7 @@
 # Create Pull Request
 
 Creates or updates a PR from the current branch to `main` (or the parent branch in a stack), filling
-`.github/pull_request_template.md`. Jose merges; never merge, force-push or use `--no-verify`.
+`.github/pull_request_template.md`. The maintainer merges; never merge, force-push or use `--no-verify`.
 
 ## Workflow
 
@@ -19,7 +19,7 @@ Creates or updates a PR from the current branch to `main` (or the parent branch 
      lefthook.
 
 4. **Analyze.** Find the one point a reviewer must understand and the smallest view that shows it (see **Summary
-   views**). Collect evidence while you have it: `make e2e-local` output, the failing-then-passing test, simulator
+   views**). Collect evidence while you have it: `make e2e` / `scripts/mcp_agentic.py` output, the failing-then-passing test, simulator
    request logs (see `agentic-testing`).
 
 5. **Fill the template.** Every section. Delete Completeness rows that don't apply; "none" beats an empty section.
@@ -59,7 +59,7 @@ A huge body because the diff is huge → the PR is too big; suggest `stacked-prs
 
 Before and after, not a claim. Strongest first:
 
-1. `make e2e-local` / scripted MCP client output for the scenarios touched, with exit code.
+1. `make e2e` / scripted MCP client output for the scenarios touched, with exit code.
 2. The test that failed and now passes, by name, with its assertion.
 3. Simulator request log (e.g. "one `POST /codi/pn` after a timeout") or DynamoDB Local state.
 4. Screenshot/GIF for UI changes (admin, Thank-you block).

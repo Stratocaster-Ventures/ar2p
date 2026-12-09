@@ -9,5 +9,5 @@
 - gitleaks runs in lefthook pre-commit and in CI. Never bypass with `--no-verify`.
 - Test values are obviously fake (`test-key-not-real`) and generated in the test.
 - Never write a real phone number anywhere: `0000000000` in tests, `55XXXXXXXX` in prose.
-- If a secret is exposed (in a log, commit, or transcript): stop, tell Jose, and treat it as needing rotation. Don't
+- If a secret is exposed (in a log, commit, or transcript): stop, tell the maintainer, and treat it as needing rotation. Don't
   try to scrub git history yourself.

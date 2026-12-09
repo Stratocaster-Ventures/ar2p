@@ -36,7 +36,7 @@ jobs:
       - run: uv sync --all-packages --frozen
       - run: make lint
       - run: make typecheck
-      - run: make test
+      - run: uv run --all-packages pytest --cov=packages --cov=services --cov=tools --cov-report=term:skip-covered  # report only, no gate
       - run: make synth
 
   secrets:

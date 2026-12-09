@@ -75,7 +75,8 @@ def parse_terms(
 ) -> Terms:
     """Validate the caps, stores and expiry the user typed. Raises FormError (Spanish) on bad input."""
     per_purchase = _cap(form, "per_purchase", required=True)
-    assert per_purchase is not None
+    if per_purchase is None:
+        raise FormError("per_purchase", "Escribe un límite por compra.")
     caps = {p: _cap(form, p, required=False) for p in PERIODS}
     for p, c in caps.items():
         if c is not None and c < per_purchase:

@@ -13,7 +13,7 @@ Check pasted logs for keys, Authorization headers and unmasked phones first.
 -->
 
 - [ ] `make check` → exit 0
-- [ ] `make up && make dev` then `make e2e-local` → exit 0 (scenarios: …)
+- [ ] `make up` then `make e2e` → exit 0 (scenarios: …)
 - [ ] `make synth` → exit 0 (infra changes)
 
 ## Tests added

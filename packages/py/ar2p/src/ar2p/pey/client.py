@@ -322,7 +322,8 @@ class PeyClient:
                 ) from None
             if attempt < MAX_ATTEMPTS:
                 self._backoff(path, attempt, last.status, charge_id, deadline)
-        assert last is not None
+        if last is None:  # unreachable while MAX_ATTEMPTS >= 1; outcome-unknown is the safe default
+            raise PeyOutcomeUnknown(None, "NO_ATTEMPT", "create made no attempt; reconcile by chargeId")
         raise last
 
     def _get[M: BaseModel](
@@ -344,7 +345,8 @@ class PeyClient:
                 last = error_from_response(resp)
             if attempt < MAX_ATTEMPTS:
                 self._backoff(path, attempt, last.status, None, deadline)
-        assert last is not None
+        if last is None:  # unreachable while MAX_ATTEMPTS >= 1
+            raise PeyRetryable(None, "NO_ATTEMPT", "GET made no attempt")
         raise last
 
     def _request_timeout(self, deadline: float | None) -> float:

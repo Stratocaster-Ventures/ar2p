@@ -13,7 +13,7 @@ feature each; a stack is how a feature bigger than one PR stays reviewable.
 ```bash
 git town version   # missing: brew install git-town
 git town config    # not configured: git town config setup
-gh auth status     # not authenticated: ask Jose to run gh auth login
+gh auth status     # not authenticated: ask the maintainer to run gh auth login
 ```
 
 Recommended config:
@@ -35,11 +35,11 @@ Don't proceed until all three pass.
    3. charge-fsm          → Charge state machine, DynamoDB conditional updates, idempotency tests
    4. mcp-pay-tool        → MCP tool + mandate check + CDK wiring
    ```
-3. **Wait for Jose's explicit yes.**
+3. **Wait for the maintainer's explicit yes.**
 4. Create: `git town hack money-phone-utils` → code, commit → `git town append pey-client` → …
 5. Each branch must pass `make check` (and `make synth` if it touches `infra/`) on its own.
-6. **Stop.** Jose reviews with `git town diff-parent` per branch.
-7. Only when Jose says "propose": `git town propose --stack`.
+6. **Stop.** The maintainer reviews with `git town diff-parent` per branch.
+7. Only when the maintainer says "propose": `git town propose --stack`.
 
 ## Mode: Split Existing Branch
 
@@ -102,4 +102,4 @@ Then the normal template (`.github/pull_request_template.md`). Note: the AI revi
 - Branch N imports from branch N+1 → dependencies flow down only.
 - A branch that fails `make check` alone.
 - "Just squash this one", "I'll sync later", manual `git rebase` / `git push --force` on the stack.
-- Proposing without Jose's review.
+- Proposing without the maintainer's review.

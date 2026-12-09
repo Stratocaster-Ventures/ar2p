@@ -60,7 +60,7 @@ testpaths = [
 pythonpath = ["infra", "scripts"]
 addopts = "-q --strict-markers"
 markers = [
-  "live: hits the real Pey API; never runs in CI (needs Jose's go)",
+  "live: hits the real Pey API; never runs in CI (needs the maintainer's go)",
   "prism: needs the Prism mock of the Pey OpenAPI on localhost:4010 (`make up`); skips if absent",
 ]
 asyncio_mode = "auto"

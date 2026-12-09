@@ -1,9 +1,10 @@
 # Architecture
 
 AR2P is the platform side of agentic CoDi payments: an MCP server agents talk to, a mandate web app users talk to,
-and a Python library (plus a TS SDK) that any merchant or platform can use. Merchants are reached only over the
-public protocol (UCP REST plus `dev.ar2p.codi_push`). A Shopify app, AR2P Checkout, consumes this library and is one
-such merchant; it lives in its own repo and this repo never depends on it.
+and a Python library that any store or platform can use (a TS SDK is on the [Roadmap](../README.md#roadmap)). Stores
+are reached only over the public protocol (UCP REST plus `dev.ar2p.codi_push`). A Shopify app, AR2P Checkout,
+consumes this library and is one such store; it lives in its own repo and this repo never depends on it. Terms:
+[glossary.md](glossary.md).
 
 Protocol details are in [features/protocol.md](features/protocol.md); decisions in [adr/](adr/).
 
@@ -11,7 +12,6 @@ Protocol details are in [features/protocol.md](features/protocol.md); decisions 
 
 ```
 packages/py/ar2p/        pip package: Pey client, money/phone, mandate engine, webhooks
-packages/ts/sdk/         @ar2p/sdk (planned): schema types, validators, mandate evaluator, UCP client
 services/mcp/            MCP server (Lambda)
 services/mandate_web/    mandate pages + platform Pey webhook (Lambda, server-rendered HTML)
 spec/                    handler + mandate JSON Schemas, shared test vectors, pinned pey-openapi.json
@@ -26,7 +26,7 @@ later PyPI). Never the reverse. The MCP server talks to every merchant, includin
 
 ```mermaid
 flowchart LR
-  AG["MCP host<br/>(AI assistant)"]
+  AG["MCP host<br/>(agent)"]
   subgraph Core["AR2P platform (AWS, CDK)"]
     MCP["MCP server<br/>API GW + Lambda (Py)"]
     MW["Mandate web<br/>API GW + Lambda (Py)"]
@@ -35,7 +35,7 @@ flowchart LR
   end
   MER["UCP business<br/>(merchant, own Pey key)"]
   PEY["Pey API<br/>api.pey.mx"]
-  BANK["Payer's bank app<br/>(CoDi push)"]
+  BANK["User's bank app<br/>(CoDi request)"]
 
   AG -->|MCP Streamable HTTP| MCP
   MCP --> MDB
@@ -50,7 +50,7 @@ flowchart LR
 | Component | Runtime | Responsibility | Doc |
 |-----------|---------|----------------|-----|
 | MCP server | Lambda (Py) + HTTP API, `mcp>=2.3` stateless Streamable HTTP via Lambda Web Adapter | Agent tools, mandate checks, calls merchant UCP endpoints, MCP Apps widgets | [mcp-server](features/mcp-server.md) |
-| Mandate web | Lambda (Py) + HTTP API, server-rendered HTML | Create, edit, revoke mandates; phone verification and store approval by $0.01 CoDi push; shows the mandate code | [mandate](features/mandate.md) |
+| Mandate web | Lambda (Py) + HTTP API, server-rendered HTML | Create, edit, revoke mandates; phone verification and store approval by $0.01 CoDi request; shows the mandate code | [mandate](features/mandate.md) |
 | `ar2p` Py lib | library | Pey client, Standard Webhooks verify, mandate engine, handler models, money and phone utils | [pey-client](features/pey-client.md), [webhooks](features/webhooks.md), [mandate](features/mandate.md) |
 | `@ar2p/sdk` | library (TS) | Schema types and validators, mandate evaluator, UCP + codi_push client | [protocol](features/protocol.md) §5 |
 | Published schemas | static files | Handler, mandate and extension JSON Schemas under `dev.ar2p` | [protocol](features/protocol.md) §2 |
@@ -74,8 +74,8 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   autonumber
-  actor U as Shopper
-  participant AG as MCP host (AI assistant)
+  actor U as User
+  participant AG as MCP host (agent)
   participant MCP as MCP server (AR2P)
   participant MER as UCP business (merchant)
   participant PEY as Pey API
@@ -128,7 +128,7 @@ The agent requests, the user approves in the bank app, the platform adds. Full d
 ```mermaid
 sequenceDiagram
   autonumber
-  actor U as Shopper
+  actor U as User
   participant AG as MCP host
   participant MCP as MCP server
   participant MW as Mandate web
@@ -207,7 +207,7 @@ sequenceDiagram
   they go with the stack.
 - MCP server: per tool call, log the tool name, the store id, the reason code and the latency; refusals also log a
   hash of the mandate id ([mcp-server](features/mcp-server.md) §9).
-- Alarms (`platform_stack.py` `_alarms`, all to the SNS topic `ar2p-{stage}-alerts`; Jose subscribes his email by
+- Alarms (`platform_stack.py` `_alarms`, all to the SNS topic `ar2p-{stage}-alerts`; the operator subscribes an email by
   hand): API 5xx > 0 in 5 min (`Api5xx`; behind the Web Adapter an app exception is an HTTP 500, not a Lambda
   error); Lambda errors (crashes, timeouts) > 0 in 5 min on the MCP server (`McpServerErrors`) and the mandate web
   (`MandateWebErrors`);
@@ -215,5 +215,5 @@ sequenceDiagram
   `webhook.rejected` > 5 in 5 min (`WebhookRejected`, namespace `AR2P/{stage}`).
 - Throttling: stage default 10 rps / burst 20; `POST /webhooks/pey/platform` has its own route setting (20 / 40):
   an explicit, higher limit for Pey's deliveries.
-- Planned: Lambda Powertools metrics and tracing (`PayRequested`, `PayRefused{reason}`, `PayCompleted`,
+- Not built yet ([Roadmap](../README.md#roadmap)): Lambda Powertools metrics and tracing (`PayRequested`, `PayRefused{reason}`, `PayCompleted`,
   `SecondsToPaid`) and the mandate hash on every tool-call log.
