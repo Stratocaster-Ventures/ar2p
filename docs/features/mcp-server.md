@@ -178,6 +178,8 @@ store blip), and only if the host advertises `serverTools`. It shows Spanish cop
 English `message`, and links only `https://` URLs (`order.url` is also filtered server-side). The cart widget is
 still planned.
 
+Screenshots (light and dark, 390 px host): `docs/features/img/pay-widget/` (waiting, paid, refused).
+
 **Live update.** The pay widget asks the host to call `get_checkout_status` every 2.5 s while it's visible, through
 the MCP Apps tools-call bridge (`tools/call` from the iframe through the host). Stop at a terminal state or after
 `expires_at + 60 s`. If the host doesn't allow iframe tool calls, the widget shows a static state and the agent polls
