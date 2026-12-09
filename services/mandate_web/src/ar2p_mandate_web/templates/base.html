@@ -13,16 +13,17 @@
   <a class="skip" href="#main">Saltar al contenido</a>
   <div class="frame">
     <header class="top">
-      <a class="mark" href="/m/new" aria-label="AR2P, inicio"><span class="mark-sq" aria-hidden="true"></span>AR2P</a>
+      <a class="mark" href="/" aria-label="AR2P, inicio"><span class="mark-sq" aria-hidden="true"></span>AR2P</a>
       <span class="top-note">Reglas de gasto para tu agente</span>
     </header>
-    <main id="main" class="main">
+    <main id="main" class="main{% block main_class %}{% endblock %}">
       {% block main %}{% endblock %}
     </main>
   </div>
   <footer class="foot">
     <p>AR2P nunca mueve tu dinero sin tu aprobación en la app de tu banco.</p>
     <p><a href="/m/privacidad">Aviso de privacidad</a></p>
+    {% block foot_extra %}{% endblock %}
   </footer>
 </body>
 </html>

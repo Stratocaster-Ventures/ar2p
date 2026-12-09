@@ -2,16 +2,7 @@
 {% block title %}Crea tus reglas de gasto{% endblock %}
 {% block main %}
 <section class="hero">
-  <svg class="route" viewBox="0 0 320 96" role="img" aria-label="Tu agente pide, la tienda cobra, tú apruebas en tu celular">
-    <g class="hair" fill="none">
-      <path d="M4.5 40.5h64v40h-64z"/><path d="M0.5 40.5l8-16h56l8 16"/><path d="M28.5 80.5v-20h16v20"/>
-      <path class="wire" d="M84 60.5h148"/>
-      <rect x="244.5" y="18.5" width="38" height="66" rx="6"/><path d="M258 78.5h11"/>
-    </g>
-    <rect class="note" x="250" y="28" width="26" height="9" rx="2"/>
-    <rect class="packet" x="84" y="57" width="7" height="7"/>
-    <text class="tag" x="36.5" y="94">Tienda</text><text class="tag" x="263.5" y="94">Tu celular</text>
-  </svg>
+  {% include "_route.html" %}
   <span class="badge">Pagos con CoDi</span>
   <h1>Tus reglas,<br>tu agente.</h1>
   <p class="lede">Define cuánto y dónde puede pedir pagos tu agente de IA. Cada pago lo apruebas tú en la app de tu banco.</p>

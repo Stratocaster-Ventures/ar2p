@@ -20,10 +20,11 @@ def test_mcp_routes_exist(template: Template) -> None:
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /mcp"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /.well-known/ucp"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /m/{proxy+}"})
+    template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /m/{proxy+}"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /static/{proxy+}"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /webhooks/pey/platform"})
-    template.resource_count_is("AWS::ApiGatewayV2::Route", 7)
+    template.resource_count_is("AWS::ApiGatewayV2::Route", 8)
 
 
 def test_mcp_lambda_runtime_and_limits(template: Template) -> None:

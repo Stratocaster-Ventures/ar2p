@@ -26,6 +26,7 @@ Shared with the MCP server (one source of truth): `MandateRecord`/`StoreRequest`
 
 | Route | What |
 |-------|------|
+| `GET /` | Landing page (Spanish): what AR2P is, how it works, why it's safe, the MCP server URL with a Copiar button, and "Demo: pagos simulados, sin dinero real" in the footer when `/m/pey-mode` is `double`. The MCP URL is `MCP_URL` if set, else `https://{PLATFORM_HOST}/mcp` (the stack's `McpUrl` output) |
 | `GET/POST /m/new` | Form; POST creates the mandate (`PENDING_VERIFICATION`) and sends the $0.01 "Verificacion AR2P" push |
 | `GET /m/privacidad` | Aviso de privacidad; the responsible party, domicile and ARCO contact come from deploy config |
 | `GET /m/pey-mode` | `{"pey": "off" \| "double" \| "live"}`, checked by `scripts/dev_agent_run.py` before any push |
