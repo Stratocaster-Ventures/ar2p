@@ -20,6 +20,7 @@ docs/               architecture, user stories, adr/, features/, reference/, ope
 ## Commands
 
 ```
+make help        list the targets (the default goal)
 make install     uv sync + lefthook hooks
 make check       lint + typecheck + test + synth: the gate before every PR (read the exit code, never via a pipe)
 make fmt         ruff fix + format
@@ -27,6 +28,8 @@ make test        pytest (never touches the network or real money)
 make synth       cdk synth for stage dev (no AWS credentials needed)
 make up | down   DynamoDB Local on :8000, Pey mock (Prism) on :4010
 make secrets     gitleaks over the git history
+make e2e         mandate pages end to end vs the Pey simulator (needs make up)
+make demo        simulators behind tunnels for a deployed-stage demo (AWS creds, cloudflared)
 ```
 
 ## Critical rules
