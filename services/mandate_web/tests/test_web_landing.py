@@ -1,4 +1,4 @@
-"""The landing page at `/`: the CTA, the MCP URL from config, the demo labels only against a Pey double, and markup the
+"""The landing page at `/` (merchant-first): the install CTA, the MCP URL from config, the demo labels only against a Pey double, and markup the
 strict CSP can render (no inline style or script)."""
 
 import re
@@ -22,7 +22,7 @@ def test_landing_links_to_create_and_shows_the_mcp_url(world: World, monkeypatch
     assert world.client.get("/m/new").status_code == 200
     assert world.client.get("/static/landing.css").status_code == 200
     assert world.client.get("/static/landing.js").status_code == 200
-    assert world.client.get("/static/fonts/SpaceGrotesk.woff2").status_code == 200
+    assert world.client.get("/static/fonts/Geist.woff2").status_code == 200
 
 
 def test_mcp_url_env_overrides_the_derived_one(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -52,4 +52,24 @@ def test_landing_has_nothing_the_csp_would_block(world: World) -> None:
     assert "<style" not in text and " style=" not in text
     assert all("src=" in tag for tag in re.findall(r"<script[^>]*>", text))
     assert not re.search(r"\son[a-z]+=", text)  # no inline event handlers
-    assert not re.search(r"(src|href)=\"(https?:)?//", text)  # no CDN or remote fonts
+    # no CDN or remote fonts: every asset (src, <link href>) is self-hosted; outbound <a href> links are fine
+    assert not re.search(r"src=\"(https?:)?//", text)
+    assert not re.search(r"<link[^>]*href=\"(https?:)?//", text)
+
+
+def test_merchant_cta_first_and_shopper_link_second(world: World) -> None:
+    text = world.client.get("/").text
+    mailto = (
+        'href="mailto:jose@stratocaster.ventures?subject=Enlace%20de%20instalaci%C3%B3n%20AR2P%20Checkout"'
+    )
+    assert mailto in text and "Pide tu enlace de instalación" in text
+    assert text.index(mailto) < text.index('href="/m/new"')  # shoppers' rules page is the secondary link
+    assert "Pagar con CoDi (pey)" in text
+
+
+def test_landing_assets_are_served(world: World) -> None:
+    text = world.client.get("/").text
+    assets = set(re.findall(r'(?:src|href)="(/static/[^"]+)"', text))
+    assert any(a.startswith("/static/img/") for a in assets)
+    for a in assets:
+        assert world.client.get(a).status_code == 200, a

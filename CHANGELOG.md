@@ -15,6 +15,10 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing page at `/` rewritten for Shopify store owners: dark layout, hero CTA "Pide tu enlace de instalación"
+  (`mailto:`) for the AR2P Checkout app, a phone and order row that turn approved and paid on the same beat, setup
+  steps, the webhook log, AI agents via UCP/MCP, and a shoppers' section linking `/m/new`. Real screenshots as
+  self-hosted WebP in `static/img/`; the unused Space Grotesk font is removed.
 - Landing page at `/` redesigned: hero carousel of one purchase, the mandate vs an injected prompt, Para tiendas,
   Abierto; own layout with `static/landing.css` and `static/landing.js` under the same strict CSP; self-hosted Space
   Grotesk; paid examples labelled "Simulado · sin dinero real" on simulator stages and "Ejemplo" elsewhere.
