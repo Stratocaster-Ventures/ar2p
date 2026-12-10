@@ -219,11 +219,24 @@
 </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-in">
-    <span class="mark">AR2P</span>
-    <span class="dim">Proyecto para Hackatón México 2026. AR2P no es un producto oficial de Pey ni de CoDi.</span>
-    <a href="/m/privacidad">Aviso de privacidad</a>
+<footer class="foot" aria-labelledby="foot-title">
+  <canvas class="mosaic" aria-hidden="true"></canvas>
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <span class="mark foot-mark"><i aria-hidden="true"></i>AR2P</span>
+      <p id="foot-title">Cobros CoDi para tiendas Shopify en México, también de agentes de IA.</p>
+      <a class="btn btn-light sm" href="{{ install }}">Pide tu enlace de instalación</a>
+    </div>
+    <nav class="foot-cols" aria-label="Pie de página">
+      <div><h3>Tiendas</h3><a href="#como">Cómo funciona</a><a href="#pedidos">Pedidos pagados solos</a><a href="#agentes">Agentes de IA</a><a href="{{ gh }}/ar2p-checkout#readme">Cómo se instala</a></div>
+      <div><h3>Desarrolladores</h3><a href="{{ gh }}/ar2p/blob/main/docs/features/protocol.md">Protocolo</a><a href="{{ gh }}/ar2p/blob/main/docs/features/mcp-server.md">Servidor MCP</a><a href="#abierto">Apache-2.0</a></div>
+      <div><h3>Compradores</h3><a href="#clientes">Tus reglas de gasto</a><a href="/m/new">Crea tus reglas</a><a href="/m/privacidad">Aviso de privacidad</a></div>
+    </nav>
+    <div class="foot-qr" aria-hidden="true"></div>
+  </div>
+  <div class="wrap foot-base">
+    <span>Proyecto para Hackatón México 2026. AR2P no es un producto oficial de Pey ni de CoDi.</span>
+    {% if demo %}<span>Demo: pagos simulados, sin dinero real</span>{% endif %}
   </div>
 </footer>
 </body>

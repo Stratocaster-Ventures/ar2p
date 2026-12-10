@@ -21,6 +21,9 @@ Feature docs keep only a one-word Status; the PR history lives here.
   self-hosted WebP in `static/img/`; the unused Space Grotesk font is removed.
 - Landing: a 25 s demo loop below the hero (`static/video/ar2p-sizzle-720.mp4`, ~3 MB, muted, plays only on
   screen and never under reduced motion, labelled "Pagos simulados en este video"); the CSP gains `media-src 'self'`.
+- Landing footer: brand, CTA and three link columns (Tiendas, Desarrolladores, Compradores) over a canvas mosaic of
+  squares; on screen some of them fly into a decorative QR-like block (it encodes nothing) and a green ripple runs out
+  from it; static under reduced motion.
 - Landing page at `/` redesigned: hero carousel of one purchase, the mandate vs an injected prompt, Para tiendas,
   Abierto; own layout with `static/landing.css` and `static/landing.js` under the same strict CSP; self-hosted Space
   Grotesk; paid examples labelled "Simulado · sin dinero real" on simulator stages and "Ejemplo" elsewhere.

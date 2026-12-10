@@ -171,10 +171,19 @@ tr:last-child td{border-bottom:0}
 
 .close{margin-top:120px;padding:112px 0 120px;border-top:1px solid var(--line);text-align:center}
 .close h2{font-size:clamp(2rem,4.4vw,3.4rem)}
-.foot{border-top:1px solid var(--line);padding:28px 0;font-size:13px}
-.foot-in{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
-.foot-in .dim{margin-right:auto}
-.foot a{color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+/* footer: a mosaic of squares on a canvas behind it; on the right some of them settle into a QR-like block */
+.foot{position:relative;border-top:1px solid var(--line);padding:88px 0 28px;font-size:14px;overflow:hidden;isolation:isolate}
+.mosaic{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.foot-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 300px;gap:48px;align-items:start}
+.foot-brand p{color:var(--soft);max-width:28ch;margin:14px 0 22px}
+.foot-mark{display:inline-flex;align-items:center;gap:10px;font-size:22px}
+.foot-mark i{width:14px;height:14px;background:var(--accent);display:block}
+.foot-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.foot-cols h3{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:6px 0 16px}
+.foot-cols a{display:block;color:var(--soft);padding:5px 0}
+.foot-cols a:hover{color:var(--ink)}
+.foot-qr{width:300px;height:300px}
+.foot-base{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between;margin-top:72px;padding-top:22px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
 
 /* responsive */
 /* demo loop below the hero: 16:9, sized by the wrap; the poster stands in under reduced motion */
@@ -182,6 +191,7 @@ tr:last-child td{border-bottom:0}
 .reel{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .reel video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--bg)}
 @media (max-width:1020px){
+  .foot-grid{grid-template-columns:1fr 1fr}.foot-cols{grid-column:1 / -1;order:3}.foot-qr{justify-self:end;width:220px;height:220px}
   .hero-grid,.two,.two.wide-left,.open{grid-template-columns:minmax(0,1fr);gap:32px}
   .hero-grid{min-height:0}
   .wide-grid{grid-template-columns:minmax(0,1fr)}
@@ -189,6 +199,7 @@ tr:last-child td{border-bottom:0}
   .visual{max-width:22rem;width:100%;margin:0 auto}
 }
 @media (max-width:760px){
+  .foot{padding-top:64px}.foot-grid{grid-template-columns:1fr;gap:36px}.foot-qr{justify-self:start;width:180px;height:180px}.foot-cols{grid-template-columns:1fr 1fr}
   html{scroll-padding-top:116px}
   .wrap{padding:0 20px}
   .nav-in{flex-wrap:wrap;gap:0 16px;justify-content:space-between;padding-top:10px}

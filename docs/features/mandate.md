@@ -105,7 +105,9 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     animation. Below the hero, a 25 s demo loop (`static/video/ar2p-sizzle-720.mp4`, ~3 MB so the Lambda response
     stays under its 6 MB cap after base64; served with range requests for Safari; CSP `media-src 'self'`) plays
     muted only while on screen and never under reduced motion; its caption says the payments are simulated.
-    Source: `docs/video/sizzle/` in the hackathon workspace. Screenshots: `docs/features/img/landing/`.
+    Source: `docs/video/sizzle/` in the hackathon workspace. The footer draws a mosaic of squares on a canvas; on
+    screen some settle into a decorative QR-like block (finder squares plus seeded modules, no format bits, so it
+    encodes nothing). Screenshots: `docs/features/img/landing/`.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated
