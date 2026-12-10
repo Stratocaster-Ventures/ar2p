@@ -157,6 +157,8 @@ if (mosaic && slot) {
   }
   let W, H, cell, q, tiles, start = null, raf = 0, visible = false;
   const layout = () => {
+    const close = document.querySelector('.close'), rise = close ? close.offsetHeight : 0;
+    mosaic.style.top = `${-rise}px`; mosaic.style.height = `${mosaic.parentElement.offsetHeight + rise}px`;
     const dpr = Math.min(devicePixelRatio || 1, 2), r = mosaic.getBoundingClientRect(), s = slot.getBoundingClientRect();
     W = r.width; H = r.height; mosaic.width = W * dpr; mosaic.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cell = s.width / N; q = { x: s.left - r.left, y: s.top - r.top };
@@ -170,9 +172,10 @@ if (mosaic && slot) {
       const h = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1;
       const px = i * g, py = j * g, dist = Math.hypot(px - cx, py - cy);
       const near = Math.max(0, 1 - dist / (W * 0.55)); // the field thins out away from the QR, so text stays clean
-      if (Math.abs(h) < 0.9 - 0.25 * near) continue;
-      const twinkle = (0.03 + 0.05 * Math.max(0, Math.sin(t * 1.3 + h * 40))) * (0.3 + near);
-      const ring = t > 2.4 ? Math.max(0, 1 - Math.abs(dist - wave) / 70) * near : 0;
+      const fade = Math.min(1, Math.max(0, py / (H * 0.6))) ** 1.6; // transparent at the top, full by the footer
+      if (Math.abs(h) < 0.9 - 0.25 * near * fade) continue;
+      const twinkle = (0.03 + 0.05 * Math.max(0, Math.sin(t * 1.3 + h * 40))) * (0.3 + near) * fade;
+      const ring = t > 2.4 ? Math.max(0, 1 - Math.abs(dist - wave) / 70) * near * fade : 0;
       ctx.fillStyle = ring > 0.05 ? `rgba(59,211,122,${0.06 + 0.4 * ring})` : `rgba(244,244,245,${twinkle})`;
       ctx.fillRect(px + 2, py + 2, g - 4, g - 4);
     }

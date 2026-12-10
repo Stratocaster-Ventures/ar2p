@@ -172,8 +172,10 @@ tr:last-child td{border-bottom:0}
 .close{margin-top:120px;padding:112px 0 120px;border-top:1px solid var(--line);text-align:center}
 .close h2{font-size:clamp(2rem,4.4vw,3.4rem)}
 /* footer: a mosaic of squares on a canvas behind it; on the right some of them settle into a QR-like block */
-.foot{position:relative;border-top:1px solid var(--line);padding:88px 0 28px;font-size:14px;overflow:hidden;isolation:isolate}
-.mosaic{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+/* the canvas rises behind the closing section (JS sizes it), fading in from the top, so both read as one surface */
+.foot{position:relative;padding:88px 0 28px;font-size:14px;isolation:isolate}
+.mosaic{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.close{position:relative;z-index:1}
 .foot-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 300px;gap:48px;align-items:start}
 .foot-brand p{color:var(--soft);max-width:28ch;margin:14px 0 22px}
 .foot-mark{display:inline-flex;align-items:center;gap:10px;font-size:22px}
