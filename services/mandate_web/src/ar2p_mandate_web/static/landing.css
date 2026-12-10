@@ -177,6 +177,10 @@ tr:last-child td{border-bottom:0}
 .foot a{color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 
 /* responsive */
+/* demo loop below the hero: 16:9, sized by the wrap; the poster stands in under reduced motion */
+.sec#video{padding-top:24px}
+.reel{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.reel video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--bg)}
 @media (max-width:1020px){
   .hero-grid,.two,.two.wide-left,.open{grid-template-columns:minmax(0,1fr);gap:32px}
   .hero-grid{min-height:0}

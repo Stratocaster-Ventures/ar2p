@@ -136,4 +136,8 @@ if (copy && navigator.clipboard) {
     setTimeout(() => { label.textContent = 'Copiar'; }, 1800);
   });
 }
+/* ---------- demo loop: plays muted only while on screen, never under reduced motion (poster + controls stay) ---------- */
+const reel = document.getElementById('reel');
+if (reel && !reduce) watch(reel, (on) => { if (on) reel.play().catch(() => {}); else reel.pause(); });
 });
+

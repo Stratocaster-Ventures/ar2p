@@ -32,6 +32,7 @@ CSP = "; ".join(
         "style-src 'self'",
         "font-src 'self'",
         "img-src 'self' data:",
+        "media-src 'self'",  # the landing's self-hosted demo loop
         "connect-src 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",

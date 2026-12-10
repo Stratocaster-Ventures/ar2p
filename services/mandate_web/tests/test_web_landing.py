@@ -73,3 +73,17 @@ def test_landing_assets_are_served(world: World) -> None:
     assert any(a.startswith("/static/img/") for a in assets)
     for a in assets:
         assert world.client.get(a).status_code == 200, a
+
+
+def test_demo_loop_is_self_hosted_small_and_labelled_simulated(world: World) -> None:
+    r = world.client.get("/")
+    assert "media-src 'self'" in r.headers["content-security-policy"]
+    text = r.text
+    assert 'src="/static/video/ar2p-sizzle-720.mp4"' in text and "Pagos simulados en este video" in text
+    assert "autoplay" not in text  # landing.js plays it on screen, never under reduced motion
+    video = world.client.get("/static/video/ar2p-sizzle-720.mp4", headers={"Range": "bytes=0-99"})
+    assert video.status_code == 206 and video.headers["content-type"] == "video/mp4"  # Safari needs ranges
+    whole = world.client.get("/static/video/ar2p-sizzle-720.mp4")
+    # API Gateway base64-encodes binary Lambda responses (+33%) and Lambda caps a response at 6 MB
+    assert len(whole.content) < 4_000_000
+    assert world.client.get("/static/img/sizzle-poster.webp").status_code == 200

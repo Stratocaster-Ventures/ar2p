@@ -19,6 +19,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
   (`mailto:`) for the AR2P Checkout app, a phone and order row that turn approved and paid on the same beat, setup
   steps, the webhook log, AI agents via UCP/MCP, and a shoppers' section linking `/m/new`. Real screenshots as
   self-hosted WebP in `static/img/`; the unused Space Grotesk font is removed.
+- Landing: a 25 s demo loop below the hero (`static/video/ar2p-sizzle-720.mp4`, ~3 MB, muted, plays only on
+  screen and never under reduced motion, labelled "Pagos simulados en este video"); the CSP gains `media-src 'self'`.
 - Landing page at `/` redesigned: hero carousel of one purchase, the mandate vs an injected prompt, Para tiendas,
   Abierto; own layout with `static/landing.css` and `static/landing.js` under the same strict CSP; self-hosted Space
   Grotesk; paid examples labelled "Simulado · sin dinero real" on simulator stages and "Ejemplo" elsewhere.
