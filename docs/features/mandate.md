@@ -87,17 +87,27 @@ Table `Spends` (PK `mandateId`, SK `sk`):
   - `GET /m/privacidad`: the aviso de privacidad (Reglas §16, LFPDPPP), linked from every page's footer and from the MCP
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
-  - `GET /`: the landing page judges and shoppers open first, with its own layout (not `base.html`): a hero with a
-    3D carousel of the five moments of one purchase (search, rules, CoDi request, paid, injected prompt refused),
-    "Crea tus reglas" → `/m/new` in the nav, hero and closing banner, then Cómo funciona, the mandate vs an injected
-    prompt, Para tiendas, and Abierto with the MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a
-    Copiar button (the URL is selectable text without JS). Examples use the demo store's real product ($649.00) and
-    masked phones only. When `pey-mode` is `double` every paid example says "Simulado · sin dinero real" and the proof
-    strip and footer say "Demo: pagos simulados"; otherwise paid examples say "Ejemplo". CSS and JS are
-    `static/landing.css` and `static/landing.js` (the CSP allows no inline style or script); fonts are self-hosted
-    (Space Grotesk for display, Geist, Geist Mono; OFL). The carousel works by keyboard (arrows while focused),
-    pauses on hover and focus, and doesn't auto-advance under reduced motion. Screenshots:
-    `docs/features/img/landing/`.
+  - `GET /`: the landing page, written for Shopify store owners in Mexico first, with its own dark layout (not
+    `base.html`). The hero pitches the AR2P Checkout app ("Pagar con CoDi (pey)" in the checkout, the shopper approves
+    in their bank app, the order marks itself paid) with "Pide tu enlace de instalación" (a `mailto:` to the
+    maintainer, who generates the per-store install link) and "Cómo se instala" (the ar2p-checkout README). Its visual
+    is one story on one clock: a QR assembles on a phone, becomes a CoDi request, is approved, and the Shopify order
+    row flips from Pendiente to Pagado on the same beat. Then: setup in four steps next to a mock of the app's
+    Configuración inicial; orders marked paid with the Tienda ↔ pey webhook log (a repeated webhook is ignored, an
+    unapproved request expires with no charge); AI agents buying through UCP/MCP, with real screenshots of the pay
+    widget; Tus clientes (bank approval, server-side spending rules, a refused purchase, a real screenshot of the
+    rules page, and "¿Compras con un agente? Crea tus reglas" → `/m/new`); and Abierto with the MCP server URL
+    (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a Copiar button (the URL is selectable text without JS).
+    When `pey-mode` is `double` paid examples say "Simulado · sin dinero real" and the hero and closing say "Demo:
+    pagos simulados, sin dinero real"; otherwise paid examples say "Ejemplo". CSS and JS are `static/landing.css` and
+    `static/landing.js` (the CSP allows no inline style or script); fonts (Geist, Geist Mono; OFL) and images
+    (`static/img/*.webp`) are self-hosted. Under reduced motion the hero shows the approved, paid state without
+    animation. Below the hero, a 25 s demo loop (`static/video/ar2p-sizzle-720.mp4`, ~3 MB so the Lambda response
+    stays under its 6 MB cap after base64; served with range requests for Safari; CSP `media-src 'self'`) plays
+    muted only while on screen and never under reduced motion; its caption says the payments are simulated.
+    Source: `docs/video/sizzle/` in the hackathon workspace. The footer draws a mosaic of squares on a canvas; on
+    screen some settle into a decorative QR-like block (finder squares plus seeded modules, no format bits, so it
+    encodes nothing). Screenshots: `docs/features/img/landing/`.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated
