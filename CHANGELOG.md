@@ -19,6 +19,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing copy leads with the shift: hero "Tu tienda Shopify, lista para agentes de IA.", lead "Los agentes de IA ya compran por tus clientes…", close "Los agentes de IA ya compran. Que le compren a tu tienda." (matches the demo video's title).
+
 - Platform: optional `-c customDomain=<host>` adds an ACM certificate, an API Gateway custom domain and a mapping to
   the same API; `PLATFORM_HOST` (MCP URL, UCP issuer, webhooks) is unchanged. Runbook: `docs/reference/custom-domain.md`.
 

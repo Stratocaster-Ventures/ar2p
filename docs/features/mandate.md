@@ -88,8 +88,9 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
   - `GET /`: the landing page, written for Shopify store owners in Mexico first, with its own dark layout (not
-    `base.html`). The hero pitches the AR2P Checkout app ("Pagar con CoDi (pey)" in the checkout, the shopper approves
-    in their bank app, the order marks itself paid) with "Pide tu enlace de instalación" (a `mailto:` to the
+    `base.html`). The hero leads with the shift ("Tu tienda Shopify, lista para agentes de IA."; agents already buy for
+    shoppers) and pitches the AR2P Checkout app (paid with CoDi, the shopper approves in their bank app without a card,
+    the order marks itself paid) with "Pide tu enlace de instalación" (a `mailto:` to the
     maintainer, who generates the per-store install link) and "Cómo se instala" (the ar2p-checkout README). Its visual
     is one story on one clock: a QR assembles on a phone, becomes a CoDi request, is approved, and the Shopify order
     row flips from Pendiente to Pagado on the same beat. Then: setup in four steps next to a mock of the app's
