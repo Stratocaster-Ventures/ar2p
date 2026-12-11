@@ -15,6 +15,9 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Platform: optional `-c customDomain=<host>` adds an ACM certificate, an API Gateway custom domain and a mapping to
+  the same API; `PLATFORM_HOST` (MCP URL, UCP issuer, webhooks) is unchanged. Runbook: `docs/reference/custom-domain.md`.
+
 - Landing page at `/` rewritten for Shopify store owners: dark layout, hero CTA "Pide tu enlace de instalación"
   (`mailto:`) for the AR2P Checkout app, a phone and order row that turn approved and paid on the same beat, setup
   steps, the webhook log, AI agents via UCP/MCP, and a shoppers' section linking `/m/new`. Real screenshots as
