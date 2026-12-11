@@ -7,6 +7,10 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Added
 
+- MCP server ships three Agent Skills through the MCP Skills extension (`io.modelcontextprotocol/skills`,
+  SEP-2640): `comprar-con-codi`, `pedir-acceso-a-tienda`, `aceptar-pagos-de-agentes`, as `skill://…/SKILL.md`
+  resources with `skills/list` and `skills/get`; the server instructions point at the three URIs for hosts without
+  the extension ([S17](docs/spikes/S17-mcp-skills.md), mcp-server.md §3a).
 - Landing page at `/` (was a redirect to `/m/new`), with the MCP server URL (`MCP_URL` or derived from
   `PLATFORM_HOST`) and a demo note on simulator stages; API Gateway routes `GET /` to the mandate web.
 - `-c peySim=true` hosts the Pey simulator on Lambda on a non-prod stage: DynamoDB state, SQS-delayed approval,
