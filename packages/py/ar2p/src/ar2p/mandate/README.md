@@ -1,6 +1,6 @@
 # `ar2p.mandate`: spending mandate engine
 
-Implements the platform side of `OPEN_PROTOCOL.md` §3 (planning pack): decide whether an agent may *ask* for a
+Implements the platform side of [`docs/features/protocol.md`](../../../../../../docs/features/protocol.md) §3: decide whether an agent may *ask* for a
 payment, and account for what it has asked for. It never moves money; the payer's bank approval still does.
 
 | Module | What |
@@ -9,7 +9,7 @@ payment, and account for what it has asked for. It never moves money; the payer'
 | `spends.py` | `SpendStore`: RESERVED → CONFIRMED / RELEASED, with `InMemorySpendStore` and `DynamoSpendStore` |
 | `codes.py` | Mandate codes `MDT-XXXX-XXXX`: generate, Argon2id hash + 4-char lookup prefix, constant-time verify |
 
-## How a purchase is checked (`pay_with_codi`, MCP_SERVER.md §6)
+## How a purchase is checked (`pay_with_codi`, `docs/features/mcp-server.md` §6)
 
 ```python
 m = lookup_by_prefix(code_prefix(code))  # Mandates GSI on codePrefix (not in this package)
@@ -64,10 +64,10 @@ normalizes what users paste (case, spaces, dashes, Crockford look-alikes `O/I/L`
 malformed. Never log a code.
 
 On a prefix miss call `verify_code(code, None)`: it still runs Argon2 against a dummy hash, so an unknown prefix
-and a wrong code take the same time. Callers must rate-limit attempts (MCP_SERVER.md §2: 5 per 10 min per prefix,
-then a 15-min lock); that limiter isn't in this package.
+and a wrong code take the same time. Callers must rate-limit attempts (`docs/features/mcp-server.md` §2: 5 per fixed
+15-min window per prefix); that limiter isn't in this package.
 
 ## Not here yet
 
 JWS signing of the mandate and purchase authorization (§3.3, §3.5), the `Mandates` table repository, phone
-verification (§3.4), and the wrong-code rate limit (MCP_SERVER.md §2).
+verification (§3.4), and the wrong-code rate limit (`docs/features/mcp-server.md` §2).

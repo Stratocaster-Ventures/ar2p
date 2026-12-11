@@ -10,11 +10,11 @@ Host allowlist, packaged from our uv workspace without Docker? Lambda Web Adapte
 
 ## What we did
 
-- `services/mcp/` (workspace member `ar2p-mcp`): `MCPServer` with the `MCP_SERVER.md` §3 instructions and one stub
+- `services/mcp/` (workspace member `ar2p-mcp`): `MCPServer` with the `docs/features/mcp-server.md` §3 instructions and one stub
   tool, `get_checkout_status`, that returns a fixed fake status.
   `create_app(PLATFORM_HOST)` = `streamable_http_app(stateless_http=True, json_response=True,
   transport_security=TransportSecuritySettings(allowed_hosts=[host, host + ":*"]))`.
-- Read the installed SDK source (`.venv/.../mcp/server/`) to check `MCP_SERVER.md` §1 (findings below).
+- Read the installed SDK source (`.venv/.../mcp/server/`) to check `docs/features/mcp-server.md` §1 (findings below).
 - Ran the app under uvicorn and drove it with the official `mcp.Client` (`scripts/mcp_smoke.py`), in both protocol
   eras: `mode="auto"` (2026-07-28, no handshake) and `mode="legacy"` (initialize handshake). Also MCP Inspector
   CLI via `npx @modelcontextprotocol/inspector --cli`.
@@ -36,7 +36,7 @@ Host allowlist, packaged from our uv workspace without Docker? Lambda Web Adapte
 | Stateless fit | Good. `stateless_http=True` + 2026-07-28 needs no sessions; any warm or cold instance serves any request. | Same in principle, blocked by the lifespan issue. |
 | CDK packaging | Zip asset + layer ARN + `AWS_LAMBDA_EXEC_WRAPPER=/opt/bootstrap` + handler `run.sh`. | Zip asset, handler `module.handler`. |
 
-**Decision: Lambda Web Adapter** (as `MCP_SERVER.md` §1 preferred).
+**Decision: Lambda Web Adapter** (as `docs/features/mcp-server.md` §1 preferred).
 
 ### Packaging a uv workspace member without Docker
 
@@ -84,7 +84,7 @@ The fallback Docker image in `BundlingOptions` is never used: local bundling eit
 - Real Lambda Init Duration.
 - That API Gateway forwards `Host` = the execute-api domain through LWA (expected; a wrong `PLATFORM_HOST` would show
   up as 421 on every call).
-- Claude / ChatGPT connectors against the URL (Q-MCP-ORIGIN, Q-MCP-STATELESS-GET).
+- MCP host custom connectors against the URL (Q-MCP-ORIGIN, Q-MCP-STATELESS-GET).
 
 After `cdk deploy`: `AR2P_SMOKE_ALLOW_REMOTE=1 uv run python scripts/mcp_smoke.py <McpUrl output>`.
 

@@ -1,4 +1,4 @@
-"""Synchronous Pey API client (PEY_API.md §11).
+"""Synchronous Pey API client (docs/reference/pey-api.md §11).
 
 Sync httpx on purpose: every caller is a Lambda handler or a script doing one or two calls per invocation, so
 async would add an event loop and nothing else.

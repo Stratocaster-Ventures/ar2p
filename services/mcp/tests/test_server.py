@@ -67,7 +67,7 @@ def test_any_origin_header_is_403(server_url: str) -> None:
     # allowed_origins is empty, so any client sending Origin (browsers) is refused. See Q-MCP-ORIGIN.
     r = httpx.post(
         server_url,
-        headers={"Origin": "https://claude.ai", "Accept": "application/json, text/event-stream"},
+        headers={"Origin": "https://mcp-host.example", "Accept": "application/json, text/event-stream"},
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
         timeout=5,
     )

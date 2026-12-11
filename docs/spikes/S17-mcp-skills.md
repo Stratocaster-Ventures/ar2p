@@ -18,7 +18,8 @@ a first-class "skills" mechanism in MCP today, and which hosts consume it?
      [modelcontextprotocol/ext-skills](https://github.com/modelcontextprotocol/ext-skills)
      (`specification/beta/skills.mdx`, written against base protocol **2026-07-28**).
    - [Extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix).
-   - [Claude Code docs, "Use skills from MCP servers"](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers).
+   - One MCP host vendor's docs, "Use skills from MCP servers" (a desktop coding agent; link kept out of the
+     public repo by our naming rule, in the maintainer's notes).
 2. Read the installed SDK (`mcp` 2.3.0 from `uv.lock`): `mcp/server/extension.py` (`Extension`, `ResourceBinding`,
    `MethodBinding`, SEP-2133 extension negotiation). The SDK has no skills helper (no "skill" anywhere in the
    package), but an extension can add resources and new request methods, and the server advertises its settings
@@ -49,20 +50,20 @@ a first-class "skills" mechanism in MCP today, and which hosts consume it?
 
 ### Host support (host-specific)
 
-- **Claude Code:** MCP skills are **public beta**, v2.1.331+, shown as `<server>:<skill>` commands and in
-  `/skills`; it works for claude.ai connectors, servers you add, and plugin servers. It needs protocol 2026-07-28
-  or later. Not supported in cloud sessions, `claude -p`, GitHub Actions, the Agent SDK, or for connectors in the
-  Desktop app; off by default on Team/Enterprise until an admin turns it on; "During the beta, Anthropic keeps
+- **A desktop coding agent (one MCP host):** MCP skills are **public beta**, v2.1.331+, shown as `<server>:<skill>` commands and in
+  `/skills`; it works for web-assistant connectors, servers you add, and plugin servers. It needs protocol 2026-07-28
+  or later. Not supported in cloud sessions, its headless mode, GitHub Actions, its agent SDK, or for connectors in the
+  Desktop app; off by default on Team/Enterprise until an admin turns it on; "During the beta, the vendor keeps
   skills off for some connectors". MCP skills can't use `allowed-tools` or `!` commands. Server instructions are cut
   at 4,096 characters.
 - **Extension matrix:** lists Skills support only as "Partial" for a few clients and developer tools (MCP Inspector,
   among others). The host columns we target are blank there; we treat that as "not confirmed".
-- **claude.ai chat:** we found no primary statement that the web chat loads MCP skills from a custom connector.
+- **Web assistant chat:** we found no primary statement that the web chat loads MCP skills from a custom connector.
   Open: Q-MCP-SKILLS-HOSTS.
 
 ### Speculative / not verified
 
-- Whether our deployed server's skills show up in a real host (needs a Claude Code session against the dev URL).
+- Whether our deployed server's skills show up in a real host (needs a session in a host with the extension, against the dev URL).
 - Third-party blog posts (not used as sources) report hosts not showing skills in some setups; unconfirmed.
 
 ## Decision

@@ -1,6 +1,6 @@
 # S01: Pey models: generated or hand-written?
 
-**Question.** PEY_API.md §11 planned pydantic models generated from `spec/pey-openapi.json` with
+**Question.** `docs/reference/pey-api.md` §11 planned pydantic models generated from `spec/pey-openapi.json` with
 `datamodel-code-generator` and a CI job that fails on regeneration diffs. Is that output usable as our models?
 
 **What we did** (Nov 30, ~20 min).
@@ -38,5 +38,5 @@ spec, re-pin it and those tests show what moved.
 
 **Follow-ups.**
 
-- PEY_API.md §11's "models are generated" bullet now points here.
-- Fuzzing responses with hypothesis-jsonschema (TESTING.md §2.2) isn't done; it would need a new dev dependency.
+- `docs/reference/pey-api.md` §11's "models are generated" bullet now points here.
+- Fuzzing responses with hypothesis-jsonschema (`docs/reference/testing.md` §2, item 2) isn't done; it would need a new dev dependency.

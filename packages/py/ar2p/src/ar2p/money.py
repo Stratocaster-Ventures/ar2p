@@ -1,6 +1,6 @@
 """Money at the edges: decimal strings in, integer centavos inside, a 2-decimal JSON number out to Pey.
 
-Rules: `.claude/rules/money.md` and ARCHITECTURE.md §6. Floats are rejected outright, never converted.
+Rules: `.claude/rules/money.md` and docs/architecture.md §5. Floats are rejected outright, never converted.
 """
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation

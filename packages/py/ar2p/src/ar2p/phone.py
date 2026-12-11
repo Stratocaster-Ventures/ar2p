@@ -1,6 +1,7 @@
 """Mexican phone numbers: normalize to the 10 national digits Pey requires, and mask for logs.
 
-ARCHITECTURE.md §6. `mask_phone()` is THE shared helper the logging rule refers to; don't hand-roll masking.
+docs/architecture.md §5. `mask_phone()` is THE shared helper the logging rule refers to; don't hand-roll
+masking.
 """
 
 _SEPARATORS = str.maketrans("", "", " -")

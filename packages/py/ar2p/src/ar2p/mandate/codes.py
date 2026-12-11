@@ -1,4 +1,6 @@
-"""Mandate codes (ARCHITECTURE.md §4.3, MCP_SERVER.md §2): shown once, stored only as an Argon2id hash.
+"""Mandate codes: shown once, stored only as an Argon2id hash.
+
+See docs/architecture.md §4.2 and docs/features/mcp-server.md §2.
 
 Format `MDT-XXXX-XXXX`, 8 Crockford base32 chars (40 bits) as in the documented example `MDT-7K2Q-9XD4`.
 The first 4 random chars are the lookup prefix (`codePrefix`, via a GSI); the hash proves the rest.
@@ -66,7 +68,8 @@ def verify_code(raw: str, stored_hash: str | None) -> bool:
 
     Pass `stored_hash=None` when the prefix lookup found no mandate: Argon2 still runs (on a dummy hash),
     so an unknown prefix and a wrong code take the same time and don't reveal which prefixes exist.
-    Callers must still rate-limit attempts (MCP_SERVER.md §2: 5 per 10 min per prefix, then a 15-min lock).
+    Callers must still rate-limit attempts (docs/features/mcp-server.md §2: 5 per fixed 15-min window per
+    prefix).
     Malformed input returns False without hashing; its shape is public, so timing reveals nothing.
     """
     body = normalize_code(raw)

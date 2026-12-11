@@ -37,6 +37,9 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Fixed
 
+- Public-repo prep: the `@claude` review trigger runs only for owners, members and collaborators; docs and code
+  comments cite the in-repo docs (`docs/reference/pey-api.md`, `docs/architecture.md`, `docs/features/*.md`) instead
+  of the private planning pack; MCP client setup (`docs/features/mcp-server.md` §10) uses generic host names.
 - Invalid MCP tool arguments (an injected `phone_number`, `quantity` over 10, a wrong type) return the structured
   `INVALID_ARGUMENT` error like every other refusal, without echoing values or pydantic links.
 

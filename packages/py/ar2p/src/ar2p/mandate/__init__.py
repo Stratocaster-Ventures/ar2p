@@ -1,4 +1,7 @@
-"""Spending mandate engine (OPEN_PROTOCOL.md §3): pure evaluation, spend reservations, mandate codes."""
+"""Spending mandate engine (docs/features/protocol.md §3).
+
+Pure evaluation, spend reservations, mandate codes.
+"""
 
 from ar2p.mandate.authorization import (
     AuthorizationError,

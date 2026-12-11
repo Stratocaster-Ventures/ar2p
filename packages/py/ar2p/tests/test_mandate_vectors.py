@@ -1,4 +1,4 @@
-"""Every shared vector in spec/test-vectors/mandate_eval.json (OPEN_PROTOCOL.md §3.7) must pass.
+"""Every shared vector in spec/test-vectors/mandate_eval.json (docs/features/protocol.md §3.7) must pass.
 
 A missing or empty vectors file is a collection error (a failure), never a skip.
 """

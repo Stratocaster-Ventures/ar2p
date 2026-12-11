@@ -282,12 +282,13 @@ The UCP platform profile is served at `https://{PLATFORM_HOST}/.well-known/ucp`,
 The server is a remote MCP server on HTTPS:443 at `https://{PLATFORM_HOST}/mcp`, no sign-in. Re-verify each client
 before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
 
-- **Claude**: add a custom connector with the URL; "No sign in" (authless) is allowed. Supports MCP Apps.
-- **ChatGPT**: Plugins → "Add custom MCP server" → URL → "No authentication". Renders MCP Apps widgets
-  (`_meta.ui.resourceUri`). Write tools ask the user to confirm.
-- **Cursor, Claude Code, MCP Inspector**: work as plain MCP clients (no widgets).
-- **Skills (§3a)**: Claude Code v2.1.331+ (public beta) lists MCP skills as `<server>:<skill>` commands, e.g.
-  `ar2p:comprar-con-codi` for a server added as `ar2p`; not yet checked against our deployed URL (Q-MCP-SKILLS-HOSTS).
+- **MCP hosts with custom-connector support** (AI assistants compatible with MCP): add a custom connector with the
+  URL and no authentication (authless). Hosts that support MCP Apps render the widgets (`_meta.ui.resourceUri`);
+  some ask the user to confirm write tools.
+- **Desktop and IDE MCP clients, MCP Inspector**: work as plain MCP clients (no widgets).
+- **Skills (§3a)**: hosts that support the MCP skills extension (one desktop coding client has it in public beta)
+  list them as `<server>:<skill>` commands, e.g. `ar2p:comprar-con-codi` for a server added as `ar2p`; not yet
+  checked against our deployed URL (Q-MCP-SKILLS-HOSTS).
 - Local: the same ASGI app under uvicorn (`services/mcp/run.sh`), driven by `scripts/mcp_smoke.py`.
 
 ## Edge cases

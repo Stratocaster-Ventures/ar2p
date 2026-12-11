@@ -1,7 +1,7 @@
 """Pey simulator: a TEST DOUBLE of the Pey CoDi API. It never moves money and never calls Pey.
 
-Shapes follow spec/pey-openapi.json and docs/PEY_API.md §1-4, §7. Behaviour knobs are picked by the last 4
-digits of `phoneNumber` (push) or `numRef` (QR, which has no phone); see README.md.
+Shapes follow spec/pey-openapi.json and docs/reference/pey-api.md §1-4, §7. Behaviour knobs are picked by the
+last 4 digits of `phoneNumber` (push) or `numRef` (QR, which has no phone); see README.md.
 stdlib http.server keeps the workspace free of a web framework for five routes. State and the "pays after N s"
 timer are pluggable: here in memory and `threading.Timer`; on Lambda (`aws.py`, ADR 010) DynamoDB and SQS.
 """
@@ -319,7 +319,7 @@ class Simulator:
         timer.start()
 
     def _view(self, txn: dict[str, Any]) -> dict[str, Any]:
-        """GET /transaction/{id} shape (PEY_API.md §3)."""
+        """GET /transaction/{id} shape (docs/reference/pey-api.md §3)."""
         view: dict[str, Any] = {
             "id": txn["id"],
             "status": txn["status"],
@@ -341,7 +341,10 @@ class Simulator:
         return view
 
     def _event(self, txn: dict[str, Any], event_type: str) -> dict[str, Any]:
-        """Webhook payload: exactly the fields in PEY_API.md §7.1/§7.2 (payer CLABE is the docs' zeros)."""
+        """Webhook payload: exactly the fields in docs/reference/pey-api.md §7.1/§7.2.
+
+        The payer CLABE is the docs' zeros.
+        """
         event: dict[str, Any] = {
             "amount": _json_number(txn["amount"]),
             "apiKeyId": API_KEY_ID,

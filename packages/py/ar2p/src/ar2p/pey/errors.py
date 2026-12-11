@@ -19,7 +19,10 @@ class PeyRetryable(PeyError):
 
 
 class PeyInvalidState(PeyError):
-    """`INVALID_STATE`, e.g. "API key does not have CoDi enabled" (PEY_API.md §9). Not retryable."""
+    """`INVALID_STATE`, e.g. "API key does not have CoDi enabled". Not retryable.
+
+    See docs/reference/pey-api.md §9.
+    """
 
 
 class PeyOutcomeUnknown(PeyError):
