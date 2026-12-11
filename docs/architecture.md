@@ -188,6 +188,9 @@ sequenceDiagram
 
 ## 7. Environments and deployment
 
+Optional custom domain: `-c customDomain=<host>` adds a second entry point to the platform API (certificate, API
+Gateway custom domain, mapping); `PLATFORM_HOST` is unchanged. See [reference/custom-domain.md](reference/custom-domain.md).
+
 | Stage | Purpose | Pey |
 |-------|---------|-----|
 | `local` | unit + contract tests, Pey simulator, DynamoDB Local | mock only |

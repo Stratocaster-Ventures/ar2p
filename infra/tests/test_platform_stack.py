@@ -389,3 +389,28 @@ def test_hosted_sim_is_refused_on_prod() -> None:
     app = cdk.App(context={"aws:cdk:bundling-stacks": [], "peySim": "true", **PRIVACY})
     with pytest.raises(ValueError, match="never on prod"):
         PlatformStack(app, "AR2PPlatform-prod-sim-test", stage="prod")
+
+
+def test_custom_domain_is_off_unless_passed(template: Template) -> None:
+    template.resource_count_is("AWS::CertificateManager::Certificate", 0)
+    template.resource_count_is("AWS::ApiGatewayV2::DomainName", 0)
+
+
+def test_custom_domain_adds_cert_domain_and_mapping_only() -> None:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "customDomain": "App.AR2P.dev"})
+    t = Template.from_stack(PlatformStack(app, "AR2PPlatform-domain", stage="dev"))
+    t.has_resource_properties(
+        "AWS::CertificateManager::Certificate", {"DomainName": "app.ar2p.dev", "ValidationMethod": "DNS"}
+    )
+    t.has_resource_properties("AWS::ApiGatewayV2::DomainName", {"DomainName": "app.ar2p.dev"})
+    t.resource_count_is("AWS::ApiGatewayV2::ApiMapping", 1)
+    t.has_output("CustomDomainTarget", {})
+    # the MCP URL and UCP issuer stay on the execute-api host, so the store's UCP config doesn't move
+    mcp = t.find_outputs("McpUrl")["McpUrl"]["Value"]
+    assert "app.ar2p.dev" not in json.dumps(mcp)
+
+
+def test_custom_domain_rejects_a_non_hostname() -> None:
+    app = cdk.App(context={"aws:cdk:bundling-stacks": [], "customDomain": "https://app.ar2p.dev/"})
+    with pytest.raises(ValueError, match="plain hostname"):
+        PlatformStack(app, "AR2PPlatform-bad", stage="dev")

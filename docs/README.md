@@ -24,6 +24,7 @@ How to keep them current: `.claude/rules/docs.md`.
 | Pey webhooks or the simulator | [features/webhooks.md](features/webhooks.md) |
 | Tests, the live $0.01 run, readiness review | [reference/testing.md](reference/testing.md) |
 | Alarms, stuck pushes, revoking, secret rotation, disabling payments | [reference/runbook.md](reference/runbook.md) |
+| A custom domain for the landing, `/m` and `/mcp` | [reference/custom-domain.md](reference/custom-domain.md) |
 | Something you can't verify | [open-questions.md](open-questions.md) |
 | Opening a PR | [conventions/definition-of-done.md](conventions/definition-of-done.md), [conventions/docs.md](conventions/docs.md), `../REVIEW.md` |
 
