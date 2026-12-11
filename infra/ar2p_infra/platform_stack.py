@@ -10,6 +10,7 @@ import aws_cdk as cdk
 import jsii
 from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_apigatewayv2_integrations as integrations
+from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
@@ -153,6 +154,7 @@ class PlatformStack(cdk.Stack):
             auto_deploy=True,
             throttle=apigw.ThrottleSettings(rate_limit=10, burst_limit=20),
         )
+        self._custom_domain(api)
         tables = self._tables(stage)
         # Purchase authorizations (protocol.md §3.5) are signed in KMS; the private key never leaves it.
         signing_key = kms.Key(
@@ -459,6 +461,25 @@ class PlatformStack(cdk.Stack):
     @staticmethod
     def _removal(stage: str) -> cdk.RemovalPolicy:
         return cdk.RemovalPolicy.RETAIN if stage == "prod" else cdk.RemovalPolicy.DESTROY
+
+    def _custom_domain(self, api: apigw.HttpApi) -> None:
+        """`-c customDomain=app.ar2p.dev`: a second entry point to the same API (landing, `/m`, `/mcp`).
+
+        Off unless passed. `PLATFORM_HOST` (MCP URL, UCP issuer, webhook URLs) stays the execute-api host,
+        so the store app's UCP config and pey's webhook URLs don't move. The DNS lives outside AWS: the
+        certificate validates by a CNAME added while the deploy waits (docs/reference/custom-domain.md)."""
+        name = str(self.node.try_get_context("customDomain") or "").strip().lower()
+        if not name:
+            return
+        labels = name.split(".")
+        if len(labels) < 2 or not all(part and part.replace("-", "").isalnum() for part in labels):
+            raise ValueError(f"customDomain must be a plain hostname, got {name!r}")
+        validation = acm.CertificateValidation.from_dns()
+        cert = acm.Certificate(self, "CustomDomainCert", domain_name=name, validation=validation)
+        domain = apigw.DomainName(self, "CustomDomain", domain_name=name, certificate=cert)
+        apigw.ApiMapping(self, "CustomDomainMapping", api=api, domain_name=domain, stage=self._http_stage)
+        cdk.CfnOutput(self, "CustomDomainTarget", value=domain.regional_domain_name)
+        cdk.CfnOutput(self, "CustomDomainUrl", value=f"https://{name}/")
 
     def _tables(self, stage: str) -> dict[str, dynamodb.Table]:
         """architecture.md §6. Key schemas match scripts/local_tables.py (checked by the infra tests)."""
