@@ -1,4 +1,7 @@
-"""Payment concept sanitizer. Pey sanitizes `concept` itself (PEY_API.md §10.3), so we send what survives."""
+"""Payment concept sanitizer.
+
+Pey sanitizes `concept` itself (docs/reference/pey-api.md §10, gotcha 3), so we send what survives.
+"""
 
 import re
 import unicodedata

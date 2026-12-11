@@ -1,6 +1,6 @@
 # `ar2p.pey`: the Pey API client
 
-Purpose: the one place that talks to the Pey API (`spec/pey-openapi.json`, `../docs/PEY_API.md`). It turns our
+Purpose: the one place that talks to the Pey API (`spec/pey-openapi.json`, [`docs/reference/pey-api.md`](../../../../../../docs/reference/pey-api.md)). It turns our
 `Decimal` amounts and free-form phones into exactly what Pey accepts, and keeps the real-money guards in code so a
 caller can't forget them.
 

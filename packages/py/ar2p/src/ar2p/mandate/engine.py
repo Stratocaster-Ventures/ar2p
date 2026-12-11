@@ -1,4 +1,7 @@
-"""Pure mandate evaluation: OPEN_PROTOCOL.md §3.6. No I/O, no clock: `now` and the ledger are passed in."""
+"""Pure mandate evaluation: docs/features/protocol.md §3.6.
+
+No I/O, no clock: `now` and the ledger are passed in.
+"""
 
 from datetime import datetime, timedelta
 from enum import StrEnum

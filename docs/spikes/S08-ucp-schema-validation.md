@@ -53,9 +53,9 @@ way the UCP Payment Handler Guide prescribes? And can CI check that offline?
    `common/types/message_error.json` and `shopping/checkout.json`; `https://ucp.dev/2026-08-25/schemas/checkout.json`
    is a 404.
 3. **Binding shape (fixed).** UCP `common/types/binding.json` requires `type` to be a reverse-domain capability name.
-   `OPEN_PROTOCOL.md` had `{"type": "checkout", ...}`, which fails. The response config's `checkout_binding` and the
+   `docs/features/protocol.md` had `{"type": "checkout", ...}`, which fails. The response config's `checkout_binding` and the
    purchase authorization's `checkout` claim now are `{"type": "dev.ucp.shopping.checkout", "id": ...}` and `$ref`
-   the UCP type. `OPEN_PROTOCOL.md` is updated.
+   the UCP type. `docs/features/protocol.md` is updated.
 4. **Extension field naming (Q-UCP-EXT, partly answered).** UCP 2026-08-25 has no normative rule for what top-level
    field name a vendor extension adds to the checkout body. UCP's own extensions use short names (`ap2`,
    `discounts`), but `reverse_domain_name.json` says reverse-domain names are for "extension-contributed keys", and
@@ -67,7 +67,7 @@ way the UCP Payment Handler Guide prescribes? And can CI check that offline?
 6. **Error codes** are an open vocabulary (`error_code.json` lists `payment_failed` as an example), so
    `codi_request_expired` is valid as is.
 7. **Profile keys.** The platform signing key goes in the top-level `keys[]` of the profile document (not under
-   `ucp`), as `MCP_SERVER.md` §8 assumed.
+   `ucp`), as `docs/features/mcp-server.md` §8 assumed.
 8. **`config` requirement.** UCP doesn't require `config` on a handler; our `business_schema` and `response_schema`
    do, since the business config fields are required.
 

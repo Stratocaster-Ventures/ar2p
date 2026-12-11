@@ -54,7 +54,10 @@ class Transaction(_PeyModel):
 
     @property
     def charge_id(self) -> str | None:
-        """Our `chargeId`, which Pey echoes back under `metadata.externalMetadata` (PEY_API.md §4, §7.1)."""
+        """Our `chargeId`, which Pey echoes back under `metadata.externalMetadata`.
+
+        See docs/reference/pey-api.md §4, §7.1.
+        """
         external = (self.metadata or {}).get("externalMetadata")
         value = external.get("chargeId") if isinstance(external, dict) else None
         return value if isinstance(value, str) else None

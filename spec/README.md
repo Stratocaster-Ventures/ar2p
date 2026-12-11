@@ -40,7 +40,7 @@ of AP2. Everything here follows **UCP `2026-08-25`** and JSON Schema **Draft 202
   `requires.protocol.min = 2026-08-25`.
 - Within a version, changes are additive and backward compatible only (new optional fields, looser constraints).
 - A breaking change is a new `version` date. The schemas live at unversioned URLs today; before the first breaking
-  change, publish the new version under a dated path and keep the old files served (see `OPEN_QUESTIONS.md`,
+  change, publish the new version under a dated path and keep the old files served (see [`docs/open-questions.md`](../docs/open-questions.md),
   Q-SPEC-VERSION-PATH).
 - UCP refs are always pinned to `https://ucp.dev/2026-08-25/...`; moving to a newer UCP release is a new version of
   ours.

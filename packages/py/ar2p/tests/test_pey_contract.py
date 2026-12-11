@@ -1,4 +1,4 @@
-"""Contract tests against the pinned `spec/pey-openapi.json` (TESTING.md §2). No network."""
+"""Contract tests against the pinned `spec/pey-openapi.json` (docs/reference/testing.md §2). No network."""
 
 import json
 from collections.abc import Callable, Iterator

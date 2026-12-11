@@ -1,4 +1,4 @@
-"""Spend reservations: RESERVED -> CONFIRMED | RELEASED (ARCHITECTURE.md §7.2 "Spend accounting").
+"""Spend reservations: RESERVED -> CONFIRMED | RELEASED (docs/features/mandate.md §2 "Spend accounting").
 
 `evaluate()` reads a snapshot, so two concurrent checkouts can both pass it. `reserve()` is the atomic gate:
 each calendar period has a counter of RESERVED + CONFIRMED centavos, and the reservation only lands if every

@@ -1,7 +1,7 @@
 """Pey webhooks: Standard Webhooks verification, typed payment events, and dedupe by `webhook-id`.
 
-Fields come only from PEY_API.md §7. The payer's `clabe`, `bankCode` and `accountType` inside `metadata` are
-deliberately not modelled (payer PII: never stored or logged), so pydantic drops them on parse.
+Fields come only from docs/reference/pey-api.md §7. The payer's `clabe`, `bankCode` and `accountType` inside
+`metadata` are deliberately not modelled (payer PII: never stored or logged), so pydantic drops them on parse.
 """
 
 from __future__ import annotations

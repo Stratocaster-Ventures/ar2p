@@ -4,8 +4,8 @@
 never sends a real push, and never calls `api.pey.mx`. Every response carries `X-Pey-Simulator: true`, and so does
 every webhook it sends. Never show its "payments" as real ones (demo video included).
 
-Shapes come from `spec/pey-openapi.json` and `../docs/PEY_API.md` §1–4 (requests and responses) and §7
-(webhooks). Spec: `../docs/TESTING.md` §2.
+Shapes come from `spec/pey-openapi.json` and [`docs/reference/pey-api.md`](../../docs/reference/pey-api.md) §1–4 (requests and responses) and §7
+(webhooks). Spec: [`docs/reference/testing.md`](../../docs/reference/testing.md) §2.
 
 ## Run
 
