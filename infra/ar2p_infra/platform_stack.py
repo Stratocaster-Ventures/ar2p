@@ -204,6 +204,7 @@ class PlatformStack(cdk.Stack):
                 "AWS_LAMBDA_EXEC_WRAPPER": "/opt/bootstrap",
                 "AWS_LWA_PORT": "8080",
                 "PLATFORM_HOST": platform_host,
+                **({"MCP_EXTRA_HOSTS": custom} if (custom := self._custom_domain_name()) else {}),
                 "STAGE": stage,
                 "SIGNING_KEY_ID": signing_key.key_arn,
                 "SIGNING_KID": "ar2p-platform-1",
@@ -462,18 +463,23 @@ class PlatformStack(cdk.Stack):
     def _removal(stage: str) -> cdk.RemovalPolicy:
         return cdk.RemovalPolicy.RETAIN if stage == "prod" else cdk.RemovalPolicy.DESTROY
 
+    def _custom_domain_name(self) -> str:
+        """The validated `customDomain` context value, or "" when off."""
+        name = str(self.node.try_get_context("customDomain") or "").strip().lower()
+        labels = name.split(".")
+        if name and (len(labels) < 2 or not all(part and part.replace("-", "").isalnum() for part in labels)):
+            raise ValueError(f"customDomain must be a plain hostname, got {name!r}")
+        return name
+
     def _custom_domain(self, api: apigw.HttpApi) -> None:
         """`-c customDomain=app.ar2p.dev`: a second entry point to the same API (landing, `/m`, `/mcp`).
 
         Off unless passed. `PLATFORM_HOST` (MCP URL, UCP issuer, webhook URLs) stays the execute-api host,
         so the store app's UCP config and pey's webhook URLs don't move. The DNS lives outside AWS: the
         certificate validates by a CNAME added while the deploy waits (docs/reference/custom-domain.md)."""
-        name = str(self.node.try_get_context("customDomain") or "").strip().lower()
+        name = self._custom_domain_name()
         if not name:
             return
-        labels = name.split(".")
-        if len(labels) < 2 or not all(part and part.replace("-", "").isalnum() for part in labels):
-            raise ValueError(f"customDomain must be a plain hostname, got {name!r}")
         validation = acm.CertificateValidation.from_dns()
         cert = acm.Certificate(self, "CustomDomainCert", domain_name=name, validation=validation)
         domain = apigw.DomainName(self, "CustomDomain", domain_name=name, certificate=cert)

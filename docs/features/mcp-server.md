@@ -25,8 +25,9 @@
   141 MB. 512 MB stays (S05 update).
 - `GET /mcp` answers 405 in our middleware (stateless mode would otherwise open a never-ending SSE stream;
   Q-MCP-STATELESS-GET).
-- **Host allowlist:** `TransportSecuritySettings(allowed_hosts=[PLATFORM_HOST, PLATFORM_HOST+":*"])`. Without it,
-  every request returns `421 Invalid Host header`. `allowed_origins` stays empty: any `Origin` header gets 403 until
+- **Host allowlist:** `TransportSecuritySettings(allowed_hosts=[PLATFORM_HOST, PLATFORM_HOST+":*"])`, plus the
+  custom domain (`MCP_EXTRA_HOSTS`, set by the stack when `-c customDomain=` is passed) so `https://<custom>/mcp`
+  works too. Any other host gets `421 Invalid Host header`. `allowed_origins` stays empty: any `Origin` header gets 403 until
   a host needs one (Q-MCP-ORIGIN; never a wildcard).
 - **Timeouts:** API Gateway HTTP API caps integrations at 30 s. Tools must return in under 10 s, so **never block
   waiting for a payment**. Return the Action and let the widget or agent poll `get_checkout_status`.
