@@ -72,3 +72,15 @@ def test_any_origin_header_is_403(server_url: str) -> None:
         timeout=5,
     )
     assert r.status_code == 403
+
+
+def test_extra_host_is_accepted_but_not_a_lookalike() -> None:
+    # The custom domain reaches the same API; DNS-rebinding protection still refuses other hosts.
+    from starlette.testclient import TestClient
+
+    hdrs = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    with TestClient(create_app("api.example", extra_hosts=("app.example",))) as c:
+        assert c.post("http://app.example/mcp", headers=hdrs, json=body).status_code == 200
+        assert c.post("http://app.example:443/mcp", headers=hdrs, json=body).status_code == 200
+        assert c.post("http://app.example.evil/mcp", headers=hdrs, json=body).status_code == 421

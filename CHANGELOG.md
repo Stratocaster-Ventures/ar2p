@@ -5,6 +5,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `https://<customDomain>/mcp` answered 421: the MCP host allowlist now includes the custom domain
+  (`MCP_EXTRA_HOSTS`, set by the stack only when `-c customDomain=` is passed).
+
 ### Added
 
 - MCP server ships three Agent Skills through the MCP Skills extension (`io.modelcontextprotocol/skills`,

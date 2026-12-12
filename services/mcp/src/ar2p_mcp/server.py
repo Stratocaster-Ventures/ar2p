@@ -102,11 +102,15 @@ def platform_profile(deps: Deps) -> dict[str, Any]:
     }
 
 
-def create_app(platform_host: str, deps: Deps | None = None) -> Starlette:
-    """Stateless Streamable HTTP app at /mcp that only accepts Host == platform_host (with any port)."""
+def create_app(platform_host: str, deps: Deps | None = None, extra_hosts: tuple[str, ...] = ()) -> Starlette:
+    """Stateless Streamable HTTP app at /mcp that only accepts Host == platform_host or an extra host (any port).
+
+    `extra_hosts` is the optional custom domain (same API, second hostname); URLs we publish stay on platform_host.
+    """
     configure_logging()
     deps = deps or Deps.from_env(platform_host)
-    security = TransportSecuritySettings(allowed_hosts=[platform_host, f"{platform_host}:*"])
+    hosts = [platform_host, *extra_hosts]
+    security = TransportSecuritySettings(allowed_hosts=[h for host in hosts for h in (host, f"{host}:*")])
     app = build_server(deps).streamable_http_app(
         stateless_http=True, json_response=True, transport_security=security
     )
@@ -141,5 +145,6 @@ class NoStandaloneSSE:
 def __getattr__(name: str) -> Starlette:
     # Lazy: importing (tests, mypy) needs no PLATFORM_HOST; `uvicorn ar2p_mcp.server:app` lands here.
     if name == "app":
-        return create_app(os.environ["PLATFORM_HOST"])
+        extra = tuple(h for h in os.environ.get("MCP_EXTRA_HOSTS", "").split(",") if h)
+        return create_app(os.environ["PLATFORM_HOST"], extra_hosts=extra)
     raise AttributeError(name)
