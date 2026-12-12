@@ -44,6 +44,8 @@ body {
   font: 400 var(--t-base)/1.5 var(--font); -webkit-font-smoothing: antialiased;
   padding: var(--s2);
 }
+/* The landing's QR pixel field (static/qrfield.js) sits fixed behind everything; empty without JS. */
+.qrfield { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: var(--s4); top: var(--s4); z-index: 10; background: var(--surface); padding: var(--s2) var(--s4); border-radius: var(--r-control); }
 
