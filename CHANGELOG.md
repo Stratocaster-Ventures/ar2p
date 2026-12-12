@@ -5,6 +5,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Changed
+
+- The spending-rules pages (`/m/…`) now use the landing's graphite + green, with a lean staggered entrance (off
+  under reduced motion). Same templates, classes and copy; the create page's second headline line is green.
+
 ### Fixed
 
 - Opening `/mcp` in a browser showed a bare 405: it now carries a one-paragraph Spanish hint (still 405 for

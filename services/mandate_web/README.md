@@ -84,30 +84,29 @@ drives the MCP service layer on the same tables. Screenshots of every page: `doc
 
 ## Design tokens
 
-The visual language for AR2P's user-facing surfaces, shared with the MCP pay widget (`ui://ar2p/pay.html`), the deck
-and the Shopify app. Defined as CSS variables at the top of `static/app.css`; dark values apply under
-`prefers-color-scheme: dark`.
+The visual language for AR2P's user-facing surfaces, the same graphite + green as the landing (`static/landing.css`).
+Defined as CSS variables at the top of `static/app.css`; dark only (`color-scheme: dark`), like the landing.
 
-**Feel.** Warm paper, ink and hairlines. One column, bold tight headline, short sentences. The page sits in one
-hairline frame on paper. Colour is reserved for
-state, shown as small **square** bullets. No gradients on frames, no coloured shadows, no emoji.
+**Feel.** Graphite, hairlines and one green. One column, tight medium-weight headline (second line green on the
+create page), short sentences. Colour is reserved for state and the request: round green bullets, the travelling
+packet, the focus ring. Motion is lean: one 0.5 s rise-and-fade entrance, staggered by 60 ms, transform and opacity
+only, off under `prefers-reduced-motion`. No emoji.
 
-| Token | Light | Dark | Use |
-|-------|-------|------|-----|
-| `--paper` | `#f3f0ea` | `#12151c` | Page and frame |
-| `--surface` | `#faf8f4` | `#181c24` | Cards, inputs |
-| `--ink` | `#111111` | `#e9e6df` | Text, primary button, the mark, hero line drawing |
-| `--ink-2` / `--muted` | `#33363b` / `#5b5f66` | `#c9c6bf` / `#a3a7ad` | Lede / hints (5.6:1 on paper) |
-| `--line` / `--line-strong` | `#d9d4ca` / `#bfb8ab` | `#2c313a` / `#434955` | Hairlines / input borders |
-| `--accent` | `#5e7c9b` | same | Slate blue: waiting bullet, the hero's travelling request, focus ring (not for text) |
-| `--accent-text` | `#3f5a78` | `#9db4cc` | Links and slate text (6.2:1 on paper) |
-| `--accent-soft` | `#e6eaee` | `#1d2531` | The $0.01 disclosure box, selected checkbox rows |
-| Status bullets | waiting `#5e7c9b`, paid/ok `#2f7d4f`, expired `#c2611f`, failed/error `#b3261e` | same | 8 px squares; label text stays ink |
+| Token | Value | Use |
+|-------|-------|-----|
+| `--paper` / `--surface` / `--field` | `#141517` / `#1b1c1f` / `#212226` | Page / cards / inputs |
+| `--ink` | `#f4f4f5` | Text, primary button |
+| `--ink-2` / `--muted` | `#b4b4bc` / `#9a9aa4` | Lede / hints (6.3:1 on paper) |
+| `--line` / `--line-strong` | `#2a2c30` / `#3a3d42` | Hairlines / input borders |
+| `--accent` | `#3BD37A` | Green: bullets, the route packet, focus ring, the mark |
+| `--accent-text` | `#8ff0b6` | Green text (links, the rules code) |
+| `--accent-soft` / `--accent-line` | 8% / 35% green | The $0.01 disclosure box, selected checkbox rows |
+| Status bullets | waiting/ok green, expired `#f0a04b`, failed/error `#f87171` | 7 px dots; label text stays soft ink |
 
 | Type | Value |
 |------|-------|
 | Families | **Geist** (variable) and **Geist Mono** 500, self-hosted in `static/fonts/` (SIL OFL 1.1, `OFL.txt`); system fallbacks |
-| H1 | `clamp(2.125rem, 7vw, 3.25rem)`, weight 700, line-height 1.04, tracking `-0.03em` |
+| H1 | `clamp(2.25rem, 7vw, 3.5rem)`, weight 500, line-height 1.04, tracking `-0.03em` |
 | Lede | 1.125rem, `--ink-2` |
 | Body / small / xs | 1rem/1.5, 0.875rem, 0.75rem |
 | Labels and legends | 0.875rem 500; legends 1.125rem 700 |
@@ -117,14 +116,14 @@ state, shown as small **square** bullets. No gradients on frames, no coloured sh
 | Spacing | 4 px base: 4, 8, 12, 16, 24, 32, 48, 64 |
 | Radius | two only: 6 px controls (buttons, inputs, rows), 12 px cards and the frame. Labels are square. |
 | Shadows | none; hairlines only |
-| Focus | `0 0 0 2px var(--paper), 0 0 0 4px var(--accent)` on every interactive element |
+| Focus | `0 0 0 1px var(--paper), 0 0 0 3px` 35% green on every interactive element; inputs also turn their border green |
 | Content width | 36rem (forms), frame 72rem |
 
 **Components.** Primary button: ink fill, 6 px radius, 44 px min height (52 px "lg", full width on mobile). Ghost
 button: transparent with `--line-strong` border. Text-link button (`.btn-link`) for secondary actions like
 "Rechazar". Badge: square-cornered label with a square bullet; `ok`/`warn`/`err`/`wait` variants (`wait` pulses
 unless reduced motion). The create page opens with a hairline drawing (inline SVG): a store, a dashed wire and a
-phone, with a slate square (the $0.01 request) travelling to the phone; it stands still under
+phone, with a glowing green square (the $0.01 request) travelling to the phone; it stands still under
 `prefers-reduced-motion`. Facts lists: label left muted, value right, hairline
 dividers. Money and dates go through the `mxn` ("$1,000.00 MXN") and `fecha` ("7 ene 2027, 18:00", Mexico City)
 Jinja filters in `web.py`; never print raw ISO timestamps.
