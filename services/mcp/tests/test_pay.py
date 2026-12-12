@@ -152,7 +152,7 @@ async def test_resend_before_any_request_is_refused(world: World) -> None:
 async def test_status_before_pay_never_says_paid(world: World) -> None:
     cid = await world.cart()
     r = await world.call("get_checkout_status", {"checkout_id": cid})
-    assert r.is_error and sc(r)["reason"] == "NOT_STARTED"
+    assert not r.is_error and sc(r)["status"] == "not_started" and "NOT paid" in sc(r)["message"]
 
 
 async def test_unknown_checkout(world: World) -> None:

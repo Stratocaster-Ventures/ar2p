@@ -25,6 +25,13 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Fixed
 
+- Dec 12 live run polish (platform). `/m/new`: a push our own live guard refuses (test number / $0.01 only) now says
+  so and that nothing was charged, instead of "revisa tu número". With `-c customDomain=`, the MCP tools' rules and
+  store links use the custom domain (`MANDATE_WEB_URL`). `get_checkout_status` before paying returns status
+  `not_started` (not an error; the `NOT_STARTED` reason is gone). Every amount `display` the tools return ends in
+  `MXN` (cart `totals[]`, spending limits). The server instructions tell the agent not to repeat the mandate code
+  and to relay a `MERCHANT_REFUSED` message as given. Legacy `initialize` still omits the skills extension (the
+  2025-11-25 schema has no `extensions`; documented in mcp-server.md §3a).
 - Opening `/mcp` in a browser showed a bare 405: it now carries a one-paragraph Spanish hint (still 405 for
   clients). With a custom domain, the landing shows `https://<customDomain>/mcp` as the URL to copy.
 - `https://<customDomain>/mcp` answered 421: the MCP host allowlist now includes the custom domain

@@ -22,7 +22,12 @@ VariantId = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^?#%\\\s]+$")
 ]
 MandateCode = Annotated[
-    str, Field(min_length=8, max_length=20, description="The user's mandate code, e.g. MDT-XXXX-XXXX")
+    str,
+    Field(
+        min_length=8,
+        max_length=20,
+        description="The user's mandate code, e.g. MDT-XXXX-XXXX. Secret: never repeat it",
+    ),
 ]
 
 
@@ -62,7 +67,8 @@ class ShippingAddress(BaseModel):
 
 
 def fmt_mxn(centavos: int) -> str:
-    return f"${from_centavos(centavos):,.2f}"
+    """Agent-facing amount, "$1,234.50 MXN": every display string carries the currency (Dec 12 rehearsal)."""
+    return f"${from_centavos(centavos):,.2f} MXN"
 
 
 class Money(BaseModel):
@@ -72,7 +78,7 @@ class Money(BaseModel):
 
     @classmethod
     def of(cls, centavos: int, currency: str = "MXN") -> "Money":
-        return cls(amount=centavos, currency=currency, display=f"{fmt_mxn(centavos)} {currency}")
+        return cls(amount=centavos, currency=currency, display=f"${from_centavos(centavos):,.2f} {currency}")
 
 
 class StoreOut(BaseModel):
@@ -158,7 +164,7 @@ class OrderOut(BaseModel):
 
 class StatusResult(BaseModel):
     checkout_id: str
-    status: Literal["awaiting_bank_approval", "paid", "expired", "failed", "canceled"]
+    status: Literal["not_started", "awaiting_bank_approval", "paid", "expired", "failed", "canceled"]
     order: OrderOut | None = None
     seconds_left: int | None = None
     message: str | None = None
