@@ -87,3 +87,12 @@ def test_demo_loop_is_self_hosted_small_and_labelled_simulated(world: World) -> 
     # API Gateway base64-encodes binary Lambda responses (+33%) and Lambda caps a response at 6 MB
     assert len(whole.content) < 4_000_000
     assert world.client.get("/static/img/sizzle-poster.webp").status_code == 200
+
+
+def test_m_pages_carry_the_qr_field_without_inline_code(world: World) -> None:
+    for path in ("/m/new", "/m/privacidad"):
+        text = world.client.get(path).text
+        assert '<canvas class="qrfield" aria-hidden="true"></canvas>' in text, path
+        assert '<script src="/static/qrfield.js" defer></script>' in text, path
+        assert "<style" not in text and " style=" not in text, path
+    assert world.client.get("/static/qrfield.js").status_code == 200

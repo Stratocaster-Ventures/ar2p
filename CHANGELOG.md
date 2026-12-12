@@ -7,6 +7,10 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- The spending-rules pages (`/m/…`) carry the landing's QR pixel field behind the content: dim twinkling squares
+  in the gutters and, on wide screens, a QR-like block (encodes nothing) with a green ripple, faded out over the
+  form column. One canvas (`static/qrfield.js`), ≤ 30 fps, paused when hidden, still under reduced motion, empty
+  without JS. Screenshots in `docs/design/m-pages/`.
 - The MCP pay widget (`ui://ar2p/pay.html`) uses the landing's graphite + green while still following the host's
   theme variables: a status chip with the shared vocabulary (Esperando aprobación, Pagado, Expiró, No se pudo
   cobrar), the countdown beside it, a 3-step strip, a hairline that shrinks to the expiry, a drawn check on paid, and

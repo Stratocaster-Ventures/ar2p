@@ -92,6 +92,14 @@ create page), short sentences. Colour is reserved for state and the request: rou
 packet, the focus ring. Motion is lean: one 0.5 s rise-and-fade entrance, staggered by 60 ms, transform and opacity
 only, off under `prefers-reduced-motion`. No emoji.
 
+**Background field.** Every `/m/…` page draws the landing's footer mosaic as a quiet backdrop (`static/qrfield.js`,
+one fixed `canvas.qrfield` in `base.html`, `aria-hidden`, `pointer-events: none`, `z-index: -1`): dim 14 px squares
+twinkle in the gutters, and where the right gutter fits it (wide screens) a 21×21 QR-like block (green finder
+squares, seeded modules; it encodes nothing) assembles in 1.6 s with a green ripple every 6 s. The field drops to
+~12% over the content column and the header and fades out toward the bottom, so text contrast is unchanged. Lean:
+lit cells precomputed per resize, ≤ 30 fps, paused while the tab is hidden, one still frame under
+`prefers-reduced-motion`; without JS the canvas stays empty. Screenshots: `docs/design/m-pages/`.
+
 | Token | Value | Use |
 |-------|-------|-----|
 | `--paper` / `--surface` / `--field` | `#141517` / `#1b1c1f` / `#212226` | Page / cards / inputs |
