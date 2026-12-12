@@ -7,6 +7,10 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing says any UCP-compatible agent can already buy from the store and the shopper pays with CoDi (spike S19,
+  verified Dec 12). New lead, a two-level strip under the hero (sin instalar nada / con AR2P en su asistente),
+  secondary CTA "Conecta el servidor MCP", setup in five steps (Hazte visible para agentes), close "Los agentes ya
+  compran. Que le compren a tu tienda." Screenshots in `docs/design/landing-v3/`.
 - The spending-rules pages (`/m/…`) carry the landing's QR pixel field behind the content: dim twinkling squares
   in the gutters and, on wide screens, a QR-like block (encodes nothing) with a green ripple, faded out over the
   form column. One canvas (`static/qrfield.js`), ≤ 30 fps, paused when hidden, still under reduced motion, empty

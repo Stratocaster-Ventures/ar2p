@@ -88,12 +88,14 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
   - `GET /`: the landing page, written for Shopify store owners in Mexico first, with its own dark layout (not
-    `base.html`). The hero leads with the shift ("Tu tienda Shopify, lista para agentes de IA."; agents already buy for
-    shoppers) and pitches the AR2P Checkout app (paid with CoDi, the shopper approves in their bank app without a card,
-    the order marks itself paid) with "Pide tu enlace de instalación" (a `mailto:` to the
-    maintainer, who generates the per-store install link) and "Cómo se instala" (the ar2p-checkout README). Its visual
+    `base.html`). The hero leads with the shift ("Tu tienda Shopify, lista para agentes de IA."; any UCP-compatible
+    agent can already buy, the shopper pays with CoDi in their bank app without a card, the order marks itself paid)
+    with "Pide tu enlace de instalación" (a `mailto:` to the maintainer, who generates the per-store install link) and
+    "Conecta el servidor MCP" (→ `#abierto`). Under the hero, two levels: with nothing installed, an agent builds the
+    cart on Shopify's own UCP endpoint and the shopper pays with CoDi on the store's checkout (spike S19); with AR2P in
+    the assistant, spending rules and in-chat payment. Its visual
     is one story on one clock: a QR assembles on a phone, becomes a CoDi request, is approved, and the Shopify order
-    row flips from Pendiente to Pagado on the same beat. Then: setup in four steps next to a mock of the app's
+    row flips from Pendiente to Pagado on the same beat. Then: setup in five steps (the last, Hazte visible para agentes) next to a mock of the app's
     Configuración inicial; orders marked paid with the Tienda ↔ pey webhook log (a repeated webhook is ignored, an
     unapproved request expires with no charge); AI agents buying through UCP/MCP, with real screenshots of the pay
     widget; Tus clientes (bank approval, server-side spending rules, a refused purchase, a real screenshot of the

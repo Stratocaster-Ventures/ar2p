@@ -11,7 +11,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Tu tienda Shopify, lista para agentes de IA · AR2P Checkout</title>
-  <meta name="description" content="Los agentes de IA ya compran por tus clientes. AR2P Checkout, app para Shopify: te pagan con CoDi, tu cliente aprueba en la app de su banco, sin tarjeta, y el pedido se marca pagado solo.">
+  <meta name="description" content="AR2P Checkout, app para Shopify. Cualquier agente de IA compatible con UCP ya puede comprarte: tu cliente paga con CoDi y aprueba en la app de su banco, sin tarjeta. El pedido se marca pagado solo.">
   <link rel="preload" href="/static/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/landing.css">
   <script src="/static/landing.js" defer></script>
@@ -39,10 +39,10 @@
     <div class="hero-copy">
       <p class="pill">App para Shopify<span class="pill-tag">CoDi</span></p>
       <h1 id="hero-title">Tu tienda Shopify,<span>lista para agentes de IA.</span></h1>
-      <p class="lead">Los agentes de IA ya compran por tus clientes. Con AR2P te pagan con CoDi: tu cliente aprueba en la app de su banco, sin tarjeta, y el pedido se marca pagado solo.</p>
+      <p class="lead">Cualquier agente de IA compatible con UCP ya puede comprarte: tu cliente paga con CoDi y aprueba en la app de su banco, sin tarjeta. El pedido se marca pagado solo.</p>
       <div class="ctas">
         <a class="btn btn-light" href="{{ install }}">Pide tu enlace de instalación</a>
-        <a class="btn btn-ghost" href="{{ gh }}/ar2p-checkout#readme">Cómo se instala</a>
+        <a class="btn btn-ghost" href="#abierto">Conecta el servidor MCP</a>
       </div>
       {% if demo %}<p class="note">Demo: pagos simulados, sin dinero real</p>{% endif %}
     </div>
@@ -78,6 +78,24 @@
   </div>
 </section>
 
+<section class="levels" aria-labelledby="levels-title">
+  <div class="wrap">
+    <h2 id="levels-title" class="sr">Dos niveles para agentes de IA</h2>
+    <ol class="lv">
+      <li>
+        <span class="lv-k">Nivel 1</span>
+        <p class="lv-t">Sin instalar nada: el agente arma el carrito y tu cliente paga con CoDi en tu checkout.</p>
+        <p class="lv-d">Shopify ya abre tu tienda a agentes compatibles con UCP. AR2P agrega “Pagar con CoDi (pey)” y lo anuncia en el <code>agents.md</code> de tu tienda.</p>
+      </li>
+      <li>
+        <span class="lv-k">Nivel 2</span>
+        <p class="lv-t">Con AR2P en su asistente: reglas de gasto y pago dentro del chat.</p>
+        <p class="lv-d">Tu cliente conecta el servidor MCP de AR2P: sus topes y tiendas permitidas se revisan en el servidor y el cobro CoDi sale desde el chat.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
 <section class="sec" id="video" aria-labelledby="video-title">
   <div class="wrap">
     <h2 id="video-title" class="sr">AR2P en 25 segundos</h2>
@@ -93,12 +111,13 @@
 <section class="sec" id="como" aria-labelledby="como-title">
   <div class="wrap two">
     <div>
-      <h2 id="como-title">Lista en cuatro pasos</h2>
+      <h2 id="como-title">Lista en cinco pasos</h2>
       <ol class="steps">
         <li><b>Instala la app</b><span>Con tu enlace de instalación.</span></li>
         <li><b>Conecta tu llave de pey</b><span>El dinero llega a tu cuenta.</span></li>
         <li><b>Activa “Pagar con CoDi (pey)”</b><span>Pago manual; tu checkout debe pedir el celular.</span></li>
         <li><b>Haz la prueba de $0.01</b><span>A tu propio celular.</span></li>
+        <li><b>Hazte visible para agentes</b><span>Una sección en tu <code>agents.md</code> anuncia CoDi.</span></li>
       </ol>
       <p class="req">Requisitos: tienda Shopify que venda en MXN y cuenta de pey con CoDi.</p>
     </div>
@@ -108,6 +127,7 @@
         <li><b>1 · Conecta tu llave</b><span class="ok">Guardada</span></li>
         <li><b>2 · Webhook</b><span class="ok">Secreto guardado</span></li>
         <li><b>3 · Prueba de $0.01</b><span class="ok">Prueba completada</span></li>
+        <li><b>4 · Hazte visible para agentes</b><span class="ok">Publicado en /agents.md</span></li>
       </ol>
     </figure>
   </div>
@@ -150,7 +170,7 @@
   <div class="wrap two wide-left">
     <div>
       <h2 id="agentes-title">Agentes de IA también pueden comprarte</h2>
-      <p class="b-lead">Por UCP y MCP, un agente arma el pedido en tu tienda y tu cliente aprueba el mismo cobro CoDi, dentro de sus reglas de gasto.</p>
+      <p class="b-lead">Con AR2P en su asistente, el agente pide el cobro CoDi desde el chat, dentro de las reglas de gasto de tu cliente. Tu cliente aprueba el mismo cobro en su banco.</p>
       <figure class="win term-win" id="agent">
         <div class="win-bar"><span>Agente de un cliente</span><span>Ejemplo</span></div>
         <ol class="calls">
@@ -209,10 +229,10 @@
 
 <section class="close" aria-labelledby="close-title">
   <div class="wrap">
-    <h2 id="close-title">Los agentes de IA ya compran. Que le compren a tu tienda.</h2>
+    <h2 id="close-title">Los agentes ya compran. Que le compren a tu tienda.</h2>
     <div class="ctas center">
       <a class="btn btn-light" href="{{ install }}">Pide tu enlace de instalación</a>
-      <a class="btn btn-ghost" href="{{ gh }}/ar2p-checkout#readme">Cómo se instala</a>
+      <a class="btn btn-ghost" href="#abierto">Conecta el servidor MCP</a>
     </div>
     {% if demo %}<p class="note">Demo: pagos simulados, sin dinero real</p>{% endif %}
   </div>
