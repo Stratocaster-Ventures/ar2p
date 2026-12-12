@@ -10,7 +10,7 @@ from typing import Any
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -124,6 +124,14 @@ def create_app(platform_host: str, deps: Deps | None = None, extra_hosts: tuple[
     return app
 
 
+# A person who opens /mcp in a browser gets a pointer instead of a bare error; MCP clients only read the status.
+GET_HINT = (
+    "Esta es la dirección del servidor MCP de AR2P; no es una página web.\n"
+    "Agrégala a tu asistente como conector personalizado (MCP remoto, sin inicio de sesión).\n"
+    "Qué es AR2P y cómo funciona: la página principal de este mismo sitio.\n"
+)
+
+
 class NoStandaloneSSE:
     """Answer GET /mcp with 405, the spec's "no server-initiated stream here".
 
@@ -137,7 +145,9 @@ class NoStandaloneSSE:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["method"] == "GET" and scope["path"] == "/mcp":
-            await Response(status_code=405, headers={"Allow": "POST"})(scope, receive, send)
+            await PlainTextResponse(GET_HINT, status_code=405, headers={"Allow": "POST"})(
+                scope, receive, send
+            )
             return
         await self.app(scope, receive, send)
 

@@ -23,7 +23,7 @@
   lacks `ar2p/__init__.py` (#9).
 - **Cold start** (deployed dev, Dec 1 2026; Python 3.12 arm64, 512 MB): Init Duration ~1545 ms, max memory used
   141 MB. 512 MB stays (S05 update).
-- `GET /mcp` answers 405 in our middleware (stateless mode would otherwise open a never-ending SSE stream;
+- `GET /mcp` answers 405 (with a short Spanish plain-text hint for a person who opens it in a browser) in our middleware (stateless mode would otherwise open a never-ending SSE stream;
   Q-MCP-STATELESS-GET).
 - **Host allowlist:** `TransportSecuritySettings(allowed_hosts=[PLATFORM_HOST, PLATFORM_HOST+":*"])`, plus the
   custom domain (`MCP_EXTRA_HOSTS`, set by the stack when `-c customDomain=` is passed) so `https://<custom>/mcp`
