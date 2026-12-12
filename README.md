@@ -39,7 +39,9 @@ confirm it in your bank app. It can never widen its own limits.
 - **MCP server**: tools any MCP client can use to find products, check out and pay.
 - **`ar2p` Python library**: Pey client with real-money guards, Standard Webhooks verification, mandate engine.
 
-Terms are defined once in [docs/glossary.md](docs/glossary.md).
+Which open standard each part implements (UCP, MCP and its skills extension, the AP2-style mandate, CoDi over SPEI,
+Standard Webhooks): [docs/standards.md](docs/standards.md). Terms are defined once in
+[docs/glossary.md](docs/glossary.md).
 
 ## How a purchase works
 
@@ -106,6 +108,25 @@ deployed stage, with the simulator behind a tunnel (`scripts/dev_agent_run.py`).
    bank app.
 
 Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
+
+## Run your own
+
+To deploy the platform to your own AWS account: [docs/reference/self-host.md](docs/reference/self-host.md). In short,
+with AWS credentials in the environment:
+
+```sh
+make install && make check
+scripts/deploy_clean.sh dev                      # no Pey: every push fails closed
+scripts/deploy_clean.sh dev -c peySim=true       # a hosted Pey test double: no money moves
+```
+
+then set the platform's pey key and webhook secret in Secrets Manager, and register stores with
+`scripts/register_merchant.py`. Store apps (such as AR2P Checkout) point at your platform with their
+`ucp_platform_*` deploy flags.
+
+**Real money, no sandbox.** pey has no test environment. Outside prod, live pey needs `-c peyLive=true
+-c codiTestPhone=…`, and the client then refuses anything above 0.01 MXN or to another phone. Keep it that way
+until you mean it.
 
 ## Roadmap
 
