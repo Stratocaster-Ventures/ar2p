@@ -30,3 +30,7 @@ async def test_the_widget_is_served_as_an_mcp_app(world: World) -> None:
     protocol = ("ui/initialize", "ui/notifications/initialized", "ui/notifications/tool-result", "tools/call")
     assert all(m in html for m in protocol)
     assert "get_checkout_status" in html and "Revisa tu celular" in html and "Pagado" in html
+    # The shared vocabulary (Shopify app, thank-you block) and motion that stops under reduced motion.
+    vocab = ("Esperando aprobación", "Expiró", "No se pudo cobrar", "Pagar con CoDi (pey)")
+    vocab += ("prefers-reduced-motion",)
+    assert all(v in html for v in vocab)
