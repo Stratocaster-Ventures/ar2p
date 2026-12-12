@@ -220,3 +220,15 @@ tr:last-child td{border-bottom:0}
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
 }
+
+/* two levels under the hero: one bordered strip, two columns split by a rule (stacks under 760px) */
+.levels{padding:8px 0 0}
+.lv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.lv li{padding:24px 28px}
+.lv li+li{border-left:1px solid var(--line)}
+.lv-k{font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.lv li:first-child .lv-k{color:var(--accent)}
+.lv-t{margin-top:12px;font-size:18px;line-height:1.4;font-weight:500;text-wrap:pretty}
+.lv-d{margin-top:8px;font-size:15px;color:var(--soft);text-wrap:pretty}
+.lv code,.steps code{color:var(--ink)}
+@media (max-width:760px){.lv{grid-template-columns:1fr}.lv li+li{border-left:0;border-top:1px solid var(--line)}.lv li{padding:20px}.lv-t{font-size:17px}}
