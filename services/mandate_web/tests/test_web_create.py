@@ -157,7 +157,9 @@ def test_bad_input_is_shown_back_and_sends_nothing(
 def test_the_guard_refuses_any_phone_but_the_test_phone(world: World) -> None:
     """Outside prod the Pey client only pushes to CODI_TEST_PHONE; the page says so and nothing is sent."""
     r = world.create("0000000009")
-    assert r.status_code == 502 and "No pudimos enviar" in r.text
+    # Dec 12 live run: the guard's refusal blamed the number; it must say why and that nothing was charged.
+    assert r.status_code == 502 and "número de prueba autorizado" in r.text and "No se cobró nada" in r.text
+    assert "Revísalo" not in r.text
     assert world.pushes() == []
 
 
@@ -234,7 +236,8 @@ def test_a_pey_refusal_logs_why_without_pey_s_message(
 
     monkeypatch.setattr(world.flows.pey, "create_push", refuse)
     caplog.set_level(logging.INFO)
-    assert world.create().status_code == 502
+    r = world.create()
+    assert r.status_code == 502 and "Revísalo" in r.text  # a real Pey refusal keeps the number hint
     (rec,) = [r for r in caplog.records if getattr(r, "event", "") == "push.failed"]
     assert (rec.peyType, rec.peyStatus, rec.requestId) == ("INVALID_STATE", 400, "req-123")  # type: ignore[attr-defined]
     # What CloudWatch gets is the formatter's output, which keeps only whitelisted keys.

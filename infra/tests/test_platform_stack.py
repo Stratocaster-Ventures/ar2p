@@ -393,6 +393,7 @@ def test_hosted_sim_is_refused_on_prod() -> None:
 
 def test_mcp_accepts_no_extra_host_without_a_custom_domain(template: Template) -> None:
     assert "MCP_EXTRA_HOSTS" not in _fn(template, "McpServer")["Environment"]["Variables"]
+    assert "MANDATE_WEB_URL" not in _fn(template, "McpServer")["Environment"]["Variables"]
     assert "MCP_URL" not in _fn(template, "MandateWeb")["Environment"]["Variables"]
 
 
@@ -415,6 +416,8 @@ def test_custom_domain_adds_cert_domain_and_mapping_only() -> None:
     assert "app.ar2p.dev" not in json.dumps(mcp)
     # ...but the MCP server must accept that Host, or https://app.ar2p.dev/mcp answers 421
     assert _fn(t, "McpServer")["Environment"]["Variables"]["MCP_EXTRA_HOSTS"] == "app.ar2p.dev"
+    # rules links (edit_url, rules_url) the tools return show the public host, not execute-api
+    assert _fn(t, "McpServer")["Environment"]["Variables"]["MANDATE_WEB_URL"] == "https://app.ar2p.dev"
     # and the landing shows that friendlier URL to copy
     assert _fn(t, "MandateWeb")["Environment"]["Variables"]["MCP_URL"] == "https://app.ar2p.dev/mcp"
 

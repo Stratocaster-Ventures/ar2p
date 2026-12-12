@@ -39,6 +39,7 @@ Explain the `reason` in plain Spanish and give the user the link from the tool r
 | `PRICE_CHANGED` | Show `new_total`, ask again, and call `pay_with_codi` only after they agree. |
 | `REQUEST_EXPIRED` (or status `expired`) | Ask the user; if they agree, `resend_codi_request`. |
 | `IN_PROGRESS`, `OUTCOME_UNKNOWN` | Do not pay again. Poll `get_checkout_status`. |
+| `MERCHANT_REFUSED` | Nothing was paid. Tell the user the store's `message` as given; don't guess why. |
 | `CHECKOUT_NOT_READY` | Show the store's `notes` (e.g. missing address) and fix with `update_checkout`. |
 | `RATE_LIMITED`, `TRY_AGAIN`, `MERCHANT_UNAVAILABLE` | Nothing was paid; suggest trying later. |
 | `INVALID_ARGUMENT` | Fix the field named in `message`; nothing ran. |

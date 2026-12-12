@@ -464,4 +464,9 @@ class Payments:
             )
         if st is PayState.CANCELED:
             return StatusResult(checkout_id=checkout_id, status="canceled", message="NOT paid: canceled.")
-        raise ToolFail("NOT_STARTED", "No payment was requested for this checkout yet. Nothing is paid.")
+        # Not an error (Dec 12 rehearsal: hosts painted it red): the cart exists, nobody asked to pay yet.
+        return StatusResult(
+            checkout_id=checkout_id,
+            status="not_started",
+            message="NOT paid: no payment was requested for this checkout yet.",
+        )

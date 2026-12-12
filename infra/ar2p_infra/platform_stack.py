@@ -204,7 +204,12 @@ class PlatformStack(cdk.Stack):
                 "AWS_LAMBDA_EXEC_WRAPPER": "/opt/bootstrap",
                 "AWS_LWA_PORT": "8080",
                 "PLATFORM_HOST": platform_host,
-                **({"MCP_EXTRA_HOSTS": custom} if (custom := self._custom_domain_name()) else {}),
+                # a custom domain is also accepted as Host, and the rules links tools return use it
+                **(
+                    {"MCP_EXTRA_HOSTS": custom, "MANDATE_WEB_URL": f"https://{custom}"}
+                    if (custom := self._custom_domain_name())
+                    else {}
+                ),
                 "STAGE": stage,
                 "SIGNING_KEY_ID": signing_key.key_arn,
                 "SIGNING_KID": "ar2p-platform-1",

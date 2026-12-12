@@ -79,6 +79,9 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     número. Este cobro no se reembolsa." and needs a consent checkbox. Submit creates the mandate
     `PENDING_VERIFICATION` and sends a $0.01 push to the entered phone from the platform key (concept "Verificacion
     AR2P", [protocol.md](protocol.md) §3.4). A double submit (same form `nonce`) is one mandate and one push.
+    If Pey refuses the push, the page asks the user to check the number. If our own live guard refuses it outside
+    prod (not the test phone, or above the live cap), the page says this environment only charges $0.01 to an
+    authorized test number and that nothing was charged.
   - Paid (webhook or `GET /transaction/{id}`) → `ACTIVE`, `payer.verified_at` set, JWS signed, `version` + 1. Unpaid
     after 10 min → the page offers another push (max 3).
   - The **code is generated when it's revealed**, once, by a POST from the browser that created the mandate (an

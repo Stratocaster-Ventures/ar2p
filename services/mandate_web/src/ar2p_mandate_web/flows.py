@@ -437,6 +437,13 @@ class Flows:
                 "push refused", extra={"event": "push.failed", "reason": type(exc).__name__, **pey, **log}
             )
             self._save(a, status=AStatus.FAILED, note=type(exc).__name__)
+            if isinstance(exc, PeyGuardError):  # our own live guard: the number may be fine, Pey never saw it
+                raise WebFail(
+                    "PUSH_FAILED",
+                    "Este entorno de prueba solo envía cobros de $0.01 a un número de prueba autorizado. "
+                    "No se cobró nada.",
+                    502,
+                ) from exc
             raise WebFail(
                 "PUSH_FAILED", "No pudimos enviar la solicitud CoDi a ese número. Revísalo.", 502
             ) from exc

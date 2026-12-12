@@ -67,6 +67,8 @@ async def test_instructions_are_the_spec_text(world: World) -> None:
     assert world.server.instructions.startswith(INSTRUCTIONS)
     assert world.server.instructions.endswith("/m/privacidad")  # Reglas §16: the notice is one click away
     assert "request_store_access" in INSTRUCTIONS and "Never claim you added a" in INSTRUCTIONS
+    # Dec 12 live run follow-up: the code is a secret; a store refusal is relayed, not explained away
+    assert "never repeat it in your messages" in INSTRUCTIONS and "store's message as given" in INSTRUCTIONS
 
 
 async def test_list_stores_with_and_without_code(world: World) -> None:
@@ -128,6 +130,10 @@ async def test_update_checkout_changes_the_quote_and_locks_after_pay(world: Worl
         "update_checkout", {"checkout_id": cid, "items": [{"variant_id": "var_taza", "quantity": 2}]}
     )
     assert sc(r)["total"]["amount"] == 129800
+    # every agent-facing amount names the currency, line and summary totals included (Dec 12 rehearsal)
+    lines = [li["total"]["display"] for li in sc(r)["line_items"]]
+    displays = [t["display"] for t in sc(r)["totals"]] + lines
+    assert displays and all(d.endswith(" MXN") for d in displays)
     # 1298.00 > 1000.00 per purchase: back to one cup, then pay; after that the cart is locked.
     r = await world.call(
         "update_checkout", {"checkout_id": cid, "items": [{"variant_id": "var_taza", "quantity": 1}]}
@@ -201,9 +207,13 @@ async def test_spending_rules(world: World) -> None:
     await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": world.code})
     r = sc(await world.call("get_spending_rules", {"mandate_code": world.code}))
     assert r["status"] == "active"
-    assert r["limits"] == {"per_purchase": "$1,000.00", "per_day": "$1,500.00", "per_month": "$3,000.00"}
-    assert r["spent"]["day"] == "$649.00"  # reserved counts
-    assert r["remaining"]["day"] == "$851.00" and "week" not in r["remaining"]
+    assert r["limits"] == {
+        "per_purchase": "$1,000.00 MXN",
+        "per_day": "$1,500.00 MXN",
+        "per_month": "$3,000.00 MXN",
+    }
+    assert r["spent"]["day"] == "$649.00 MXN"  # reserved counts
+    assert r["remaining"]["day"] == "$851.00 MXN" and "week" not in r["remaining"]
     assert r["edit_url"].endswith("/edit")
 
 

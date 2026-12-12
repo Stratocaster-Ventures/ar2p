@@ -82,8 +82,8 @@ D_PAY = (
     "(use resend_codi_request)."
 )
 D_STATUS = (
-    "Get the payment status of a checkout after pay_with_codi: awaiting_bank_approval, paid, expired, failed or "
-    "canceled. Poll it while the user approves the CoDi request in their bank app. Only 'paid' means paid. "
+    "Get the payment status of a checkout after pay_with_codi: not_started, awaiting_bank_approval, paid, expired, "
+    "failed or canceled. Poll it while the user approves the CoDi request in their bank app. Only 'paid' means paid. "
     "Do not use it to create, change or pay a checkout, and do not call it before pay_with_codi."
 )
 D_RESEND = (

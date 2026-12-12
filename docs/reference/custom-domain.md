@@ -5,9 +5,13 @@ The platform API answers on its execute-api host. `-c customDomain=<host>` adds 
 
 What it creates (`PlatformStack._custom_domain`): an ACM certificate in the stack's region (DNS validation), an API
 Gateway regional custom domain, and an API mapping to the `$default` stage. It also sets `MCP_EXTRA_HOSTS` on the MCP
-Lambda so the MCP server accepts that Host (otherwise `/mcp` on the custom domain answers 421), and `MCP_URL` on the mandate web, so the landing shows
+Lambda so the MCP server accepts that Host (otherwise `/mcp` on the custom domain answers 421), `MANDATE_WEB_URL`
+on the MCP Lambda so the links tools return (`edit_url`, `rules_url`, `create_url`, store-approval links, the privacy
+notice in the instructions) use `https://<custom>/m/…`, and `MCP_URL` on the mandate web, so the landing shows
 `https://<custom>/mcp` to copy. Outputs: `CustomDomainTarget` (the
 regional host to point the DNS at) and `CustomDomainUrl`.
+
+Pass the flag only once the DNS records exist (step 3): the tools hand out links on that host.
 
 What it does **not** change: `PLATFORM_HOST` stays the execute-api host, so the MCP URL, the UCP issuer and profile,
 and pey's webhook URLs don't move. The store app's `ucp_platform_*` deploy flags stay valid.
