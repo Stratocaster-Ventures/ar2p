@@ -7,6 +7,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- The MCP pay widget (`ui://ar2p/pay.html`) uses the landing's graphite + green while still following the host's
+  theme variables: a status chip with the shared vocabulary (Esperando aprobación, Pagado, Expiró, No se pudo
+  cobrar), the countdown beside it, a 3-step strip, a hairline that shrinks to the expiry, a drawn check on paid, and
+  failure copy that says no money moved and what comes next. Same data contract, polling and `https://`-only links.
+  Screenshots in `docs/design/pay-widget/`.
 - The spending-rules pages (`/m/…`) now use the landing's graphite + green, with a lean staggered entrance (off
   under reduced motion). Same templates, classes and copy; the create page's second headline line is green.
 

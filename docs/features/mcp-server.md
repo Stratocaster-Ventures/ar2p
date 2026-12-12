@@ -197,22 +197,26 @@ MIME type by `apps.add_html_resource(...)`.
 | Resource | Bound to tools | Shows |
 |----------|----------------|-------|
 | `ui://ar2p/cart.html` | `create_checkout`, `update_checkout` | Store name, items with images, total, and a "Pagar con CoDi" hint (the user still tells the agent to pay) |
-| `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | The amount as the headline, the store and a countdown to `expires_at` below it, "Revisa tu celular" with a hairline phone icon, then **Pedido #1042** with one square "Pagado" status and a check, or **Venció** with a resend hint |
+| `ui://ar2p/pay.html` | `pay_with_codi`, `resend_codi_request`, `get_checkout_status` | A status chip (Esperando aprobación / Pagado / Expiró / No se pudo cobrar / No se envió) with the countdown to `expires_at` beside it, the amount as the headline with the store under it, one plain instruction ("Revisa tu celular", then "Aprueba el cobro en la app de tu banco"), the 3-step strip Revisa tu celular → Aprueba en tu banco → Listo, and a footer "Pagar con CoDi (pey) · Celular •••• NN" whose divider is a hairline that shrinks to the expiry. Paid draws a green check and links **Ver pedido**; expired, failed and refused say no money moved and what the assistant can do next |
 
-**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~15 KB, styled with the tokens in `services/mandate_web/README.md`, registered by `widgets.apps()`
+**Shipped: the pay widget** (`services/mcp/src/ar2p_mcp/widgets/pay.html`, ~18 KB, graphite + green from the landing's tokens (`static/landing.css`), registered by `widgets.apps()`
 as an `Apps` extension; `_meta.ui.resourceUri` on `pay_with_codi`, `resend_codi_request`, `get_checkout_status`).
 Wire protocol checked against `@modelcontextprotocol/ext-apps` 2.0.4 (Dec 7): JSON-RPC 2.0 over `postMessage`;
 `ui/initialize` `{appInfo, appCapabilities, protocolVersion: "2026-01-26"}` → `ui/notifications/initialized`; the
 host sends `ui/notifications/tool-input` and `ui/notifications/tool-result` (a `CallToolResult`); the view calls
 `tools/call` `{name, arguments}` and sends `ui/notifications/size-changed` `{width, height}`. Links go through
-`ui/open-link`. Theme: `hostContext.theme` and `hostContext.styles.variables`, with `light-dark()` fallbacks. No
+`ui/open-link`. Theme: `hostContext.theme` and `hostContext.styles.variables` win; the `light-dark()` fallbacks are
+graphite on white with `#15803d` for green text in light hosts (4.5:1), and `#3BD37A` only for marks (dot, bar, check).
+Host or system fonts, no remote assets. Motion is transform/opacity only (a pulsing dot, a ≤ 400 ms check stroke, a
+320 ms state fade), all off under `prefers-reduced-motion`; the layout holds down to 320 px. No
 network access from the view (the host's default CSP has `connect-src 'none'`). Only the card opened by
 `pay_with_codi`/`resend_codi_request` polls (one request at a time; up to 4 consecutive errors are treated as a
 store blip), and only if the host advertises `serverTools`. It shows Spanish copy by `reason`, never the server's
 English `message`, and links only `https://` URLs (`order.url` is also filtered server-side). The cart widget is not built
 yet ([Roadmap](../../README.md#roadmap)).
 
-Screenshots (light and dark, 390 px host): `docs/features/img/pay-widget/` (waiting, paid, refused).
+Screenshots (light and dark, 360 and 560 px): `docs/design/pay-widget/` (waiting, paid, expired, failed, refused).
+The bar spans from when the card first saw the request (the result carries `expires_at`, not the start time).
 
 **Live update.** The pay widget asks the host to call `get_checkout_status` every 2.5 s while it's visible, through
 the MCP Apps tools-call bridge (`tools/call` from the iframe through the host). Stop at a terminal state or after

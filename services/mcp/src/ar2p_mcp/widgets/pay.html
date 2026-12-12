@@ -1,71 +1,106 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pago CoDi</title>
 <style>
+  /* Graphite + green (the landing's tokens), inside someone else's chat: host variables win, then light-dark()
+     fallbacks. Green text is #15803d on light (AA); #3BD37A only marks (dot, bar, check). */
   :root {
     color-scheme: light dark;
-    --bg: var(--color-background-primary, light-dark(#f3f0ea, #12151c));
-    --fg: var(--color-text-primary, light-dark(#111111, #e9e6df));
-    --muted: var(--color-text-secondary, light-dark(#5b5f66, #a3a7ad));
-    --line: var(--color-border-primary, light-dark(#d9d4ca, #2c313a));
-    --accent: light-dark(#3f5a78, #9db4cc);  /* slate blue for text and links (AA on paper) */
-    --wait: #5e7c9b; --ok: #2f7d4f; --warn: #c2611f; --bad: #b3261e;  /* status bullets */
+    --bg: var(--color-background-primary, light-dark(#ffffff, #1b1c1f));
+    --fg: var(--color-text-primary, light-dark(#141517, #f4f4f5));
+    --soft: var(--color-text-secondary, light-dark(#4b4b53, #b4b4bc));
+    --dim: light-dark(#63636c, #9a9aa4);
+    --line: var(--color-border-primary, light-dark(#e4e4e7, #2a2c30));
+    --line2: light-dark(#d4d4d8, #3a3d42);
+    --field: light-dark(#f4f4f5, #212226);
+    --mark: #3BD37A;
+    --ok: light-dark(#15803d, #8ff0b6);
+    --warn: light-dark(#b45309, #f0a04b);
+    --bad: light-dark(#b91c1c, #f87171);
     --font: var(--font-sans, "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    --mono: var(--font-mono, "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace);
+    --ease: cubic-bezier(.2, .7, .2, 1);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: transparent; color: var(--fg); font: 15px/1.45 var(--font); }
-  .card { border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px 16px; background: var(--bg); }
-  .big { margin-top: 14px; white-space: nowrap; font-size: clamp(26px, 9vw, 36px); line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
-  .meta { margin-top: 6px; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .pill { display: inline-flex; align-items: center; gap: 7px; flex: none; font-size: 12.5px; font-weight: 600;
-          padding: 4px 9px; border: 1px solid var(--line); color: var(--fg); white-space: nowrap; }
-  .dot { width: 8px; height: 8px; background: var(--wait); }
-  .ok .dot { background: var(--ok); } .warn .dot { background: var(--warn); } .bad .dot { background: var(--bad); }
-  .wait .dot, .wait .notif { animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .3; } }
-  @media (prefers-reduced-motion: reduce) { .wait .dot, .wait .notif { animation: none; } }
-  h1 { font-size: 19px; line-height: 1.2; margin: 18px 0 4px; font-weight: 700; letter-spacing: -.03em; }
-  p { margin: 0; color: var(--muted); }
-  .row { display: flex; gap: 14px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-  .row svg { flex: none; display: block; }
-  .phone { color: var(--fg); } .notif { fill: var(--wait); }
-  .check rect { fill: var(--ok); } .check path { stroke: #fff; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
-  dt { color: var(--muted); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px;
-          font-size: 13px; color: var(--muted); }
-  .mark { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 11.5px; font-weight: 700;
-          letter-spacing: -.02em; color: var(--fg); }
-  .mark::before { content: ""; width: 6px; height: 6px; background: var(--fg); }
-  a { color: var(--accent); }
+  body { margin: 0; background: transparent; color: var(--fg); font: 400 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 14px; background: var(--bg); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 10px 0 9px; border: 1px solid var(--line2);
+          border-radius: 999px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+  .dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
+  .wait .dot, .ok .dot { background: var(--mark); } .warn .dot { background: var(--warn); } .bad .dot { background: var(--bad); }
+  .wait .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--mark);
+                      animation: ping 1.6s var(--ease) infinite; }
+  @keyframes ping { from { transform: scale(1); opacity: .55; } 70%, to { transform: scale(2.6); opacity: 0; } }
+  .left { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+  .left b { font: 500 12.5px var(--mono); color: var(--fg); }
+  .phone b { font-weight: 500; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .brand { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--dim); }
+  @media (max-width: 350px) { .vk { display: none; } }  /* the chip and the countdown share one row */
+  .amount { margin-top: 14px; white-space: nowrap; font-size: clamp(28px, 9vw, 36px); line-height: 1.05; font-weight: 600;
+            font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .cur { margin-left: 6px; font-size: .42em; font-weight: 500; letter-spacing: .02em; color: var(--soft); }
+  .store { margin-top: 4px; color: var(--soft); overflow-wrap: anywhere; }
+  .msg { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; }
+  .msg.in { animation: rise .32s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+  h1 { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+  p { margin: 2px 0 0; color: var(--soft); text-wrap: pretty; }
+  .check { flex: none; margin-top: 1px; }
+  .check circle { fill: var(--mark); transform-origin: center; animation: pop .26s var(--ease) both; }
+  .check path { fill: none; stroke: #0b0b0c; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+                stroke-dasharray: 20; stroke-dashoffset: 20; animation: draw .34s var(--ease) .06s forwards; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px 0 0; padding: 0; list-style: none;
+           font-size: 12px; line-height: 1.3; color: var(--dim); }
+  .steps li::before { content: ""; display: block; height: 3px; margin-bottom: 7px; border-radius: 2px; background: var(--line2); }
+  .steps .done { color: var(--soft); } .steps .done::before { background: var(--mark); }
+  .steps [aria-current] { color: var(--fg); font-weight: 600; }
+  .steps [aria-current]::before { background: var(--fg); }
+  .steps .done[aria-current] { color: var(--ok); } .steps .done[aria-current]::before { background: var(--mark); }
+  .bar { position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--mark); transform-origin: left; }
+  .act { margin-top: 8px; font-size: 14px; }
+  .act:empty { display: none; }
+  .foot { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+          margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
+  a { color: var(--fg); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px;
+      border-radius: 4px; transition: text-decoration-color .2s var(--ease); }
+  a:hover { text-decoration-color: currentColor; }
+  a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+  .ok a { color: var(--ok); }
   [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .wait .dot::after, .msg.in, .check circle { animation: none; }
+    .check path { animation: none; stroke-dashoffset: 0; }
+  }
 </style>
 </head>
 <body>
 <div class="card" id="card">
-  <span class="pill wait" id="pill"><span class="dot" aria-hidden="true"></span><span id="pill-text">Preparando</span></span>
-  <div class="big" id="amount" hidden></div>
-  <div class="meta" id="meta" hidden><span id="store"></span><span id="left-k"> · vence en </span><span id="left" role="timer" aria-live="off">—</span></div>
-  <div role="status" aria-live="polite">
-    <h1 id="title">Un momento…</h1>
-    <p id="sub"></p>
+  <div class="top">
+    <span class="chip" id="chip"><span class="dot" aria-hidden="true"></span><span id="chip-text">Preparando</span></span>
+    <span class="left" id="left-k" hidden><span class="vk">Vence en </span><b id="left" role="timer" aria-live="off"></b></span>
   </div>
-  <div class="row" id="body" hidden>
-    <svg class="phone" id="phone" width="36" height="58" viewBox="0 0 36 58" fill="none" aria-hidden="true">
-      <rect x="0.5" y="0.5" width="35" height="57" rx="6" stroke="currentColor"/>
-      <path d="M14 52.5h8" stroke="currentColor" stroke-linecap="round"/>
-      <rect class="notif" x="5" y="8" width="26" height="9" rx="2"/>
-      <path d="M5 22.5h18M5 26.5h12" stroke="currentColor" stroke-opacity=".35"/>
+  <div class="amount" id="amount" hidden><span id="num"></span><span class="cur" id="cur"></span></div>
+  <div class="store" id="store" hidden></div>
+  <div class="msg" id="msg" role="status" aria-live="polite">
+    <svg class="check" id="check" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" hidden>
+      <circle cx="12" cy="12" r="12"/><path d="M7.2 12.4l3.2 3.2 6.4-7"/>
     </svg>
-    <svg class="check" id="check" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true" hidden>
-      <rect width="36" height="36" rx="6"/><path d="M10.5 18.5l5 5 10-11" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    <dl id="facts"></dl>
+    <div><h1 id="title">Un momento</h1><p id="sub"></p><div class="act" id="act"></div></div>
   </div>
-  <div class="foot"><span id="foot"></span><span class="mark">AR2P</span></div>
+  <ol class="steps" id="steps" aria-label="Pasos del pago" hidden>
+    <li>Revisa tu celular</li><li>Aprueba en tu banco</li><li>Listo</li>
+  </ol>
+  <div class="foot">
+    <span class="bar" id="bar" aria-hidden="true" hidden></span>
+    <span class="phone">Pagar con CoDi (pey)<span id="phone-k" hidden> · <span class="vk">Celular </span><b id="phone"></b></span></span>
+    <span class="brand">AR2P</span>
+  </div>
 </div>
 <script>
 (() => {
@@ -98,8 +133,7 @@
   };
   const $ = (id) => document.getElementById(id);
   const show = (id, on) => { const el = $(id); if (el) el.toggleAttribute("hidden", !on); };  // works on <svg> too
-  const dropTimer = () => { for (const id of ["left", "left-k"]) { const el = $(id); if (el) el.remove(); } };
-  let nextId = 1, checkoutId = null, expiresAt = null, startedAt = Date.now();
+  let nextId = 1, checkoutId = null, expiresAt = null, windowMs = 0, startedAt = Date.now();
   let canPoll = true, isPayTool = false, pollTimer = null, ticking = null, done = false, errors = 0;
   const pending = new Map();
 
@@ -129,7 +163,7 @@
     } else if (m.method === "ui/notifications/tool-result") {
       render(m.params || {}, true);
     } else if (m.method === "ui/notifications/tool-cancelled") {
-      finish(); state("warn", "Cancelado", "No se completó", "No se cobró nada."); resize();
+      finish(); state("warn", "Cancelado", "No se completó", "No se cobró nada."); stopped(); resize();
     } else if (m.method === "ui/notifications/host-context-changed") {
       applyContext(m.params || {});
     } else if (m.method === "ui/resource-teardown" && m.id !== undefined) {
@@ -144,20 +178,34 @@
       document.documentElement.style.setProperty(k, v);
   }
 
-  function fact(dl, k, v, id) {
-    if (v === null || v === undefined || v === "") return;
-    const dt = document.createElement("dt"); dt.textContent = k;
-    const dd = document.createElement("dd"); dd.textContent = v;
-    if (id) { dt.id = id + "-k"; dd.id = id; dd.setAttribute("aria-live", "off"); dd.setAttribute("role", "timer"); }
-    dl.append(dt, dd);
-  }
-
-  function state(kind, pill, title, sub) {
-    $("pill").className = "pill " + kind;
+  let lastKind = "";
+  function state(kind, chip, title, sub) {
     $("card").className = "card " + kind;
-    $("pill-text").textContent = pill;
+    $("chip").className = "chip " + kind;
+    $("chip-text").textContent = chip;
     $("title").textContent = title;
     $("sub").textContent = sub || "";
+    show("check", kind === "ok");
+    if (kind !== lastKind) { const m = $("msg"); m.classList.remove("in"); void m.offsetWidth; m.classList.add("in"); }
+    lastKind = kind;
+  }
+
+  // step: index of the current step (0-2); paid marks all three done.
+  function steps(step, paid) {
+    show("steps", step !== null);
+    [...$("steps").children].forEach((li, i) => {
+      li.className = i < step || paid ? "done" : "";
+      if (i === step) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+  }
+
+  // A terminal state: the countdown and its bar go.
+  function stopped() { show("left-k", false); show("bar", false); }
+
+  function amount(display) {
+    const s = String(display || ""), m = s.match(/^(.*\S)\s+([A-Z]{3})$/);
+    $("num").textContent = m ? m[1] : s; $("cur").textContent = m ? m[2] : "";
+    show("amount", !!s);
   }
 
   function spanish(sc, fallback) { return REASON_ES[sc.reason] || fallback; }
@@ -165,49 +213,50 @@
   function render(result, fromHost) {
     const sc = result.structuredContent || {};
     if (sc.checkout_id) checkoutId = sc.checkout_id;
-    const facts = $("facts");
     if (sc.status === "awaiting_bank_approval") {
       const a = sc.action;
-      state("wait", "Esperando tu aprobación", "Revisa tu celular",
-        "Abre la app de tu banco y aprueba el cobro CoDi. Nadie mueve tu dinero sin tu aprobación.");
-      show("body", true); show("phone", true); show("check", false);
+      state("wait", "Esperando aprobación", "Revisa tu celular",
+        "Aprueba el cobro en la app de tu banco. Nadie mueve tu dinero sin tu aprobación.");
+      steps(0, false);
       if (a) {
-        facts.replaceChildren();
-        $("amount").textContent = (a.amount && a.amount.display) || ""; show("amount", !!$("amount").textContent);
-        $("store").textContent = a.beneficiary_name || "Tienda"; show("meta", true);
-        fact(facts, "Celular", a.phone_last4 ? "•••• " + a.phone_last4 : null);
+        amount(a.amount && a.amount.display);
+        $("store").textContent = a.beneficiary_name || "Tienda"; show("store", true);
+        if (a.phone_last4) { $("phone").textContent = "•••• " + String(a.phone_last4).replace(/X/g, ""); show("phone-k", true); }
         expiresAt = Date.parse(a.expires_at) || expiresAt;
       } else if (sc.seconds_left != null) {
-        expiresAt = Date.now() + sc.seconds_left * 1000; show("meta", true);
+        expiresAt = Date.now() + sc.seconds_left * 1000;
       }
+      if (expiresAt) { show("left-k", true); show("bar", true); }
       tick(); if (fromHost && isPayTool) schedulePoll();
     } else if (sc.status === "paid") {
       finish();
       state("ok", "Pagado", sc.order && sc.order.name ? "Pedido " + sc.order.name : "Pago recibido",
-        "Tu banco confirmó el pago CoDi. La tienda ya tiene tu pedido.");
-      show("body", true); show("phone", false); show("check", true); dropTimer();
+        "Tu banco confirmó el pago. La tienda ya tiene tu pedido.");
+      steps(2, true); stopped();
       if (sc.order && sc.order.url) link(sc.order.url, "Ver pedido");
     } else if (sc.status === "expired") {
       finish();
-      state("warn", "Venció", "La solicitud venció", "No se cobró nada. Pídele al asistente que la reenvíe.");
-      show("body", false); dropTimer();
+      state("warn", "Expiró", "La solicitud expiró",
+        "No se aprobó a tiempo y no se cobró nada. Pídele al asistente que te envíe una nueva.");
+      steps(null); stopped();
     } else if (sc.status === "refused") {
       finish();
-      state("bad", "No se envió", "No se pidió el pago", spanish(sc, "Tus reglas de gasto no lo permiten."));
-      show("body", false); show("meta", false);
+      state("warn", "No se envió", "No se pidió el pago", spanish(sc, "Tus reglas de gasto no lo permiten.") + " No se cobró nada.");
+      steps(null); stopped(); show("store", false);
       if (sc.add_store_url) link(sc.add_store_url, "Agregar esta tienda a tus reglas");
       else if (sc.rules_url) link(sc.rules_url, "Ver mis reglas de gasto");
     } else if (sc.status === "failed" || sc.status === "canceled" || (fromHost && result.isError)) {
       finish();
-      state("bad", "Falló", "No se pudo completar", spanish(sc, "No se cobró nada."));
-      show("body", false); show("meta", false);
+      state("bad", "No se pudo cobrar", "No se completó el pago",
+        "No se cobró nada. " + spanish(sc, "Puedes pedirle al asistente que lo intente de nuevo."));
+      steps(null); stopped();
     }
     resize();
   }
 
   function link(url, text) {
     if (typeof url !== "string" || !url.startsWith("https://")) return;  // never javascript:, data: or http:
-    const foot = $("foot"); foot.replaceChildren();
+    const foot = $("act"); foot.replaceChildren();
     const a = document.createElement("a"); a.href = url; a.textContent = text; a.rel = "noopener noreferrer";
     a.target = "_blank";
     a.addEventListener("click", (e) => { e.preventDefault(); request("ui/open-link", { url }).catch(() => {}); });
@@ -216,10 +265,12 @@
 
   function tick() {
     if (ticking || !expiresAt) return;
+    // shortcut: the request's start time isn't in the result, so the bar spans from when this card first saw it.
+    windowMs = Math.max(1000, expiresAt - Date.now());
     const draw = () => {
-      const left = Math.max(0, Math.round((expiresAt - Date.now()) / 1000));
-      const dd = $("left");
-      if (dd) dd.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      const ms = Math.max(0, expiresAt - Date.now()), left = Math.round(ms / 1000);
+      $("left").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      $("bar").style.transform = "scaleX(" + Math.min(1, ms / windowMs).toFixed(4) + ")";
     };
     draw(); ticking = setInterval(draw, 1000);
   }
@@ -244,7 +295,7 @@
     }
     if (errors >= MAX_ERRORS) {
       finish();
-      $("foot").textContent = "Pídele al asistente que revise el estado del pago.";
+      $("act").textContent = "Pídele al asistente que revise el estado del pago.";
       return resize();
     }
     schedulePoll();
@@ -260,7 +311,7 @@
   new ResizeObserver(resize).observe(document.body);
 
   request("ui/initialize", {
-    appInfo: { name: "ar2p-pay", version: "1.0.0" },
+    appInfo: { name: "ar2p-pay", version: "1.1.0" },
     appCapabilities: {},
     protocolVersion: PROTOCOL,
   }).then((res) => {
