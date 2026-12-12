@@ -38,6 +38,8 @@ def test_get_is_405_not_a_hanging_sse_stream(server_url: str) -> None:
     r = httpx.get(server_url, headers={"Accept": "text/event-stream"}, timeout=5)
     assert r.status_code == 405
     assert r.headers["allow"] == "POST"
+    # a person opening the URL in a browser learns what it is (MCP clients only read the status)
+    assert r.headers["content-type"].startswith("text/plain") and "servidor MCP" in r.text
 
 
 def test_get_on_other_paths_is_untouched(server_url: str) -> None:

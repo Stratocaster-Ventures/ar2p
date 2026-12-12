@@ -299,6 +299,8 @@ class PlatformStack(cdk.Stack):
                 "AWS_LAMBDA_EXEC_WRAPPER": "/opt/bootstrap",
                 "AWS_LWA_PORT": "8080",
                 "PLATFORM_HOST": platform_host,
+                # the landing shows the friendlier MCP URL when there is a custom domain
+                **({"MCP_URL": f"https://{custom}/mcp"} if (custom := self._custom_domain_name()) else {}),
                 "STAGE": stage,
                 "SIGNING_KEY_ID": signing_key.key_arn,
                 "SIGNING_KID": "ar2p-platform-1",

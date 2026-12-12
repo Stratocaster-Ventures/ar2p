@@ -7,6 +7,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Fixed
 
+- Opening `/mcp` in a browser showed a bare 405: it now carries a one-paragraph Spanish hint (still 405 for
+  clients). With a custom domain, the landing shows `https://<customDomain>/mcp` as the URL to copy.
 - `https://<customDomain>/mcp` answered 421: the MCP host allowlist now includes the custom domain
   (`MCP_EXTRA_HOSTS`, set by the stack only when `-c customDomain=` is passed).
 
