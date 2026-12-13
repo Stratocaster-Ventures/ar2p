@@ -47,14 +47,18 @@ Not every agent supports UCP or MCP, and not every MCP host supports skills or w
 
 ## Trust levels
 
-The handler spec lets a business trust an agent at three levels ([protocol.md §1.6](features/protocol.md)). In every
-one, money moves only when the payer approves the CoDi request in their bank app.
+The handler spec defines **two** trust levels ([protocol.md §1.6](features/protocol.md)). In both, money moves only
+when the payer approves the CoDi request in their bank app.
 
-| Level | Who | What the business checks |
-|-------|-----|--------------------------|
-| **Tier 0, open** | Any UCP agent, with or without a `UCP-Agent` profile, mandate or `dev.ar2p.codi_approval` | The `codi_phone` instrument alone. Bank approval is the only consent, so the business caps each order and rate-limits per phone, shop and checkout. Off unless the merchant opts in. |
-| **Profile-verified agent** | An agent whose `UCP-Agent` profile the business fetched and validated (UCP 2026-08-25) | Still tier 0 for money: the profile is a rate-limit and log key, never a reason to raise caps. |
+| Level (handler spec) | Who | What the business checks |
+|----------------------|-----|--------------------------|
+| **Open (tier 0)** | Any UCP agent, with or without a `UCP-Agent` profile, mandate or `dev.ar2p.codi_approval` | The `codi_phone` instrument alone. Bank approval is the only consent, so the business caps each order and rate-limits per phone (MUST), and in our reference app also per shop and checkout. Off unless the merchant opts in. An agent whose profile the business fetched and validated (UCP 2026-08-25) is still at this level: the profile is a rate-limit and log key, never a reason to raise caps. |
 | **Mandate** | The AR2P platform | An ES256 purchase authorization under the user's spending mandate (caps, store allowlist, bound phone), checked before any request is sent. |
+
+Our MCP server adds a third, **signed-in** level on its own side: OAuth on `/mcp/auth`
+([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)), where the token's subject picks the mandate a connected agent acts
+for, instead of a pasted mandate code. That is how an agent reaches the mandate level through our platform; it is
+not a level of the handler spec, and a business never sees it.
 
 ## UCP 2026-08-25
 

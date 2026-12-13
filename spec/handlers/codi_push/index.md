@@ -175,7 +175,7 @@ Example: [`examples/checkout_complete_in_progress.json`](examples/checkout_compl
 | Business CoDi account not active | `payment_failed` | `unrecoverable` | "Esta tienda no puede cobrar con CoDi ahora." |
 | PSP rate limit or outage | `payment_failed` | `recoverable` | "Intenta de nuevo en un minuto." |
 | Request expired with no payment | `codi_request_expired` | `recoverable` | "La solicitud venció. ¿Reenvío?" |
-| Business rate limit hit (per phone, shop or checkout) | `rate_limited` | `recoverable` | "Demasiadas solicitudes CoDi; intenta más tarde." |
+| Business rate limit hit (per phone, shop or checkout) | `rate_limited` (ours) | `recoverable` | "Demasiadas solicitudes CoDi; intenta más tarde." |
 | Purchase authorization invalid or over the limit | `payment_failed`, reason in `content` | `recoverable` | Show the reason and the mandate edit link |
 | Amount mismatch on the payment event | none to the platform; the business flags it internally | — | — |
 
