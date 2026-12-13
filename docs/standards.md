@@ -45,7 +45,7 @@ Not every agent supports UCP or MCP, and not every MCP host supports skills or w
 
 ## UCP 2026-08-25
 
-**What it is.** Per Shopify's announcement (Nov 30, 2026), UCP is "a standard that lets AI shopping platforms and
+**What it is.** Per [Shopify's explainer](https://www.shopify.com/blog/how-agentic-commerce-works) (Nov 30, 2026), UCP is "a standard that lets AI shopping platforms and
 merchants exchange product, checkout, and order information". Shopify and Google developed it together. Stores
 publish a profile at `/.well-known/ucp` that lists their capabilities and **payment handlers**: pluggable payment
 methods with a published spec and JSON Schemas. Spec: <https://ucp.dev/2026-08-25/>.
