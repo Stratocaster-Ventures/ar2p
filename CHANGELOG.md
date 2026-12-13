@@ -13,6 +13,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
   descriptions, server instructions and the `comprar-con-codi` skill say to ask for an address only then. Works
   against stores that still require an address (they answer the same recoverable `missing` message).
 
+- The merchant skill `aceptar-pagos-de-agentes` lists the app's fourth step (Hazte visible para agentes), the exact
+  payment method name, and "Pagado" (not "Conectado") for a passed self-test.
 - Landing says any UCP-compatible agent can already buy from the store and the shopper pays with CoDi (spike S19,
   verified Dec 12). New lead, a two-level strip under the hero (sin instalar nada / con AR2P en su asistente),
   secondary CTA "Conecta el servidor MCP", setup in five steps (Hazte visible para agentes), close "Los agentes ya
@@ -45,6 +47,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Added
 
+- `docs/standards.md`: one page on the open standards AR2P builds on (UCP 2026-08-25, MCP 2026-07-28 with the skills
+  extension and MCP Apps, the mandate in the spirit of AP2, CoDi over SPEI via pey, Standard Webhooks), which part
+  implements each, a flow diagram and the two ways to pay (zero install, or with the AR2P MCP server).
+- `docs/reference/self-host.md` and a README "Run your own" section: prerequisites, `deploy_clean.sh`, every context
+  flag, the platform secrets and store registration, with the real-money note.
 - MCP server ships three Agent Skills through the MCP Skills extension (`io.modelcontextprotocol/skills`,
   SEP-2640): `comprar-con-codi`, `pedir-acceso-a-tienda`, `aceptar-pagos-de-agentes`, as `skill://…/SKILL.md`
   resources with `skills/list` and `skills/get`; the server instructions point at the three URIs for hosts without
