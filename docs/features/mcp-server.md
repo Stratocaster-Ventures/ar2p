@@ -88,7 +88,7 @@ Final; spike [S17](../spikes/S17-mcp-skills.md)). Code: `services/mcp/src/ar2p_m
 |----------------|-----|-----|
 | `comprar-con-codi` | `skill://comprar-con-codi/SKILL.md` | The buy flow (search → confirm → `create_checkout` → `pay_with_codi` → bank app → `get_checkout_status`) and what to do on each refusal `reason` |
 | `pedir-acceso-a-tienda` | `skill://pedir-acceso-a-tienda/SKILL.md` | The `request_store_access` flow after `MERCHANT_NOT_ALLOWED` |
-| `aceptar-pagos-de-agentes` | `skill://aceptar-pagos-de-agentes/SKILL.md` | Explaining merchant onboarding (AR2P Checkout app, own Pey key, webhook, $0.01 self-test); no tool call |
+| `aceptar-pagos-de-agentes` | `skill://aceptar-pagos-de-agentes/SKILL.md` | Explaining merchant onboarding (AR2P Checkout app, own Pey key, webhook, $0.01 self-test, `agents.md` section); no tool call |
 
 - **Capability:** `capabilities.extensions["io.modelcontextprotocol/skills"] = {}` (no `directoryRead`) plus
   `resources`. Only on the modern wire (protocol 2026-07-28+): a legacy `initialize` (2025-11-25 and earlier) has
