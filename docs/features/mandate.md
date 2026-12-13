@@ -94,9 +94,10 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     `base.html`). The hero leads with the shift ("Tu tienda Shopify, lista para agentes de IA."; any UCP-compatible
     agent can already buy, the shopper pays with CoDi in their bank app without a card, the order marks itself paid)
     with "Pide tu enlace de instalación" (a `mailto:` to the maintainer, who generates the per-store install link) and
-    "Conecta el servidor MCP" (→ `#abierto`). Under the hero, two levels: with nothing installed, an agent builds the
-    cart on Shopify's own UCP endpoint and the shopper pays with CoDi on the store's checkout (spike S19); with AR2P in
-    the assistant, spending rules and in-chat payment. Its visual
+    "Conecta el servidor MCP" (→ `#abierto`). Under the hero, one checkout and two ways for agents: "Tu checkout" (Pagar con
+    CoDi on the store's Shopify checkout works on its own, and an agent that only builds the cart lands there, spike
+    S19); "Cualquier agente UCP" (the open tier: with nothing installed, the agent asks for the CoDi request; the
+    merchant opts in, with caps and limits); "Agente con reglas AR2P" (spending rules and in-chat payment). Its visual
     is one story on one clock: a QR assembles on a phone, becomes a CoDi request, is approved, and the Shopify order
     row flips from Pendiente to Pagado on the same beat. Then: setup in five steps (the last, Hazte visible para agentes) next to a mock of the app's
     Configuración inicial; orders marked paid with the Tienda ↔ pey webhook log (a repeated webhook is ignored, an

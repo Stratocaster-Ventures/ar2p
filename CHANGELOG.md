@@ -7,6 +7,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing: the levels strip leads with the standalone CoDi checkout, then the two agent modes (any UCP agent; agent
+  with AR2P rules), replacing "Nivel 1 / Nivel 2".
 - OAuth protected-resource metadata names the resource `AR2P` (was `AR2P (CoDi)`), so no product name reads as CoDi.
 - [docs/live-runs.md](docs/live-runs.md): tier 0 is open on the demo store since PR #55; order #1015's request
   expired unpaid and waits for a resend; the empty table header is gone.

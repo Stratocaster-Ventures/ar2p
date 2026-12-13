@@ -98,14 +98,16 @@ def test_m_pages_carry_the_qr_field_without_inline_code(world: World) -> None:
     assert world.client.get("/static/qrfield.js").status_code == 200
 
 
-def test_hero_says_any_ucp_agent_and_keeps_the_two_levels_apart(world: World) -> None:
+def test_hero_says_any_ucp_agent_and_leads_with_the_checkout(world: World) -> None:
     text = world.client.get("/").text
     assert "<title>Tu tienda Shopify, lista para agentes de IA · AR2P Checkout</title>" in text
     assert "Cualquier agente de IA compatible con UCP ya puede comprarte" in text
-    zero = "Sin instalar nada: el agente arma el carrito y tu cliente paga con CoDi en tu checkout."
+    checkout = "Funciona solo, sin agentes."
+    any_agent = "Sin instalar nada, el agente pide el cobro CoDi a tu tienda."
     rules = "Con AR2P en su asistente: reglas de gasto y pago dentro del chat."
-    # in-chat payment is claimed only for the AR2P level, after the zero-install one
-    assert zero in text and rules in text and text.index(zero) < text.index(rules)
+    # the standalone checkout comes first; in-chat payment is claimed only for the AR2P rules mode
+    assert text.index(checkout) < text.index(any_agent) < text.index(rules)
+    assert "Nivel" not in text
     assert "Los agentes ya compran. Que le compren a tu tienda." in text
     assert text.count('href="#abierto">Conecta el servidor MCP') == 2  # hero + close secondary CTA
     assert "—" not in text  # house style: no em dashes in copy
