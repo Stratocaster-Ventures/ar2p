@@ -69,6 +69,8 @@ async def test_instructions_are_the_spec_text(world: World) -> None:
     assert "request_store_access" in INSTRUCTIONS and "Never claim you added a" in INSTRUCTIONS
     # Dec 12 live run follow-up: the code is a secret; a store refusal is relayed, not explained away
     assert "never repeat it in your messages" in INSTRUCTIONS and "store's message as given" in INSTRUCTIONS
+    # S20: on the signed-in connector (/mcp/auth) the model never asks for the code; on /mcp, once per chat
+    assert "never ask the user for their code" in INSTRUCTIONS and "once per chat" in INSTRUCTIONS
 
 
 async def test_list_stores_with_and_without_code(world: World) -> None:

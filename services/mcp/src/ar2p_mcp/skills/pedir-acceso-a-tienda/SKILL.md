@@ -16,7 +16,7 @@ add. / Tú pides; el usuario aprueba en su banco.
 ## Steps / Pasos
 
 1. Ask: "¿Quieres agregar {tienda} a tus tiendas permitidas?" Continue only on a clear yes.
-2. Call `request_store_access` with `store_id` and `mandate_code`. Calling it again for the same store returns the
+2. Call `request_store_access` with `store_id` and `mandate_code` (omit the code on a signed-in connector). Calling it again for the same store returns the
    same request; it does not create a second one.
 3. Give the user the `url` and say: "Abre el enlace y aprueba la solicitud de $0.01 en la app de tu banco. Ese cobro
    no se reembolsa." The store is **not** added until they pay that request.

@@ -103,9 +103,11 @@ deployed stage, with the simulator behind a tunnel (`scripts/dev_agent_run.py`).
 1. Create your spending mandate at `https://PLATFORM_HOST/m/new`: your CoDi phone, limits and stores. A $0.01 CoDi
    request verifies the phone, and the page shows your mandate code once.
 2. Add the MCP server `https://PLATFORM_HOST/mcp` to your MCP host (a remote MCP server or custom connector; no
-   sign-in).
-3. Ask it to buy something from an allowed store and give it your mandate code. Approve the CoDi request in your
-   bank app.
+   sign-in). If your host signs in custom connectors with OAuth, add `https://PLATFORM_HOST/mcp/auth` instead and
+   type your mandate code once on the AR2P sign-in page; then you never paste it into a chat
+   ([ADR 011](docs/adr/011-oauth-on-a-second-mcp-url.md)).
+3. Ask it to buy something from an allowed store (on `/mcp`, give it your mandate code once). Approve the CoDi
+   request in your bank app.
 
 Hosts that support MCP Apps show a live card: "Revisa tu celular" changing to "Pagado ✓ Pedido #…".
 
@@ -135,7 +137,6 @@ Built for Hackatón México 2026 and running on a dev deployment with a Shopify 
 - **TS SDK** (`@ar2p/sdk`): schema types, validators, the mandate evaluator and a UCP client
   ([protocol.md §5](docs/features/protocol.md)).
 - **Cart widget** in the chat, next to the existing pay widget ([mcp-server.md §5](docs/features/mcp-server.md)).
-- **OAuth 2.1** for the MCP server, binding the mandate to the signed-in user instead of a mandate code (spike S20).
 - **Per-IP limits** (60 tool calls per minute) and Lambda Powertools metrics and tracing.
 - **Platform registration endpoint** for store apps, replacing the operator script.
 - **Strict JCS** canonicalization for mandate signatures (Q-JWS-JCS in [open-questions.md](docs/open-questions.md)).

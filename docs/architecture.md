@@ -49,7 +49,7 @@ flowchart LR
 
 | Component | Runtime | Responsibility | Doc |
 |-----------|---------|----------------|-----|
-| MCP server | Lambda (Py) + HTTP API, `mcp>=2.3` stateless Streamable HTTP via Lambda Web Adapter | Agent tools, mandate checks, calls merchant UCP endpoints, MCP Apps widgets | [mcp-server](features/mcp-server.md) |
+| MCP server | Lambda (Py) + HTTP API, `mcp>=2.3` stateless Streamable HTTP via Lambda Web Adapter | Agent tools, mandate checks, calls merchant UCP endpoints, MCP Apps widgets; `/mcp` (authless, code in arguments) and `/mcp/auth` (OAuth 2.1 bearer) plus the small authorization server behind it (`/authorize`, `/token`, `/register`, `/revoke`, `/oauth/login`, RFC 8414 and RFC 9728 metadata) | [mcp-server](features/mcp-server.md), [ADR 011](adr/011-oauth-on-a-second-mcp-url.md) |
 | Mandate web | Lambda (Py) + HTTP API, server-rendered HTML | Create, edit, revoke mandates; phone verification and store approval by $0.01 CoDi request; shows the mandate code | [mandate](features/mandate.md) |
 | `ar2p` Py lib | library | Pey client, Standard Webhooks verify, mandate engine, handler models, money and phone utils | [pey-client](features/pey-client.md), [webhooks](features/webhooks.md), [mandate](features/mandate.md) |
 | `@ar2p/sdk` | library (TS) | Schema types and validators, mandate evaluator, UCP + codi_push client | [protocol](features/protocol.md) §5 |
@@ -64,6 +64,9 @@ flowchart LR
   key, since Pey allows one webhook per key. One account can hold several keys (Q-PEY-KEYS, answered Dec 2), so the
   platform key has its own webhook (`/webhooks/pey/platform`); the pages still poll `GET /transaction/{id}` as a backup.
   Live Pey outside prod only by explicit opt-in ([ADR 008](adr/008-live-pey-outside-prod-only-by-opt-in.md)).
+- **Connector sign-in (OAuth 2.1, [ADR 011](adr/011-oauth-on-a-second-mcp-url.md)):** on `/mcp/auth` the agent holds
+  an opaque bearer token whose subject is the mandate id, never the mandate code. The issuer is `OAUTH_ISSUER`
+  (`https://<custom domain>`, else the execute-api host); tokens and codes are stored only as SHA-256 hashes.
 - Secrets at rest: platform key in Secrets Manager `/{stage}/ar2p/pey-api-key`; encrypted DynamoDB attributes use a
   KMS CMK per stage. Locally the key is read from `PEY_API_KEY` and never printed.
 
@@ -103,6 +106,33 @@ sequenceDiagram
   MCP-->>AG: "Pagado ✓ Pedido #1042"
   MCP->>MCP: spend CONFIRMED
 ```
+
+### 4.1a Connecting a host with OAuth (`/mcp/auth`)
+
+```mermaid
+sequenceDiagram
+  participant H as MCP host
+  participant B as Browser
+  participant MCP as MCP server (AS + RS)
+  participant DB as OAuthGrants / Mandates
+  H->>MCP: POST /mcp/auth (no token)
+  MCP-->>H: 401 WWW-Authenticate resource_metadata=…/.well-known/oauth-protected-resource/mcp/auth
+  H->>MCP: GET PRM, GET /.well-known/oauth-authorization-server
+  H->>MCP: POST /register (DCR), or a CIMD client_id URL
+  H->>B: open /authorize (PKCE S256, state, resource=…/mcp/auth)
+  B->>MCP: GET /authorize → 302 /oauth/login?tx=…
+  B->>MCP: POST /oauth/login (mandate code, CSRF)
+  MCP->>DB: Argon2id check + lockout, mandate usable, code#sha256 (5 min)
+  MCP-->>B: 303 redirect_uri?code&state&iss
+  H->>MCP: POST /token (code_verifier, resource)
+  MCP->>DB: conditional delete of the code; at#/rt# (1 h / 30 d)
+  H->>MCP: POST /mcp/auth (Bearer) tools/call pay_with_codi {checkout_id}
+  MCP->>DB: token → family not revoked → mandate not REVOKED
+  Note over MCP: same tools as /mcp; the mandate is the token's subject
+```
+
+Refresh tokens rotate; a reused one revokes its family. Revoking the mandate on `/m` turns its tokens into 401s at
+the next call. `/mcp` never reads a token.
 
 ### 4.2 Mandate creation and phone verification
 
@@ -176,6 +206,7 @@ sequenceDiagram
 | `RateLimits` | `key` (the window is part of the key, e.g. `badcode#<prefix>#<window>`, `pay#<mandateId>#<day>`) | — | `n` (count), `ttl` (window end) |
 | `Approvals` | `approvalId` (= Pey `metadata.chargeId`) | — | one per platform $0.01 push: `doc` (`kind` verify/store/change, `status` CLAIMED/SENT/PAID/EXPIRED/FAILED, `txnId`, proposed rules for `change`), `version`, TTL 30 d; plus the item `counter#numref` (platform `numRef` counter). Mandate web only |
 | `Events` | `eventKey` (`pey#<webhook-id>`) | — | webhook dedupe lease (`ar2p.webhooks`), TTL 7 d. Mandate web only (platform key webhook) |
+| `OAuthGrants` | `pk`: `client#<id>`, `tx#<sha256>`, `code#<sha256>`, `at#<sha256>`, `rt#<sha256>`, `fam#<family>`, `cimdfail#<sha256 of the URL>` | — | `doc` (JSON: the DCR client without secret, the pending authorize request, the code or token with its `family` and `subject` = mandate id), `used` (refresh token spent), `ttl` (tx 10 min, code 5 min, access 1 h, refresh and family 30 d; clients 90 d, refreshed on use; a refused CIMD URL 60 s). Every read checks `ttl` itself. MCP server only ([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)) |
 
 † = KMS envelope-encrypted attribute.
 

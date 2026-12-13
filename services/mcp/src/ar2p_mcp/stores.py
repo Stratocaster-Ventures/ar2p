@@ -111,6 +111,7 @@ class MerchantStore(Protocol):
 
 class MandateStore(Protocol):
     def by_prefix(self, prefix: str) -> list[MandateRecord]: ...
+    def get(self, mandate_id: str) -> MandateRecord | None: ...
     def put(self, rec: MandateRecord) -> None: ...
 
 
@@ -149,6 +150,26 @@ class Limiter(Protocol):
     def count(self, key: str, now: datetime) -> int: ...
 
 
+class GrantStore(Protocol):
+    """`OAuthGrants`: JSON docs under opaque keys, with an expiry (epoch seconds) the reads enforce.
+
+    The OAuth provider (`oauth.py`) owns the key scheme; secrets (codes, tokens) only ever appear hashed."""
+
+    def put(self, key: str, doc: dict[str, Any], expires_at: int | None) -> None: ...
+
+    def get(self, key: str, now: float) -> dict[str, Any] | None:
+        """The doc, with `"used": True` merged in once `mark_used` ran; None if missing or expired."""
+        ...
+
+    def take(self, key: str, now: float) -> dict[str, Any] | None:
+        """Delete and return the doc; None if it was already taken or expired (single use)."""
+        ...
+
+    def mark_used(self, key: str, now: float) -> bool:
+        """Flag the doc used; False if it was already used, missing or expired (one winner)."""
+        ...
+
+
 class PhoneCipher(Protocol):
     def encrypt(self, mandate_id: str, phone10: str) -> bytes: ...
     def decrypt(self, mandate_id: str, blob: bytes) -> str: ...
@@ -177,6 +198,9 @@ class MemoryMandates:
 
     def by_prefix(self, prefix: str) -> list[MandateRecord]:
         return [r for r in self._rows.values() if r.code_prefix == prefix]
+
+    def get(self, mandate_id: str) -> MandateRecord | None:
+        return self._rows.get(mandate_id)
 
     def put(self, rec: MandateRecord) -> None:
         self._rows[rec.mandate_id] = rec
@@ -270,6 +294,40 @@ class MemoryLimiter:
                 return False
             until = self._n[key][1] if n else now + ttl
             self._n[key] = (n + 1, until)
+            return True
+
+
+class MemoryGrants:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._rows: dict[str, tuple[dict[str, Any], int | None, bool]] = {}
+
+    def put(self, key: str, doc: dict[str, Any], expires_at: int | None) -> None:
+        with self._lock:
+            self._rows[key] = (doc, expires_at, False)
+
+    def _live(self, key: str, now: float) -> tuple[dict[str, Any], int | None, bool] | None:
+        row = self._rows.get(key)
+        return row if row is not None and (row[1] is None or row[1] > now) else None
+
+    def get(self, key: str, now: float) -> dict[str, Any] | None:
+        row = self._live(key, now)
+        return None if row is None else row[0] | ({"used": True} if row[2] else {})
+
+    def take(self, key: str, now: float) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._live(key, now)
+            if row is None:
+                return None
+            del self._rows[key]
+            return row[0]
+
+    def mark_used(self, key: str, now: float) -> bool:
+        with self._lock:
+            row = self._live(key, now)
+            if row is None or row[2]:
+                return False
+            self._rows[key] = (row[0], row[1], True)
             return True
 
 

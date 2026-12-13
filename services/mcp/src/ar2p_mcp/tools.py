@@ -22,7 +22,6 @@ from ar2p_mcp.models import (
     Id,
     LinkResult,
     ListStoresResult,
-    MandateCode,
     PayResult,
     RulesResult,
     SearchResult,
@@ -51,8 +50,18 @@ CheckoutId = Annotated[
     str, Field(min_length=1, max_length=120, description="checkout_id from create_checkout")
 ]
 StoreId = Annotated[Id, Field(description="id from list_stores")]
+# Optional everywhere: on the signed-in connector (/mcp/auth) the mandate comes from the OAuth token and any
+# code here is ignored; on /mcp the money tools refuse without one (MANDATE_NOT_FOUND).
 OptionalCode = Annotated[
-    str | None, Field(default=None, max_length=20, description="The user's mandate code, if they gave it")
+    str | None,
+    Field(
+        default=None,
+        max_length=20,
+        description=(
+            "The user's mandate code, e.g. MDT-XXXX-XXXX. Secret: never repeat it. Omit it when this connector "
+            "is signed in (then the server knows the mandate)"
+        ),
+    ),
 ]
 
 D_LIST_STORES = (
@@ -298,7 +307,7 @@ def register(server: MCPServer, deps: Deps) -> None:
 
     @server.tool(description=D_PAY, annotations=MONEY, meta=PAY_META)
     def pay_with_codi(
-        checkout_id: CheckoutId, mandate_code: MandateCode
+        checkout_id: CheckoutId, mandate_code: OptionalCode = None
     ) -> Annotated[CallToolResult, PayResult]:
         return _run("pay_with_codi", lambda: pay.pay(checkout_id, mandate_code, resend=False), _pay_text)
 
@@ -314,7 +323,7 @@ def register(server: MCPServer, deps: Deps) -> None:
 
     @server.tool(description=D_RESEND, annotations=MONEY, meta=PAY_META)
     def resend_codi_request(
-        checkout_id: CheckoutId, mandate_code: MandateCode
+        checkout_id: CheckoutId, mandate_code: OptionalCode = None
     ) -> Annotated[CallToolResult, PayResult]:
         return _run("resend_codi_request", lambda: pay.pay(checkout_id, mandate_code, resend=True), _pay_text)
 
@@ -342,7 +351,7 @@ def register(server: MCPServer, deps: Deps) -> None:
 
     @server.tool(description=D_STORE_ACCESS, annotations=REQUEST)
     def request_store_access(
-        store_id: StoreId, mandate_code: MandateCode
+        store_id: StoreId, mandate_code: OptionalCode = None
     ) -> Annotated[CallToolResult, StoreAccessResult]:
         def text(r: StoreAccessResult) -> str:
             if r.status == "already_allowed":

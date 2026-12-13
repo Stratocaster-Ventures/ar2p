@@ -21,14 +21,6 @@ Id = Annotated[
 VariantId = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=r"^[^?#%\\\s]+$")
 ]
-MandateCode = Annotated[
-    str,
-    Field(
-        min_length=8,
-        max_length=20,
-        description="The user's mandate code, e.g. MDT-XXXX-XXXX. Secret: never repeat it",
-    ),
-]
 
 
 class CartItem(BaseModel):

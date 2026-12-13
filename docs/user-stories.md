@@ -49,6 +49,24 @@ As a shopper, I want a refused purchase to tell me why and how to fix it, so I'm
 - Given a purchase that would exceed a day, week or month cap (counting RESERVED + CONFIRMED in Mexico City time),
   then the refusal is `OVER_PER_DAY`, `OVER_PER_WEEK` or `OVER_PER_MONTH`, with no merchant `complete` or Pey call.
 
+### US-17: Connect once, never paste a code
+As a shopper, I want to add the AR2P connector to my assistant and sign in once on the AR2P site, so I never paste
+my mandate code into a chat.
+
+- Given a host that supports OAuth, when the shopper adds `https://app.ar2p.dev/mcp/auth`, then the host opens
+  `/oauth/login`, which names the app and the site it returns to and asks for the mandate code; with the right code
+  the host gets tokens and the tools work without `mandate_code` ([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)).
+- Given a signed-in connector, when the agent calls `get_spending_rules` without a code, then it gets the rules,
+  and the server instructions tell it never to ask for the code.
+- Given a signed-in connector and a `mandate_code` of another mandate in the arguments, then the token's mandate is
+  used and the code is ignored.
+- Given a wrong code on `/oauth/login`, then the page says so; after 5 wrong codes for a prefix in 15 min, or 10
+  attempts from one IP, it says to wait 15 minutes.
+- Given the shopper revokes the mandate on `/m/{id}/edit`, then the connector's next call gets 401 and its refresh
+  token is refused.
+- Given a host without OAuth, then `https://app.ar2p.dev/mcp` keeps working with the code in the chat (asked once per
+  chat).
+
 ## Mandate
 
 ### US-04: Create a spending mandate
