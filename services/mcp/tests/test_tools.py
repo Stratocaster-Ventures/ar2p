@@ -124,6 +124,32 @@ async def test_cart_limits_are_enforced_by_schema(world: World) -> None:
     assert world.merchant.sessions == {}
 
 
+async def test_create_checkout_without_address_for_items_that_do_not_ship_is_payable(world: World) -> None:
+    world.merchant.no_shipping = {"var_taza"}
+    items = [{"variant_id": "var_taza", "quantity": 1}]
+    r = await world.call("create_checkout", {"store_id": HANDLER_ID, "items": items})
+    assert not r.is_error and sc(r)["status"] == "ready_for_complete" and not sc(r)["notes"]
+    pay = await world.call("pay_with_codi", {"checkout_id": sc(r)["checkout_id"], "mandate_code": world.code})
+    assert not pay.is_error and len(world.pusher.pushes) == 1
+
+
+async def test_missing_address_is_relayed_as_a_recoverable_store_note(world: World) -> None:
+    # A mixed cart without an address: the store's message reaches the agent as a step, not a failure.
+    world.merchant.no_shipping = {"var_termo"}
+    items = [{"variant_id": "var_taza", "quantity": 1}, {"variant_id": "var_termo", "quantity": 1}]
+    r = await world.call("create_checkout", {"store_id": HANDLER_ID, "items": items})
+    assert not r.is_error
+    assert sc(r)["status"] == "incomplete" and sc(r)["notes"] == ["Falta la dirección de envío."]
+    text = r.content[0].text  # type: ignore[union-attr]
+    assert "Falta la dirección de envío." in text and "update_checkout" in text
+    cid = sc(r)["checkout_id"]
+    pay = await world.call("pay_with_codi", {"checkout_id": cid, "mandate_code": world.code})
+    assert sc(pay)["reason"] == "CHECKOUT_NOT_READY" and not world.pusher.pushes
+    fixed = await world.call("update_checkout", {"checkout_id": cid, "shipping_address": ADDRESS})
+    assert sc(fixed)["status"] == "ready_for_complete"
+    assert "update_checkout" not in fixed.content[0].text  # type: ignore[union-attr]
+
+
 async def test_update_checkout_changes_the_quote_and_locks_after_pay(world: World) -> None:
     cid = await world.cart()
     r = await world.call(

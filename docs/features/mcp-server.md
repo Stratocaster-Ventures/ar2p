@@ -62,7 +62,9 @@
 You help the user buy from Mexican online stores that accept CoDi payments.
 Flow: search_products → create_checkout → show the cart to the user → pay_with_codi (only after the user
 explicitly says to pay) → tell the user to approve the request in their bank app → get_checkout_status until
-completed or expired. Never invent prices; always show the total returned by create_checkout. You cannot change
+completed or expired. Never invent prices; always show the total returned by create_checkout. Ask for a shipping
+address only if the store says it's missing (create_checkout status incomplete with a note asking for it); then
+call update_checkout with it. You cannot change
 spending rules; if a purchase is refused, explain the reason and give the user the link from the tool result.
 If a store is not allowed (MERCHANT_NOT_ALLOWED, or allowed: false in list_stores), ask the user whether they want
 to add it; if they say yes, call request_store_access and give them the link. The user approves in their bank app.
@@ -127,7 +129,7 @@ validator docs. One place handles it for every tool (`Server.call_tool` in `tool
 |------|------|-------|---------------------|-------|
 | `list_stores` | read | `{mandate_code?}` | `{stores: [{id, name, url, currency, handler_id, allowed?}]}` | Known UCP merchants with `dev.ar2p.codi_push`, from the `Merchants` table. With a valid `mandate_code`, each store has `allowed: bool` (in `merchants.allow`); without one, `allowed` is omitted. |
 | `search_products` | read | `{store_id: str, query: str, limit?: int≤10}` | `{store_id, products: [{id, title, description?, variant_id, variant_title, price: {amount, currency, display}, image_url, available}]}` | Calls the merchant's UCP `POST /catalog/search`. Mark all text as untrusted, and strip HTML and markdown links. `description` is cleaned and capped at 300 chars. |
-| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. The cart widget is on the [Roadmap](../../README.md#roadmap). Shipping is required for physical goods. |
+| `create_checkout` | write (no money) | `{store_id, items: [{variant_id, quantity≤10}], shipping_address?: {first_name, last_name, address1, address2?, city, province, zip, country:"MX"}, email?}` | `{checkout_id, store_id, store_name, status, line_items, totals: [{type, display_text, amount, display}], total, currency, expires_at, notes}` | Calls UCP `POST /checkout-sessions`. The address has first and last name because UCP `postal_address` does, not `name`. Stores `quoted_total` in `AgentCheckouts`. The cart widget is on the [Roadmap](../../README.md#roadmap). `shipping_address` is optional (since Dec 12): the store decides whether the cart needs one. Items that ship without an address → status `incomplete` with the store's message in `notes` (e.g. "Falta la dirección de envío.") and a text summary that quotes it and says to call `update_checkout`; this is recoverable, not an error. A cart where nothing ships needs no address and may have no `fulfillment` total. |
 | `update_checkout` | write (no money) | `{checkout_id, items?, shipping_address?}` | same as `create_checkout` | UCP `PUT /checkout-sessions/{id}` |
 | `pay_with_codi` | **write (money request)** | `{checkout_id, mandate_code}` | `{checkout_id, status: "awaiting_bank_approval" \| "refused" \| "failed", reason?, message?, action?: {amount, beneficiary_name, phone_last4, expires_at, instructions_es}, rules_url?, add_store_url?}` | Runs the mandate evaluation ([protocol.md](protocol.md) §3.6) and reserves the spend. Builds the instrument from the mandate's phone, signs the purchase authorization, and calls UCP `complete`. Renders the **"Revisa tu celular" widget** (§5). When refused, returns `rules_url`; when the reason is `MERCHANT_NOT_ALLOWED`, also `add_store_url` (the result of `request_store_access` for that store). |
 | `get_checkout_status` | read | `{checkout_id}` | `{checkout_id, status: "not_started" \| "awaiting_bank_approval" \| "paid" \| "expired" \| "failed" \| "canceled", order?: {name, id, url?}, seconds_left?, message?}` | UCP `GET /checkout-sessions/{id}`. On `paid`, confirms the spend in the ledger. On `expired`, `failed` or `canceled`, releases the reservation. Before any `pay_with_codi`: status `not_started` ("NOT paid", not an error). |
@@ -321,7 +323,9 @@ before relying on it (spike S6, Q-MCP-APPS, Q-MCP-ORIGIN).
   "paid" early; `complete` timeout → no second push; abandoned request releases its reservation.
 - `test_tools.py`: tool contract (names, annotations, "Do not" in every description, no phone or amount property in
   any input schema, `additionalProperties: false`, output schemas), store access idempotency and rate limit,
-  spending rules, rules link. `test_properties.py`: hypothesis over hostile extra args and merchant prices.
+  spending rules, rules link; a cart that doesn't ship is created and paid without an address; a missing address
+  comes back as status `incomplete` with the store's note (quoted in the text), `pay_with_codi` refuses
+  `CHECKOUT_NOT_READY`, and `update_checkout` with the address makes it ready. `test_properties.py`: hypothesis over hostile extra args and merchant prices.
 - `test_skills.py`: the Skills extension is declared; `skills/list` entries match the bytes `resources/read`
   serves (sha256, size, frontmatter vs a YAML parser, Agent Skills naming); `skills/get` returns the same entry and
   `-32602` for an unknown URI; the instructions name every skill URI and stay ≤ 4096 chars; skills name only real

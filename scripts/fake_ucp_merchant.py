@@ -118,6 +118,7 @@ class Session:
     expired: bool = False
     attempts: int = 0
     last_error: dict[str, Any] | None = None
+    has_address: bool = False
 
 
 class FakeMerchant:
@@ -132,6 +133,7 @@ class FakeMerchant:
     ) -> None:
         self.pusher, self.jwks, self.handler_id, self.name, self.clock = pusher, jwks, handler_id, name, clock
         self.prices = {k: v[2] for k, v in CATALOG.items()}
+        self.no_shipping: set[str] = set()  # variants that don't ship (need no address), like the Shopify app
         self.sessions: dict[str, Session] = {}
         self.idem: dict[str, tuple[int, dict[str, Any]]] = {}
         self.jti: set[str] = set()
@@ -156,6 +158,10 @@ class FakeMerchant:
             },
         }
 
+    def _missing_address(self, s: Session) -> bool:
+        ships = any(li["item"]["id"] not in self.no_shipping for li in s.lines)
+        return s.status == "ready_for_complete" and ships and not s.has_address
+
     def view(self, s: Session) -> dict[str, Any]:
         items, subtotal = [], 0
         for i, line in enumerate(s.lines):
@@ -178,7 +184,7 @@ class FakeMerchant:
                 "payment_handlers": {"dev.ar2p.codi_push": [self._handler(s.id)]},
             },
             "id": s.id,
-            "status": s.status,
+            "status": "incomplete" if self._missing_address(s) else s.status,
             "currency": "MXN",
             "line_items": items,
             "totals": [{"type": "subtotal", "amount": subtotal}, {"type": "total", "amount": subtotal}],
@@ -200,6 +206,10 @@ class FakeMerchant:
             ]
         if s.last_error is not None:
             out["messages"] = [s.last_error]
+        if self._missing_address(s):  # the AR2P Checkout app's recoverable message, word for word
+            missing = "Falta la dirección de envío."
+            out["messages"] = [{"type": "error", "code": "missing", "severity": "recoverable",
+                                "content": missing, "path": "$.fulfillment"}]  # fmt: skip
         return out
 
     def _refresh(self, s: Session) -> None:
@@ -273,7 +283,7 @@ class FakeMerchant:
             lines = self._lines(body)
             if lines is None:
                 return 400, {"messages": [{"type": "error", "code": "invalid_line_items"}]}
-            s = Session(id=f"chk_{uuid.uuid4().hex[:20]}", lines=lines)
+            s = Session(id=f"chk_{uuid.uuid4().hex[:20]}", lines=lines, has_address="fulfillment" in body)
             self.sessions[s.id] = s
             return 201, self.view(s)
 
@@ -298,6 +308,7 @@ class FakeMerchant:
             if lines is None:
                 return 400, {"messages": [{"type": "error", "code": "invalid_line_items"}]}
             s.lines = lines
+            s.has_address = s.has_address or "fulfillment" in body
             return 200, self.view(s)
 
         return self._idem(req, run)
@@ -310,8 +321,8 @@ class FakeMerchant:
             self.complete_calls += 1
             if s is None:
                 return 404, {"messages": [{"type": "error", "code": "not_found"}]}
-            if s.status in {"complete_in_progress", "completed"}:
-                return 200, self.view(s)  # never a second push for a live request
+            if s.status in {"complete_in_progress", "completed"} or self._missing_address(s):
+                return 200, self.view(s)  # never a second push for a live request; nothing without an address
             return self._complete(s, body)
 
         return self._idem(req, run)
