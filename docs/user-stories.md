@@ -25,6 +25,11 @@ card number or copy a CLABE.
 - Given the push isn't approved before `expires_at`, when the agent polls, then the status is `expired`, the
   reservation is released, `pay_with_codi` refuses `REQUEST_EXPIRED`, and `resend_codi_request` may send one new push
   after re-checking the mandate.
+- Given a cart where no item ships (the store marks it so, e.g. a digital item), when the agent calls
+  `create_checkout` without a shipping address, then the checkout is `ready_for_complete` and payable. Given an item
+  that ships and no address, then `create_checkout` returns status `incomplete` with the store's note
+  ("Falta la dirección de envío.") as a recoverable step: the agent asks for the address and calls
+  `update_checkout`, and `pay_with_codi` refuses `CHECKOUT_NOT_READY` until then.
 
 ### US-02: The agent can't change who pays or how much
 As a shopper, I want the payer phone and amount to come only from my mandate and the store's checkout, so a prompt

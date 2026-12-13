@@ -7,6 +7,12 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- MCP contract: `create_checkout`'s `shipping_address` is optional. The store decides whether the cart needs one
+  (AR2P Checkout reads Shopify's `requiresShipping`); when it does and none was sent, the result is status
+  `incomplete` with the store's note, quoted in the text summary with "call update_checkout". The tool
+  descriptions, server instructions and the `comprar-con-codi` skill say to ask for an address only then. Works
+  against stores that still require an address (they answer the same recoverable `missing` message).
+
 - The merchant skill `aceptar-pagos-de-agentes` lists the app's fourth step (Hazte visible para agentes), the exact
   payment method name, and "Pagado" (not "Conectado") for a passed self-test.
 - Landing says any UCP-compatible agent can already buy from the store and the shopper pays with CoDi (spike S19,

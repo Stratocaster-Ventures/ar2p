@@ -66,13 +66,15 @@ D_SEARCH = (
     "that are not in list_stores."
 )
 D_CREATE = (
-    "Create a cart (checkout) at a store with variant_ids from search_products and the shipping address. Returns "
-    "the store's authoritative total: show it to the user. This does not pay. Do not use it to pay, and do not "
-    "invent prices."
+    "Create a cart (checkout) at a store with variant_ids from search_products. shipping_address is optional: "
+    "send it if you already have it; otherwise omit it, and ask the user only if the result has status "
+    "'incomplete' with a store note asking for it (items that ship), then call update_checkout. Returns the "
+    "store's authoritative total: show it to the user. This does not pay. Do not use it to pay, and do not invent "
+    "prices."
 )
 D_UPDATE = (
-    "Change the items or shipping address of a checkout before paying. Returns the new total: show it to the "
-    "user again. Do not use it after pay_with_codi sent a request (it is refused then)."
+    "Change the items or shipping address of a checkout before paying (e.g. add the address the store's notes "
+    "ask for). Returns the new total and status: show the total to the user again. Do not use it after pay_with_codi sent a request (it is refused then)."
 )
 D_PAY = (
     "Ask the user's bank for a CoDi payment of the checkout total, under the user's spending mandate. Only call "
@@ -259,13 +261,20 @@ def register(server: MCPServer, deps: Deps) -> None:
 
     def _cart_text(r: CheckoutResult) -> str:
         items = ", ".join(f"{li.quantity} x {li.title}" for li in r.line_items)
-        return f"Cart {r.checkout_id} at {r.store_name}: {items}. Total {r.total.display}. Not paid."
+        text = f"Cart {r.checkout_id} at {r.store_name}: {items}. Total {r.total.display}. Not paid."
+        if r.status == "incomplete":
+            # Recoverable: the store says what it needs (e.g. a shipping address); untrusted text, quoted.
+            said = "; ".join(r.notes) or "more information"
+            text += (
+                f' The store needs, before paying: "{said}". Ask the user for it, then call update_checkout.'
+            )
+        return text
 
     @server.tool(description=D_CREATE, annotations=CART)
     def create_checkout(
         store_id: StoreId,
         items: Annotated[list[CartItem], Field(min_length=1, max_length=10)],
-        shipping_address: ShippingAddress,
+        shipping_address: ShippingAddress | None = None,
         email: Annotated[
             str | None, Field(default=None, max_length=120, pattern=r"^[^@\s]+@[^@\s]+$")
         ] = None,

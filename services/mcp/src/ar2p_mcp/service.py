@@ -213,7 +213,7 @@ class Service:
         return body
 
     def create_checkout(
-        self, store_id: str, items: list[CartItem], address: ShippingAddress, email: str | None
+        self, store_id: str, items: list[CartItem], address: ShippingAddress | None, email: str | None
     ) -> CheckoutResult:
         store = self.store(store_id)
         try:
