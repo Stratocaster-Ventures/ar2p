@@ -30,6 +30,7 @@ from ar2p_mcp.oauth import (
     SCOPE,
     TX_TTL,
     MandateOAuth,
+    caller_ip,
     client_ip,
 )
 
@@ -85,7 +86,8 @@ FORM = """
       {error}
     </div>
   </fieldset>
-  <button class="btn btn-lg" type="submit">Conectar</button>
+  <button class="btn btn-lg" type="submit" name="action" value="approve">Conectar</button>
+  <button class="btn btn-ghost" type="submit" name="action" value="cancel">Cancelar</button>
 </form>
 <p><a class="link" href="{create}">¿No tienes código? Crea tus reglas de gasto</a></p>
 """
@@ -93,7 +95,8 @@ FORM = """
 EXPIRED = """
 <section class="hero">
   <h1>Este enlace expiró</h1>
-  <p class="lede">Vuelve a conectar AR2P desde tu asistente.</p>
+  <p class="lede">Cierra esta pestaña y vuelve a conectar AR2P desde tu asistente.</p>
+  <p><a class="link" href="/">Ir a la página de AR2P</a></p>
 </section>
 """
 
@@ -164,6 +167,14 @@ def login_routes(oauth: MandateOAuth) -> list[Route]:
         found = oauth.pending(tx)
         if found is None:
             return html_page(EXPIRED, 400)
+        if f.get("action") == "cancel":  # back to the host with access_denied (RFC 6749 §4.1.2.1)
+            back = oauth.deny(tx)
+            if back is None:
+                return html_page(EXPIRED, 400)
+            logger.info("login canceled", extra={"event": "oauth.login_refused", "reason": "CANCELED"})
+            resp = RedirectResponse(back, status_code=303, headers=SECURITY)
+            resp.delete_cookie(csrf_cookie, secure=https, httponly=True, samesite="strict")
+            return resp
         d = oauth.svc.d
         now = d.clock()
         ip = client_ip(request.headers, request.client.host if request.client else "unknown")
@@ -199,6 +210,11 @@ def login_routes(oauth: MandateOAuth) -> list[Route]:
 # --- wiring ---
 
 
+def _scope_ip(scope: Scope) -> str:
+    headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
+    return client_ip(headers, (scope.get("client") or ("unknown",))[0])
+
+
 class AuthEndpoint:
     """`/mcp/auth` → the same `/mcp` handler, behind a bearer token for this resource. `/mcp` never sees one.
 
@@ -216,6 +232,7 @@ class AuthEndpoint:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        caller_ip.set(_scope_ip(scope))  # for the per-IP limits inside the SDK's handlers (CIMD, register)
         scope = dict(scope)
         scope.pop("user", None)  # nothing upstream may smuggle an identity onto /mcp
         scope.pop("auth", None)
@@ -290,7 +307,7 @@ def as_routes(oauth: MandateOAuth) -> list[Route]:
     meta = build_metadata(issuer, None, reg, rev)
     meta.client_id_metadata_document_supported = True
     meta.authorization_response_iss_parameter_supported = True
-    meta.token_endpoint_auth_methods_supported = ["none", "client_secret_post", "client_secret_basic"]
+    meta.token_endpoint_auth_methods_supported = ["none"]  # public clients only: we keep no client secrets
     # RFC 8414/9207 compare issuers as exact strings; AnyHttpUrl would add a trailing "/" to a path-less
     # issuer (spike S20: the SDK client rejects the code with "iss mismatch").
     body = meta.model_dump(mode="json", exclude_none=True) | {"issuer": oauth.issuer}
@@ -325,8 +342,7 @@ def as_routes(oauth: MandateOAuth) -> list[Route]:
     async def register_check(scope: Scope, _: dict[str, list[str]]) -> Response | None:
         d = oauth.svc.d
         now = d.clock()
-        headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
-        ip = client_ip(headers, (scope.get("client") or ("unknown",))[0])
+        ip = _scope_ip(scope)
         key = f"oauthreg#{ip}#{int(now.timestamp()) // 3600}"
         if d.limiter.hit(key, REGISTER_PER_IP, timedelta(hours=1), now):
             return None

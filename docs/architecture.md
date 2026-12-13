@@ -206,7 +206,7 @@ sequenceDiagram
 | `RateLimits` | `key` (the window is part of the key, e.g. `badcode#<prefix>#<window>`, `pay#<mandateId>#<day>`) | — | `n` (count), `ttl` (window end) |
 | `Approvals` | `approvalId` (= Pey `metadata.chargeId`) | — | one per platform $0.01 push: `doc` (`kind` verify/store/change, `status` CLAIMED/SENT/PAID/EXPIRED/FAILED, `txnId`, proposed rules for `change`), `version`, TTL 30 d; plus the item `counter#numref` (platform `numRef` counter). Mandate web only |
 | `Events` | `eventKey` (`pey#<webhook-id>`) | — | webhook dedupe lease (`ar2p.webhooks`), TTL 7 d. Mandate web only (platform key webhook) |
-| `OAuthGrants` | `pk`: `client#<id>`, `tx#<sha256>`, `code#<sha256>`, `at#<sha256>`, `rt#<sha256>`, `fam#<family>` | — | `doc` (JSON: the DCR client without secret, the pending authorize request, the code or token with its `family` and `subject` = mandate id), `used` (refresh token spent), `ttl` (tx 10 min, code 5 min, access 1 h, refresh and family 30 d; clients none). Every read checks `ttl` itself. MCP server only ([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)) |
+| `OAuthGrants` | `pk`: `client#<id>`, `tx#<sha256>`, `code#<sha256>`, `at#<sha256>`, `rt#<sha256>`, `fam#<family>`, `cimdfail#<sha256 of the URL>` | — | `doc` (JSON: the DCR client without secret, the pending authorize request, the code or token with its `family` and `subject` = mandate id), `used` (refresh token spent), `ttl` (tx 10 min, code 5 min, access 1 h, refresh and family 30 d; clients 90 d, refreshed on use; a refused CIMD URL 60 s). Every read checks `ttl` itself. MCP server only ([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)) |
 
 † = KMS envelope-encrypted attribute.
 

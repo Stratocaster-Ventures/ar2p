@@ -10,12 +10,15 @@ replayed. Codes are single use (conditional delete), refresh tokens rotate, and 
 its whole family. A revoked mandate turns every token of it into a 401 (`load_access_token`).
 """
 
+import contextvars
 import hashlib
 import ipaddress
+import json
 import secrets
 import socket
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -43,6 +46,19 @@ CODE_TTL, ACCESS_TTL, REFRESH_TTL, TX_TTL = 300, 3600, 30 * 86400, 600
 LOGIN_PER_IP = 10  # POSTs to /oauth/login per IP per 15 min, on top of the per-prefix code lockout
 REGISTER_PER_IP = 10  # DCR registrations per IP per hour
 CIMD_MAX_BYTES, CIMD_TIMEOUT, CIMD_CACHE = 5120, 3.0, 300
+CIMD_DEADLINE = 3.0  # whole fetch, DNS included; the SDK's /authorize, /token and /revoke wait on it
+CIMD_PER_IP = 20  # metadata fetches (cache misses) per caller IP per 15 min
+CIMD_FAIL_TTL = 60  # a refused document URL is not fetched again for this long (any instance)
+CIMD_THREADS = anyio.CapacityLimiter(4)  # hung fetches can't take the threads sync tools run on
+CLIENT_TTL, CLIENT_TOUCH = (
+    90 * 86400,
+    86400,
+)  # a DCR client unused for 90 days expires; refreshed daily on use
+# IPv6 ranges that carry an IPv4 address (NAT64, IPv4-compatible, IPv4-mapped): `is_global` judges the IPv6
+# prefix, not the embedded address, so a private IPv4 behind them would pass. Refused outright.
+EMBEDS_V4 = tuple(
+    ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "::ffff:0:0/96")
+)
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -58,9 +74,20 @@ def redirect_ok(uri: str) -> bool:
     return p.scheme == "https" or (p.scheme == "http" and p.hostname in LOOPBACK)
 
 
-def client_ip(headers: Any, fallback: str) -> str:
-    """API Gateway appends the caller's IP last to X-Forwarded-For; earlier entries are caller-supplied."""
-    return str(headers.get("x-forwarded-for", "")).split(",")[-1].strip() or fallback
+# The caller's IP for this request (set by oauth_web.AuthEndpoint), for limits deep inside the SDK's handlers.
+caller_ip = contextvars.ContextVar("caller_ip", default="unknown")
+
+
+def client_ip(headers: Mapping[str, str], fallback: str) -> str:
+    """API Gateway's `requestContext.http.sourceIp`, which Lambda Web Adapter passes as the JSON header
+    `x-amzn-request-context`. X-Forwarded-For is never read: the caller can write it. Off Lambda (local,
+    tests) the socket peer is the fallback."""
+    try:
+        ctx = json.loads(headers.get("x-amzn-request-context") or "{}")
+        ip = (ctx.get("http") or {}).get("sourceIp") or (ctx.get("identity") or {}).get("sourceIp")
+        return str(ipaddress.ip_address(ip)) if ip else fallback
+    except (ValueError, TypeError, AttributeError):
+        return fallback
 
 
 # --- Client ID Metadata Documents (CIMD) ---
@@ -73,13 +100,14 @@ def _public_ip(host: str) -> str:
     except OSError as e:
         raise ValueError("client_id host does not resolve") from e
     ips = [ipaddress.ip_address(str(i[4][0]).split("%")[0]) for i in infos]
-    if not ips or not all(ip.is_global for ip in ips):
+    # Every answer is checked, not only the one we connect to: a mixed answer is refused whole.
+    if not ips or not all(ip.is_global and not any(ip in n for n in EMBEDS_V4) for ip in ips):
         raise ValueError("client_id host resolves to a private, loopback or link-local address")
     return str(ips[0])
 
 
 def fetch_cimd(url: str) -> dict[str, Any]:
-    """GET a client metadata document: https on 443, no redirects, 3 s, 5 KB cap, public IPs only.
+    """GET a client metadata document: https on 443, no redirects, 3 s, 5 KB of raw bytes, public IPs only.
 
     The connection goes to the IP we checked (Host header + SNI keep TLS verification on the name), so a DNS
     answer that changes between the check and the connect (rebinding) can't reach an internal address."""
@@ -102,12 +130,14 @@ def fetch_cimd(url: str) -> dict[str, Any]:
         c.stream(
             "GET",
             target,
-            headers={"Host": p.hostname, "Accept": "application/json"},
+            headers={"Host": p.hostname, "Accept": "application/json", "Accept-Encoding": "identity"},
             extensions={"sni_hostname": p.hostname},
         ) as r,
     ):
         r.raise_for_status()
-        for chunk in r.iter_bytes():
+        if r.headers.get("content-encoding", "identity").lower() != "identity":
+            raise ValueError("compressed client metadata refused")  # a zip bomb would expand past the cap
+        for chunk in r.iter_raw():  # raw bytes: the cap counts what came over the wire
             body += chunk
             if len(body) > CIMD_MAX_BYTES:
                 raise ValueError("client metadata too large")
@@ -141,9 +171,14 @@ class MandateOAuth:
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         if client_id.startswith("https://"):
             return await self._cimd_client(client_id)
-        doc = self.g.get(f"client#{client_id}", self.now())
+        key, now = f"client#{client_id}", self.now()
+        doc = self.g.get(key, now)
         if doc is None:
             return None
+        if now - doc.get("touched", 0) > CLIENT_TOUCH:  # sliding 90-day expiry, one write a day at most
+            doc["touched"] = int(now)
+            self.g.put(key, doc, int(now) + CLIENT_TTL)
+        doc.pop("touched", None)
         # Every client is public (PKCE-bound): we never keep a client secret, so the SDK never asks for one.
         return OAuthClientInformationFull.model_validate(doc | {"token_endpoint_auth_method": "none"})
 
@@ -151,8 +186,25 @@ class MandateOAuth:
         hit = self._cimd_cache.get(url)
         if hit and hit[0] > self.now():
             return hit[1]
+        fail_key = f"cimdfail#{_h(url)}"
+        if self.g.get(fail_key, self.now()) is not None:  # refused moments ago, maybe on another instance
+            return None
+        d = self.svc.d
+        now, ip = d.clock(), caller_ip.get()
+        if not d.limiter.hit(
+            f"oauthcimd#{ip}#{int(now.timestamp()) // 900}", CIMD_PER_IP, timedelta(minutes=15), now
+        ):
+            logger.warning(
+                "cimd rate limited", extra={"event": "oauth.cimd_refused", "reason": "RATE_LIMITED"}
+            )
+            return None
         try:
-            doc = await anyio.to_thread.run_sync(self.cimd, url)
+            # The deadline covers DNS too (getaddrinfo has no timeout). An abandoned thread finishes on its
+            # own, and CIMD_THREADS bounds how many can hang at once.
+            with anyio.fail_after(CIMD_DEADLINE):
+                doc = await anyio.to_thread.run_sync(
+                    self.cimd, url, abandon_on_cancel=True, limiter=CIMD_THREADS
+                )
             uris = doc.get("redirect_uris") or []
             if doc.get("client_id") != url or not uris:  # MUST equal the URL exactly
                 raise ValueError("client_id mismatch or no redirect_uris")
@@ -162,12 +214,14 @@ class MandateOAuth:
                 {**doc, "token_endpoint_auth_method": "none", "client_secret": None, "scope": SCOPE}
             )
         except Exception as e:  # any bad document is "unknown client", never a 500
+            self.g.put(fail_key, {"refused": True}, int(self.now()) + CIMD_FAIL_TTL)
             logger.warning(
                 "client metadata refused",
+                # the exception type only: messages from httpx or pydantic can quote the URL or the document
                 extra={
                     "event": "oauth.cimd_refused",
-                    "redirect_host": urlsplit(url).hostname,
-                    "error": str(e),
+                    "client": urlsplit(url).hostname,
+                    "error": type(e).__name__,
                 },
             )
             return None
@@ -181,7 +235,8 @@ class MandateOAuth:
         assert client_info.client_id
         doc = client_info.model_dump(mode="json", exclude_none=True)
         doc.pop("client_secret", None)
-        self.g.put(f"client#{client_info.client_id}", doc, None)
+        doc["touched"] = int(self.now())
+        self.g.put(f"client#{client_info.client_id}", doc, int(self.now()) + CLIENT_TTL)
         logger.info(
             "client registered",
             extra={
@@ -235,6 +290,16 @@ class MandateOAuth:
         self.g.put(f"code#{_h(code)}", doc, int(ac.expires_at))
         return construct_redirect_uri(
             str(params.redirect_uri), code=code, state=params.state, iss=self.issuer
+        )
+
+    def deny(self, tx: str) -> str | None:
+        """The person clicked "Cancelar": end the request and send the host `access_denied` (state, iss)."""
+        doc = self.g.take(f"tx#{_h(tx)}", self.now())
+        if doc is None:
+            return None
+        params = AuthorizationParams.model_validate(doc["params"])
+        return construct_redirect_uri(
+            str(params.redirect_uri), error="access_denied", state=params.state, iss=self.issuer
         )
 
     # --- token endpoint ---

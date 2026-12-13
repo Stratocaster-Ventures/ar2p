@@ -7,6 +7,8 @@ skips locally and FAILS when `CI` is set (same rule as test_stores.py).
 
 import base64
 import hashlib
+import itertools
+import json
 import os
 import secrets
 import socket
@@ -79,9 +81,13 @@ def env(request: pytest.FixtureRequest) -> Iterator[dict[str, Any]]:
     thread.join(5)
 
 
-def ip() -> dict[str, str]:
-    """A fresh caller IP per flow (API Gateway puts it last in X-Forwarded-For), so limits never mix."""
-    return {"x-forwarded-for": f"203.0.113.{secrets.randbelow(250) + 1}, 198.51.100.{secrets.randbelow(250)}"}
+_ips = itertools.count(1)
+
+
+def ip(addr: str | None = None) -> dict[str, str]:
+    """A fresh caller IP per flow, where Lambda Web Adapter puts API Gateway's sourceIp: limits never mix."""
+    src = addr or f"2001:db8::{next(_ips):x}"
+    return {"x-amzn-request-context": json.dumps({"http": {"sourceIp": src}})}
 
 
 class Memory:
@@ -230,7 +236,7 @@ def test_discovery_documents_are_exact(env: dict[str, Any]) -> None:
     assert asm["code_challenge_methods_supported"] == ["S256"]
     assert asm["client_id_metadata_document_supported"] is True
     assert asm["authorization_response_iss_parameter_supported"] is True
-    assert "none" in asm["token_endpoint_auth_methods_supported"]
+    assert asm["token_endpoint_auth_methods_supported"] == ["none"]  # public clients only
 
 
 async def test_dcr_flow_end_to_end(env: dict[str, Any]) -> None:
@@ -379,10 +385,12 @@ def test_wrong_code_then_lockout_per_prefix(env: dict[str, Any]) -> None:
 
 
 def test_login_is_rate_limited_per_ip(env: dict[str, Any]) -> None:
-    base, h = env["base"], ip()
+    base, src = env["base"], f"2001:db8:1::{next(_ips):x}"
     with httpx.Client() as b:
         tx, csrf = _pending(env, b)
-        for _ in range(LOGIN_PER_IP):
+        for n in range(LOGIN_PER_IP):
+            # A caller-written X-Forwarded-For never changes the key: only API Gateway's sourceIp counts.
+            h = ip(src) | {"x-forwarded-for": f"198.51.100.{n}, 192.0.2.{n}"}
             r = b.post(
                 base + "/oauth/login", data={"tx": tx, "csrf": csrf, "mandate_code": "nope"}, headers=h
             )
@@ -440,3 +448,16 @@ def test_registration_is_rate_limited_per_ip(env: dict[str, Any]) -> None:
         httpx.post(env["base"] + "/register", json={"redirect_uris": [REDIRECT]}, headers=h).status_code
         == 429
     )
+
+
+def test_cancel_returns_access_denied_with_state_and_iss(env: dict[str, Any]) -> None:
+    base = env["base"]
+    with httpx.Client() as b:
+        tx, csrf = _pending(env, b)
+        r = b.post(base + "/oauth/login", data={"tx": tx, "csrf": csrf, "action": "cancel"}, headers=ip())
+        assert r.status_code == 303
+        back = parse_qs(urlsplit(r.headers["location"]).query)
+        assert back == {"error": ["access_denied"], "state": ["s"], "iss": [base]}
+        assert env["oauth"].pending(tx) is None  # the request is over: no code can come from it
+        again = b.get(base + "/oauth/login", params={"tx": tx})
+        assert again.status_code == 400 and 'href="/"' in again.text  # the expired page offers a way out

@@ -3,18 +3,24 @@
 The tools run in memory (`World`); the token is put where `AuthContextMiddleware` puts it on /mcp/auth.
 """
 
+import gzip
+import json
+import logging
 import socket
+import time
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
+import respx
 from fake_ucp_merchant import HANDLER_ID
 from mcp.server.auth.middleware.auth_context import auth_context_var
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
+from mcp.shared.auth import OAuthClientInformationFull
 
 from ar2p_mcp import oauth
-from ar2p_mcp.oauth import MandateOAuth, fetch_cimd
+from ar2p_mcp.oauth import MandateOAuth, caller_ip, client_ip, fetch_cimd
 from ar2p_mcp.service import Service
 from tests.mcp_world import World, make_mandate
 
@@ -107,7 +113,12 @@ def test_cimd_fetch_refuses_unsafe_urls(url: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "addr", ["10.0.0.5", "169.254.169.254", "192.168.1.1", "100.64.0.1", "fd00::1", "::1"]
+    "addr",
+    [
+        *("10.0.0.5", "169.254.169.254", "192.168.1.1", "100.64.0.1", "fd00::1", "::1"),
+        # IPv6 that embeds an IPv4 (NAT64, IPv4-compatible, IPv4-mapped): Python calls some of these global
+        *("64:ff9b::a00:5", "64:ff9b::808:808", "::10.0.0.5", "::ffff:10.0.0.5", "::ffff:8.8.8.8"),
+    ],
 )
 def test_cimd_fetch_refuses_hosts_resolving_to_private_ips(
     monkeypatch: pytest.MonkeyPatch, addr: str
@@ -134,3 +145,110 @@ def test_cimd_fetch_refuses_hosts_resolving_to_private_ips(
 async def test_cimd_documents_that_dont_match_are_unknown_clients(world: World, doc: dict[str, Any]) -> None:
     p = MandateOAuth(Service(world.deps), "https://issuer.test", cimd=lambda _: doc)
     assert await p.get_client("https://client.example/meta.json") is None
+
+
+PUBLIC = "93.184.215.14"
+META = "https://client.example/meta.json"
+
+
+@pytest.fixture
+def public_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        oauth.socket, "getaddrinfo", lambda *_a, **_k: [(socket.AF_INET, 1, 6, "", (PUBLIC, 443))]
+    )
+
+
+@respx.mock
+def test_cimd_fetch_pins_the_checked_ip_and_asks_for_identity(public_dns: None) -> None:
+    doc = {"client_id": META, "redirect_uris": ["https://c.example/cb"]}
+    route = respx.get(f"https://{PUBLIC}/meta.json").respond(200, json=doc)
+    assert fetch_cimd(META) == doc
+    sent = route.calls.last.request
+    assert sent.headers["host"] == "client.example" and sent.headers["accept-encoding"] == "identity"
+
+
+@respx.mock
+def test_cimd_fetch_refuses_compressed_and_oversized_bodies(public_dns: None) -> None:
+    bomb = gzip.compress(b"{" + b" " * 1_000_000 + b"}")  # ~1 KB on the wire, 1 MB unpacked
+    route = respx.get(f"https://{PUBLIC}/meta.json")
+    route.respond(200, content=bomb, headers={"content-encoding": "gzip"})
+    with pytest.raises(ValueError, match="compressed"):
+        fetch_cimd(META)
+    route.respond(200, content=b"{" + b" " * 6000 + b"}")
+    with pytest.raises(ValueError, match="too large"):
+        fetch_cimd(META)
+
+
+async def test_cimd_fetch_has_a_wall_clock_deadline(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(oauth, "CIMD_DEADLINE", 0.2)
+
+    def hung(_: str) -> dict[str, Any]:
+        time.sleep(2)  # a DNS lookup or server that never answers
+        return {}
+
+    p = MandateOAuth(Service(world.deps), "https://issuer.test", cimd=hung)
+    t0 = time.monotonic()
+    assert await p.get_client(META) is None
+    assert time.monotonic() - t0 < 1
+
+
+async def test_cimd_failures_are_cached_and_fetches_limited_per_ip(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    def bad(url: str) -> dict[str, Any]:
+        calls.append(url)
+        raise ValueError("nope")
+
+    p = MandateOAuth(Service(world.deps), "https://issuer.test", cimd=bad)
+    caller_ip.set("203.0.113.7")
+    assert await p.get_client(META) is None and await p.get_client(META) is None
+    assert calls == [META]  # the refusal is remembered (in OAuthGrants, so on every instance)
+    monkeypatch.setattr(oauth, "CIMD_PER_IP", 3)
+    for n in range(5):
+        await p.get_client(f"https://client.example/m{n}.json")
+    assert len(calls) == 3  # the per-IP budget (1 used above + 2) caps fetches of new URLs
+    caller_ip.set("203.0.113.8")
+    await p.get_client("https://client.example/other.json")
+    assert len(calls) == 4  # another caller has its own budget
+
+
+async def test_cimd_refusal_log_names_the_host_and_error_type_only(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    def bad(url: str) -> dict[str, Any]:
+        raise ValueError(f"cannot read {url}")
+
+    p = MandateOAuth(Service(world.deps), "https://issuer.test", cimd=bad)
+    with caplog.at_level(logging.WARNING, logger="ar2p.mcp"):
+        await p.get_client(META)
+    rec = next(r for r in caplog.records if getattr(r, "event", "") == "oauth.cimd_refused")
+    assert vars(rec)["client"] == "client.example" and vars(rec)["error"] == "ValueError"
+    assert "meta.json" not in json.dumps({k: str(v) for k, v in vars(rec).items()})
+
+
+def test_client_ip_comes_from_api_gateway_never_from_x_forwarded_for() -> None:
+    ctx = {"x-amzn-request-context": json.dumps({"http": {"sourceIp": "198.51.100.9"}})}
+    assert client_ip(ctx | {"x-forwarded-for": "10.9.9.9"}, "peer") == "198.51.100.9"
+    assert client_ip({"x-forwarded-for": "10.9.9.9"}, "peer") == "peer"  # caller-written: ignored
+    assert client_ip({"x-amzn-request-context": "{not json"}, "peer") == "peer"
+    bad = {"x-amzn-request-context": json.dumps({"http": {"sourceIp": "x; y"}})}
+    assert client_ip(bad, "peer") == "peer"
+    v1 = {"x-amzn-request-context": json.dumps({"identity": {"sourceIp": "192.0.2.1"}})}
+    assert client_ip(v1, "peer") == "192.0.2.1"
+
+
+async def test_registered_clients_expire_after_90_unused_days(world: World) -> None:
+    t = [1_800_000_000.0]
+    p = MandateOAuth(Service(world.deps), "https://issuer.test", now=lambda: t[0])
+    info = OAuthClientInformationFull.model_validate(
+        {"client_id": "c1", "redirect_uris": ["https://c.example/cb"]}
+    )
+    await p.register_client(info)
+    t[0] += 80 * 86400
+    assert await p.get_client("c1") is not None  # used: the 90 days start again
+    t[0] += 80 * 86400
+    assert await p.get_client("c1") is not None
+    t[0] += 91 * 86400
+    assert await p.get_client("c1") is None

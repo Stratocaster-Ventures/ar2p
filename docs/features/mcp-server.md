@@ -70,20 +70,26 @@ Two URLs, one server ([ADR 011](../adr/011-oauth-on-a-second-mcp-url.md)):
   `https://app.ar2p.dev` (the custom domain; the execute-api host without one), compared as an exact string.
   - `GET /.well-known/oauth-authorization-server` (RFC 8414): exact `issuer`, `code_challenge_methods_supported:
     ["S256"]`, `client_id_metadata_document_supported: true`, `authorization_response_iss_parameter_supported:
-    true`, `token_endpoint_auth_methods_supported: ["none", …]`.
+    true`, `token_endpoint_auth_methods_supported: ["none"]`.
   - `GET /.well-known/oauth-protected-resource/mcp/auth` (RFC 9728).
   - `/authorize`, `/token`, `/register` (DCR), `/revoke` (RFC 7009): the SDK's handlers over our provider.
   - `/oauth/login`: our consent page (below).
 - **Clients.** CIMD (a `https://…` `client_id`): fetched over https on 443, public IPs only (every DNS answer must be
-  global; the connection goes to the checked IP with SNI), no redirects, 3 s, 5 KB, cached 5 min per instance; the
-  document's `client_id` must equal the URL and its `redirect_uris` must be valid. DCR: open registration, 10 per IP
-  per hour. Redirect URIs: https, or http only on loopback (`127.0.0.1`, `::1`, `localhost`), no fragment or
+  global, and IPv6 that embeds an IPv4, such as NAT64 `64:ff9b::/96`, `::a.b.c.d` and `::ffff:a.b.c.d`, is refused;
+  the connection goes to the checked IP with SNI), no redirects, `Accept-Encoding: identity` (a compressed answer is
+  refused), 5 KB of raw bytes, a 3 s wall-clock deadline including DNS on a 4-thread pool of its own, at most 20
+  fetches per caller IP per 15 min, a refused URL not refetched for 60 s (in `OAuthGrants`), successes cached 5 min
+  per instance; the document's `client_id` must equal the URL and its `redirect_uris` must be valid. DCR: open
+  registration, 10 per IP per hour; a client unused for 90 days expires (refreshed at most daily on use). Redirect URIs: https, or http only on loopback (`127.0.0.1`, `::1`, `localhost`), no fragment or
   userinfo, exact match at `/authorize`. Client secrets are never stored: every client is public and PKCE bound.
 - **Requests.** PKCE S256 only; `state` passed through; `iss` on the redirect (RFC 9207). `resource` must be
   `https://app.ar2p.dev/mcp/auth` at `/authorize` and `/token` (`invalid_target` otherwise); a missing one is bound
   to it.
+- **Caller IP** for every per-IP limit: API Gateway's `requestContext.http.sourceIp`, which Lambda Web Adapter
+  passes as the `x-amzn-request-context` header. `X-Forwarded-For` is never read (the caller can write it).
 - **`/oauth/login`.** Spanish, the `/m` look. Shows the client's name and the host it returns to ("Si no reconoces
-  …, cierra esta página"), what the app can and can't do, and asks for the mandate code. Checks, in order: CSRF
+  …, cierra esta página"), what the app can and can't do, and asks for the mandate code. "Cancelar" ends the request
+  and returns to the host with `error=access_denied`, `state` and `iss`; the expired page links to our home page. Checks, in order: CSRF
   (a SameSite=Strict cookie equal to the form field; a foreign `Origin` is refused), 10 posts per IP per 15 min, the
   same Argon2id check and per-prefix lockout as the tools, and a usable mandate (active, not expired). The pending
   request (10 min) is consumed once, so a double submit gets one code. `X-Frame-Options: DENY`, a strict CSP
