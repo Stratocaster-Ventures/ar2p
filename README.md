@@ -8,6 +8,8 @@ the assistant can't exceed.
 ## See it work
 
 - Video: (link added on submission)
+- Pruebas en vivo (proof): real $0.01 CoDi payments by an AI agent on Dec 12, 2026, with redacted screenshots and
+  masked logs, in [docs/live-runs.md](docs/live-runs.md#12-dic-2026-pruebas-en-vivo).
 - Live dev deployment: the landing page at `https://PLATFORM_HOST/`, the mandate pages at
   `https://PLATFORM_HOST/m/new` and the MCP server at `https://PLATFORM_HOST/mcp` (the stack's `MandateWebUrl` and
   `McpUrl` outputs; the URL is added on submission).
