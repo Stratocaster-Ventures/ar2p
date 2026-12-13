@@ -25,6 +25,12 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Handler spec `dev.ar2p.codi_push`: a business MAY offer an open trust level to a platform that didn't negotiate
+  `dev.ar2p.codi_approval` (any UCP agent, `codi_phone` alone, bank approval as consent). It still returns the
+  Action, SHOULD add an `info` message, MUST cap each order and rate-limit per phone, and MUST NOT let a claimed
+  profile raise the level. New recoverable error `rate_limited`. No schema change (Q-S21-NEGOTIATION;
+  [standards.md](docs/standards.md#trust-levels)).
+
 - MCP contract: `create_checkout`'s `shipping_address` is optional. The store decides whether the cart needs one
   (AR2P Checkout reads Shopify's `requiresShipping`); when it does and none was sent, the result is status
   `incomplete` with the store's note, quoted in the text summary with "call update_checkout". The tool

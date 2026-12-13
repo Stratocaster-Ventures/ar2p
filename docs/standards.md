@@ -38,11 +38,27 @@ Not every agent supports UCP or MCP, and not every MCP host supports skills or w
    shopper pays; the agent can't complete the purchase itself, because Shopify doesn't list our handler in its own
    profile and a manual payment method is the shopper's choice on the checkout page
    ([spike S19](spikes/S19-zero-install-agent-checkout.md)). The store's `agents.md` section (AR2P Checkout's step
-   *4 · Hazte visible para agentes*) tells agents the store takes CoDi.
+   *4 · Hazte visible para agentes*) tells agents the store takes CoDi. If the merchant opts in to the open tier
+   (below), the agent can also complete on the app's UCP endpoint with the buyer's CoDi phone alone.
 2. **With the AR2P MCP server.** The user adds `https://{PLATFORM_HOST}/mcp` to an MCP host and creates a spending
    mandate. The agent then pays in the chat: the server checks the mandate (caps, allowed stores, bound phone), signs
    a purchase authorization, and completes the checkout on the store's AR2P UCP endpoint. The user approves the CoDi
    request in their bank app, and hosts that support MCP Apps show the status live.
+
+## Trust levels
+
+The handler spec defines **two** trust levels ([protocol.md §1.6](features/protocol.md)). In both, money moves only
+when the payer approves the CoDi request in their bank app.
+
+| Level (handler spec) | Who | What the business checks |
+|----------------------|-----|--------------------------|
+| **Open (tier 0)** | Any UCP agent, with or without a `UCP-Agent` profile, mandate or `dev.ar2p.codi_approval` | The `codi_phone` instrument alone. Bank approval is the only consent, so the business caps each order and rate-limits per phone (MUST), and in our reference app also per shop and checkout. Off unless the merchant opts in. An agent whose profile the business fetched and validated (UCP 2026-08-25) is still at this level: the profile is a rate-limit and log key, never a reason to raise caps. |
+| **Mandate** | The AR2P platform | An ES256 purchase authorization under the user's spending mandate (caps, store allowlist, bound phone), checked before any request is sent. |
+
+Our MCP server adds a third, **signed-in** level on its own side: OAuth on `/mcp/auth`
+([ADR 011](adr/011-oauth-on-a-second-mcp-url.md)), where the token's subject picks the mandate a connected agent acts
+for, instead of a pasted mandate code. That is how an agent reaches the mandate level through our platform; it is
+not a level of the handler spec, and a business never sees it.
 
 ## UCP 2026-08-25
 

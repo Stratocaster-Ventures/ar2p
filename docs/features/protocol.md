@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Shipped (2026-12-01); planned items: [Roadmap](../../README.md#roadmap) |
 | **Code** | `spec/handlers/codi_push/`, `spec/mandate/`, `spec/test-vectors/`, `spec/vendor/ucp/2026-08-25/`, `spec/tests/test_schemas.py`; Python: `packages/py/ar2p/src/ar2p/mandate/` |
-| **Related** | ADRs [001](../adr/001-python-lambda-cdk.md), [003](../adr/003-names-and-namespace.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md); stories US-04, US-05, US-06, US-12, US-13, US-14; [mandate.md](mandate.md); open questions Q-UCP-EXT, Q-SPEC-VERSION-PATH, Q-AJV-STRICT |
+| **Related** | ADRs [001](../adr/001-python-lambda-cdk.md), [003](../adr/003-names-and-namespace.md), [004](../adr/004-allowlist-grows-only-by-bank-approval.md); stories US-04, US-05, US-06, US-12, US-13, US-14; [mandate.md](mandate.md); open questions Q-UCP-EXT, Q-SPEC-VERSION-PATH, Q-AJV-STRICT, Q-S21-NEGOTIATION |
 
 Behavior is specified in §0–§5 below.
 
@@ -185,6 +185,12 @@ Emitted by the business in the checkout `actions` map once the CoDi request has 
 - **Retry safety.** Re-processing the same Action occurrence is safe; it's read-only for the platform.
 - **Late payment.** If money arrives after expiry and the checkout isn't paid by another request, the business MUST
   still complete the order. If the checkout was already paid, the business MUST flag it for a manual refund.
+- **Without negotiation (open trust level).** A business MAY let a platform that didn't negotiate
+  `dev.ar2p.codi_approval` (with or without a `UCP-Agent` profile or a mandate) complete with the `codi_phone`
+  instrument alone; the bank approval is the consent. It still returns the Action (a platform that ignores it polls
+  Get Checkout until `completed`) and SHOULD add an `info` entry in `messages[]` telling the buyer to approve in
+  their bank app. It MUST apply a per-order amount cap and per-phone rate limits, and MUST NOT let a claimed profile
+  raise the trust level. A business without this level SHOULD NOT advertise the handler to such a platform.
 - **Trust.** The Action carries no secrets. `qr_payload`, when present, is a CoDi QR string the platform may render as
   a QR for desktop users.
 
@@ -196,7 +202,7 @@ Emitted by the business in the checkout `actions` map once the CoDi request has 
 2. If `dev.ar2p.spending_mandate` is active, verify the purchase authorization (§3.5). On failure, return a
    `payment_failed` error with the reason in `content`.
 3. Check that the amount is within `max_amount` and the currency is MXN.
-4. Rate-limit per phone (business policy; reference: 3 requests per 10 min).
+4. Rate-limit per phone (business policy; reference: 3 requests per 10 min). On a hit, return `rate_limited`.
 5. Send the CoDi request. Reference, Pey: `POST /codi/pn` with `amount`, `phoneNumber`, `concept`, `numRef`,
    `expiration` = `request_expiration_seconds`, and `metadata.chargeId`.
 6. Return `complete_in_progress` with the Action.
@@ -210,6 +216,7 @@ Emitted by the business in the checkout `actions` map once the CoDi request has 
 | Business CoDi account not active (Pey 400 `INVALID_STATE`) | `payment_failed` | `unrecoverable` | "Esta tienda no puede cobrar con CoDi ahora." |
 | PSP rate limit or outage (429/503/500) | `payment_failed` | `recoverable` | "Intenta de nuevo en un minuto." |
 | Request expired, no payment | `codi_request_expired` (ours) | `recoverable` | "La solicitud venció. ¿Reenvío?" |
+| Business rate limit hit (per phone, shop or checkout) | `rate_limited` (ours) | `recoverable` | "Demasiadas solicitudes CoDi; intenta más tarde." |
 | Purchase authorization invalid or over the limit | `payment_failed` + `content` reason code from §3.6 | `recoverable` | Shows the reason and the mandate edit link |
 | Amount mismatch on the payment event | none to the platform; the business flags it internally | — | — |
 

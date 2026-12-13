@@ -94,7 +94,7 @@ mandates, `dev.ar2p.spending_mandate`.
 2. If `dev.ar2p.spending_mandate` is active, verify the purchase authorization
    ([`../../mandate/README.md`](../../mandate/README.md)). On failure return `payment_failed`.
 3. Check the amount is within `max_amount` and the currency is MXN.
-4. Rate-limit per phone (business policy; reference: 3 requests per 10 minutes).
+4. Rate-limit per phone (business policy; reference: 3 requests per 10 minutes). On a hit return `rate_limited`.
 5. Send the CoDi request through the PSP with `expiration = request_expiration_seconds`.
 6. Return `status: complete_in_progress` with the `dev.ar2p.codi_approval.await_bank_approval` Action, and no `order`.
 7. On the PSP's payment event: verify the amount equals the checkout total, complete the order, return `completed`.
@@ -159,8 +159,13 @@ Example: [`examples/checkout_complete_in_progress.json`](examples/checkout_compl
 - **Retry safety.** Processing the same occurrence again is safe: it is read-only for the platform.
 - **Late payment.** Money arriving after expiry still completes the order unless another request already paid the
   checkout; then the business MUST flag it for a manual refund.
-- **Unsupported.** A platform that didn't negotiate `dev.ar2p.codi_approval` can't complete with this handler; the
-  business SHOULD NOT advertise the handler to it.
+- **Without negotiation (open trust level).** A business MAY let a platform that didn't negotiate
+  `dev.ar2p.codi_approval` (with or without a `UCP-Agent` profile or a mandate) complete with the `codi_phone`
+  instrument alone. The bank approval is the consent. The business still returns the Action; a platform that ignores
+  it polls Get Checkout until `completed`. The business SHOULD add a `messages[]` entry of type `info` telling the
+  buyer to approve in their bank app. It MUST apply a per-order amount cap and per-phone rate limits, and MUST NOT let
+  a claimed profile raise the trust level. A business that doesn't offer this level SHOULD NOT advertise the handler
+  to such a platform.
 
 ## Error Handling
 
@@ -170,6 +175,7 @@ Example: [`examples/checkout_complete_in_progress.json`](examples/checkout_compl
 | Business CoDi account not active | `payment_failed` | `unrecoverable` | "Esta tienda no puede cobrar con CoDi ahora." |
 | PSP rate limit or outage | `payment_failed` | `recoverable` | "Intenta de nuevo en un minuto." |
 | Request expired with no payment | `codi_request_expired` | `recoverable` | "La solicitud venció. ¿Reenvío?" |
+| Business rate limit hit (per phone, shop or checkout) | `rate_limited` (ours) | `recoverable` | "Demasiadas solicitudes CoDi; intenta más tarde." |
 | Purchase authorization invalid or over the limit | `payment_failed`, reason in `content` | `recoverable` | Show the reason and the mandate edit link |
 | Amount mismatch on the payment event | none to the platform; the business flags it internally | — | — |
 
