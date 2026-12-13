@@ -5,6 +5,12 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Changed
+
+- OAuth protected-resource metadata names the resource `AR2P` (was `AR2P (CoDi)`), so no product name reads as CoDi.
+- [docs/live-runs.md](docs/live-runs.md): tier 0 is open on the demo store since PR #55; order #1015's request
+  expired unpaid and waits for a resend; the empty table header is gone.
+
 ### Added
 
 - Live evidence from Dec 12, 2026 in [docs/live-runs.md](docs/live-runs.md#12-dic-2026-pruebas-en-vivo): nine runs

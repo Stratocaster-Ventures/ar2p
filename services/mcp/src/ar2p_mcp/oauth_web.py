@@ -318,7 +318,7 @@ def as_routes(oauth: MandateOAuth) -> list[Route]:
         "authorization_servers": [oauth.issuer],
         "scopes_supported": [SCOPE],
         "bearer_methods_supported": ["header"],
-        "resource_name": "AR2P (CoDi)",
+        "resource_name": "AR2P",
     }
     cors = {"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"}
 
