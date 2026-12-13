@@ -5,9 +5,6 @@ runs need the maintainer's "go live", move real money (default $0.01 MXN) and on
 
 Never record a phone number, key, CLABE or full `transactionId`.
 
-| Date and time (Mexico City) | Check | Amount (MXN) | `transactionId` prefix | Seconds to paid | Anomalies |
-|-----------------------------|-------|--------------|------------------------|-----------------|-----------|
-
 ## 12 dic 2026: pruebas en vivo
 
 Primer día con pey en vivo de punta a punta. Todo fue a $0.01 MXN, con la llave del comercio o de la plataforma, a
@@ -16,10 +13,10 @@ correos ni nombres, sin códigos `MDT-…` ni enlaces de edición, sin ids de ca
 cuentas. Los asistentes se describen de forma genérica. Los eventos son los nombres de nuestros logs estructurados
 (teléfono enmascarado, sin `transactionId`).
 
-Niveles de confianza: los de [standards.md](standards.md) ("Two ways to pay" y "Trust levels", esta última sección
-en revisión en el PR #55): **sin instalar** (el comprador paga en el checkout de la tienda), **tier 0 abierto**
-(cualquier agente UCP, solo con el teléfono CoDi; hoy cerrado) y **mandato** (servidor MCP de AR2P, reglas de gasto
-firmadas). En todos, el dinero solo se mueve cuando el pagador aprueba en la app de su banco.
+Niveles de confianza: los de [standards.md](standards.md) ("Two ways to pay" y "Trust levels"): **sin instalar** (el
+comprador paga en el checkout de la tienda), **tier 0 abierto** (cualquier agente UCP, solo con el teléfono CoDi;
+cerrado en las corridas 5–6, abierto en la tienda demo desde la noche del 12 dic con el PR #55) y **mandato** (servidor MCP
+de AR2P, reglas de gasto firmadas). En todos, el dinero solo se mueve cuando el pagador aprueba en la app de su banco.
 
 | # | Hora (CDMX) | Qué corrió | Qué prueba | Nivel | Resultado |
 |---|-------------|------------|------------|-------|-----------|
@@ -28,10 +25,10 @@ firmadas). En todos, el dinero solo se mueve cuando el pagador aprueba en la app
 | 3 | 13:44–13:46 | Compra de un agente por MCP con el código del mandato | Agente → mandato → push CoDi → webhook firmado → pedido pagado | Mandato | **Pagado**, pedido #1013 |
 | 4 | 13:47 | El mismo agente intenta un artículo de $159 | El tope en vivo de $0.01 rechaza antes de enviar nada | Mandato | Rechazado, sin push |
 | 5 | ~18:20 | Un agente compatible con UCP sin nada de AR2P instalado | Llega al checkout de la tienda con "Pagar con CoDi (pey)" | Sin instalar | Checkout listo, $0.01 |
-| 6 | ~19:12 | El mismo agente hace POST a nuestro handler UCP REST | Un agente externo alcanza el handler; hoy responde 403 | Tier 0 (cerrado) | `403 agent_not_allowed` |
+| 6 | ~19:12 | El mismo agente hace POST a nuestro handler UCP REST | Un agente externo alcanza el handler; con el tier 0 cerrado responde 403 | Tier 0 (cerrado) | `403 agent_not_allowed` |
 | 7 | 17:59 | Otro asistente con MCP agrega el conector por URL, sin login | Cualquier host MCP remoto descubre y usa las herramientas | Mandato (solo búsqueda) | Productos listados |
 | 8 | ~19:25 | OAuth en `/mcp/auth`: registro por CIMD, inicio de sesión en nuestra página | El agente lee las reglas y arma el carrito sin ver el código | Mandato (OAuth) | Carrito de $0.01 sin código ni dirección |
-| 9 | 19:48 | `pay_with_codi` solo con `checkout_id` (OAuth) | El pago sale del token, no de argumentos del modelo | Mandato (OAuth) | Push enviado, pedido #1015 pendiente |
+| 9 | 19:48 | `pay_with_codi` solo con `checkout_id` (OAuth) | El pago sale del token, no de argumentos del modelo | Mandato (OAuth) | Push enviado; venció sin pagar, #1015 pendiente de reenvío |
 
 ### 1. Autoprueba de la tienda, $0.01 (12:32)
 
@@ -100,9 +97,10 @@ checkout ofrece **Pagar con CoDi (pey)**. Notó que el `/.well-known/ucp` de Sho
 ### 6. El mismo agente llega a nuestro handler UCP REST: 403 (~19:12)
 
 El mismo agente hace un POST real a `/ucp/v1/checkout-sessions` del endpoint UCP de AR2P Checkout y recibe nuestro
-`403 agent_not_allowed` (un GET ahí da 404). Prueba que un agente externo alcanza el handler. Hoy el tier 0 está
-cerrado y solo pasa la plataforma con mandato; el spike S21 (PR #55 y su par en AR2P Checkout) lo abre, apagado por
-defecto, con tope por pedido y límites por teléfono, tienda y checkout.
+`403 agent_not_allowed` (un GET ahí da 404). Prueba que un agente externo alcanza el handler. En ese momento el tier 0
+estaba cerrado y solo pasaba la plataforma con mandato. El PR #55 (y su par en AR2P Checkout) lo abrió esa misma
+noche, apagado por defecto, con tope por pedido y límites por teléfono, tienda y checkout; en la tienda demo ya está
+encendido. Falta una corrida pagada de tier 0.
 
 ```
 ~19:12  POST /ucp/v1/checkout-sessions  -> 403 agent_not_allowed
