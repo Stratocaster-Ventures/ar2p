@@ -8,6 +8,8 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+from mcp.server.auth.middleware.auth_context import get_access_token
+
 from ar2p.mandate import Mandate, code_prefix, verify_code
 from ar2p.mandate.engine import Period, period_usage
 from ar2p.ucp import Checkout, UcpError, UcpOutcomeUnknown
@@ -93,6 +95,31 @@ class Service:
             raise ToolFail("MANDATE_NOT_FOUND", "No mandate matches that code.", create_url=self.create_url())
         return match
 
+    def mandate_for(self, code: str | None) -> MandateRecord | None:
+        """The caller's mandate. On /mcp/auth it is the OAuth token's subject, and any `mandate_code` argument
+        is ignored, so an injected code can't switch mandates. On /mcp (no token) the code is verified."""
+        tok = get_access_token()
+        if tok is not None and tok.subject:
+            rec = self.d.mandates.get(tok.subject)
+            if rec is None:
+                raise ToolFail(
+                    "MANDATE_NOT_FOUND",
+                    "The connected mandate no longer exists.",
+                    create_url=self.create_url(),
+                )
+            return rec
+        return self.verify_mandate(code) if code else None
+
+    def require_mandate(self, code: str | None) -> MandateRecord:
+        rec = self.mandate_for(code)
+        if rec is None:
+            raise ToolFail(
+                "MANDATE_NOT_FOUND",
+                "No mandate_code given. Ask the user for their mandate code once, or give them create_url.",
+                create_url=self.create_url(),
+            )
+        return rec
+
     def usable(self, rec: MandateRecord, now: datetime) -> Mandate:
         """The mandate if it can authorize anything right now, else the §3.6 reason (checks 2 and 3)."""
         m = rec.mandate()
@@ -112,8 +139,8 @@ class Service:
 
     def list_stores(self, mandate_code: str | None) -> ListStoresResult:
         allow: set[str] | None = None
-        if mandate_code:
-            allow = {a.id for a in self.verify_mandate(mandate_code).mandate().merchants.allow}
+        if (rec := self.mandate_for(mandate_code)) is not None:
+            allow = {a.id for a in rec.mandate().merchants.allow}
         return ListStoresResult(
             stores=[
                 StoreOut(
@@ -276,9 +303,9 @@ class Service:
     # --- rules ---------------------------------------------------------------------------------------------
 
     def get_spending_rules(self, mandate_code: str | None) -> RulesResult:
-        if not mandate_code:
+        rec = self.mandate_for(mandate_code)
+        if rec is None:
             return RulesResult(create_url=self.create_url())
-        rec = self.verify_mandate(mandate_code)
         m = rec.mandate()
         now = self.d.clock()
         self.reconcile(m.id, now)
@@ -325,19 +352,20 @@ class Service:
         )
 
     def request_rules_change(self, mandate_code: str | None) -> LinkResult:
-        if not mandate_code:
+        rec = self.mandate_for(mandate_code)
+        if rec is None:
             return LinkResult(
                 url=self.create_url(),
                 message="Open this link to create your spending rules. I can't create or change them.",
             )
-        m = self.verify_mandate(mandate_code).mandate()
+        m = rec.mandate()
         return LinkResult(
             url=self.edit_url(m.id),
             message="Open this link to change your spending rules. I can't change them for you.",
         )
 
-    def request_store_access(self, store_id: str, mandate_code: str) -> StoreAccessResult:
-        rec = self.verify_mandate(mandate_code)
+    def request_store_access(self, store_id: str, mandate_code: str | None) -> StoreAccessResult:
+        rec = self.require_mandate(mandate_code)
         now = self.d.clock()
         m = self.usable(rec, now)
         store = self.store(store_id)

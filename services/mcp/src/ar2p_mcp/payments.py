@@ -95,9 +95,9 @@ class Payments:
 
     # --- pay / resend ------------------------------------------------------------------------------------
 
-    def pay(self, checkout_id: str, mandate_code: str, *, resend: bool) -> PayResult:
+    def pay(self, checkout_id: str, mandate_code: str | None, *, resend: bool) -> PayResult:
         rec = self.s.record(checkout_id)
-        mrec = self.s.verify_mandate(mandate_code)
+        mrec = self.s.require_mandate(mandate_code)
         if rec.mandate_id is not None and rec.mandate_id != mrec.mandate_id:
             raise ToolFail("CHECKOUT_IN_USE", "This checkout is being paid under another mandate.")
         store = self.s.store(rec.store_id)

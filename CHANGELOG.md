@@ -5,6 +5,19 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Added
+
+- OAuth sign-in for the MCP connector (spike S20, [ADR 011](docs/adr/011-oauth-on-a-second-mcp-url.md), US-17):
+  `https://app.ar2p.dev/mcp/auth` serves the same tools behind an OAuth 2.1 bearer token whose subject is the
+  mandate, so the shopper signs in once on `/oauth/login` (Spanish, the `/m` look) and never pastes the code into a
+  chat. Our authorization server runs in the MCP Lambda on the SDK's routes: RFC 8414 and RFC 9728 metadata (exact
+  issuer, CIMD and `iss` advertised), DCR and CIMD (SSRF-guarded fetch), PKCE S256, `resource` checked at
+  `/authorize` and `/token`. State in the new `OAuthGrants` table, hashes only: codes single use (5 min), access
+  1 h, refresh 30 d rotating with family revocation on reuse. Revoking the mandate on `/m` revokes its tokens. Per-IP
+  limits on `/oauth/login` and `/register` on top of the per-prefix code lockout. `/mcp` is unchanged (a bearer there
+  is ignored); `mandate_code` is now optional in every tool schema (ignored on `/mcp/auth`; money tools on `/mcp`
+  refuse without it), and the instructions and skills tell the agent when not to ask for the code.
+
 ### Changed
 
 - MCP contract: `create_checkout`'s `shipping_address` is optional. The store decides whether the cart needs one

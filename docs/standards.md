@@ -7,6 +7,7 @@ are in the [glossary](glossary.md).
 |----------|------------|--------------------|
 | [UCP](#ucp-2026-08-25) `2026-08-25` | Universal Commerce Protocol: how agents and stores exchange catalog, checkout and order data | Our payment handler `dev.ar2p.codi_push`; the store's checkout |
 | [MCP](#mcp-2026-07-28-skills-and-apps) `2026-07-28` | Model Context Protocol: how an AI host calls tools on a server | The AR2P MCP server, its skills and its `ui://` widgets |
+| [OAuth 2.1 for MCP](#oauth-21-for-mcp) | MCP's authorization profile: OAuth 2.1 with PKCE, resource indicators and discovery documents | Signing in the connector at `/mcp/auth`, so no mandate code in the chat |
 | [AP2, in spirit](#the-spending-mandate-in-the-spirit-of-ap2) | Agent Payments Protocol: user-signed mandates that bound what an agent may buy | The spending mandate `dev.ar2p.spending_mandate` |
 | [CoDi over SPEI](#codi-over-spei-via-the-pey-api) | Banxico's request-to-pay on its real-time transfer rail | Every payment, sent through the pey API |
 | [Standard Webhooks](#standard-webhooks) | An open spec for signing and verifying webhooks | pey's payment notifications |
@@ -68,7 +69,8 @@ methods with a published spec and JSON Schemas. Spec: <https://ucp.dev/2026-08-2
 2026-07-28 is stateless (no handshake or session), which fits Lambda. Spec: <https://modelcontextprotocol.io>.
 
 **In AR2P.** The MCP server (`services/mcp/`, Python `mcp>=2.3`) is a remote server at `https://{PLATFORM_HOST}/mcp`
-over Streamable HTTP, with no sign-in ([features/mcp-server.md](features/mcp-server.md)).
+over Streamable HTTP, with no sign-in, and at `/mcp/auth` with OAuth sign-in (next section;
+[features/mcp-server.md](features/mcp-server.md)).
 
 - **Tools:** search, checkout, pay with CoDi, payment status, spending rules and store requests (§4).
 - **Skills:** the official Skills extension `io.modelcontextprotocol/skills`
@@ -78,6 +80,19 @@ over Streamable HTTP, with no sign-in ([features/mcp-server.md](features/mcp-ser
   instructions ([§3a](features/mcp-server.md#3a-skills-skill-resources-skills-over-mcp)).
 - **MCP Apps:** a `ui://ar2p/pay.html` widget shows the payment status in the chat on hosts that support MCP Apps;
   other hosts get text only ([§5](features/mcp-server.md#5-mcp-apps-widgets-ui-resources)).
+
+## OAuth 2.1 for MCP
+
+**What it is.** MCP 2026-07-28's authorization spec: a remote server is an OAuth 2.1 resource server; a host that
+gets a 401 discovers the authorization server and signs the user in once. It builds on OAuth 2.1 (PKCE S256),
+Protected Resource Metadata (RFC 9728), Authorization Server Metadata (RFC 8414), resource indicators (RFC 8707),
+the `iss` response parameter (RFC 9207), Client ID Metadata Documents (CIMD) and Dynamic Client Registration
+(RFC 7591, deprecated in 2026-07-28 but still widely used). Spec: <https://modelcontextprotocol.io>.
+
+**In AR2P.** `/mcp/auth` runs the same tools as `/mcp` behind a bearer token; the token's subject is the user's
+mandate, so the agent never asks for the mandate code. The person signs in on our `/oauth/login` page by typing the
+code there. Opaque tokens, hashes only at rest, rotating refresh tokens. `/mcp` stays authless for hosts without
+sign-in ([ADR 011](adr/011-oauth-on-a-second-mcp-url.md), [features/mcp-server.md](features/mcp-server.md) §2).
 
 ## The spending mandate, in the spirit of AP2
 

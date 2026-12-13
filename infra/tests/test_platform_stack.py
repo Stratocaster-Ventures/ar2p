@@ -24,7 +24,36 @@ def test_mcp_routes_exist(template: Template) -> None:
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /m/{proxy+}"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "GET /static/{proxy+}"})
     template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": "POST /webhooks/pey/platform"})
-    template.resource_count_is("AWS::ApiGatewayV2::Route", 8)
+    template.resource_count_is("AWS::ApiGatewayV2::Route", 8 + 14)  # + the OAuth sign-in routes below
+
+
+def test_oauth_routes_table_and_issuer(template: Template) -> None:
+    for key in (
+        "POST /mcp/auth",
+        "GET /mcp/auth",
+        "GET /.well-known/oauth-protected-resource/mcp/auth",
+        "GET /.well-known/oauth-authorization-server",
+        "GET /authorize",
+        "POST /token",
+        "POST /register",
+        "POST /revoke",
+        "GET /oauth/login",
+        "POST /oauth/login",
+    ):
+        template.has_resource_properties("AWS::ApiGatewayV2::Route", {"RouteKey": key})
+    template.has_resource_properties(
+        "AWS::DynamoDB::Table",
+        {
+            "KeySchema": [{"AttributeName": "pk", "KeyType": "HASH"}],
+            "TimeToLiveSpecification": {"Enabled": True},
+        },
+    )
+    env = _fn(template, "McpServer")["Environment"]["Variables"]
+    assert "OAUTH_TABLE" in env and "OAUTH_ISSUER" in env
+    # Without a custom domain the issuer is the execute-api host; never with a trailing slash (RFC 8414).
+    assert "execute-api" in json.dumps(env["OAUTH_ISSUER"]) and not json.dumps(env["OAUTH_ISSUER"]).endswith(
+        '/"'
+    )
 
 
 def test_mcp_lambda_runtime_and_limits(template: Template) -> None:
@@ -420,6 +449,8 @@ def test_custom_domain_adds_cert_domain_and_mapping_only() -> None:
     assert _fn(t, "McpServer")["Environment"]["Variables"]["MANDATE_WEB_URL"] == "https://app.ar2p.dev"
     # and the landing shows that friendlier URL to copy
     assert _fn(t, "MandateWeb")["Environment"]["Variables"]["MCP_URL"] == "https://app.ar2p.dev/mcp"
+    # the OAuth issuer (and so the /mcp/auth resource) is the public host, exactly
+    assert _fn(t, "McpServer")["Environment"]["Variables"]["OAUTH_ISSUER"] == "https://app.ar2p.dev"
 
 
 def test_custom_domain_rejects_a_non_hostname() -> None:

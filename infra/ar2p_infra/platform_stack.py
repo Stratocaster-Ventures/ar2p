@@ -93,6 +93,7 @@ MCP_TABLES = frozenset(
         "CHECKOUTS_TABLE",
         "STORE_REQUESTS_TABLE",
         "RATE_LIMITS_TABLE",
+        "OAUTH_TABLE",
     }
 )
 # What the mandate web reads (r) or writes (rw).
@@ -210,6 +211,8 @@ class PlatformStack(cdk.Stack):
                     if (custom := self._custom_domain_name())
                     else {}
                 ),
+                # OAuth on /mcp/auth (ADR 011): one exact issuer string, the public host when there is one
+                "OAUTH_ISSUER": f"https://{self._custom_domain_name() or platform_host}",
                 "STAGE": stage,
                 "SIGNING_KEY_ID": signing_key.key_arn,
                 "SIGNING_KID": "ar2p-platform-1",
@@ -243,12 +246,29 @@ class PlatformStack(cdk.Stack):
 
         # UCP platform profile with the public JWK that merchants verify purchase authorizations against.
         api.add_routes(path="/.well-known/ucp", methods=[apigw.HttpMethod.GET], integration=integration)
+        self._oauth_routes(api, integration)
 
         web_fn, sim = self._mandate_web(api, stage, platform_host, tables, signing_key, data_key)
         self._alarms(stage, api, mcp_fn, web_fn, sim)
 
         cdk.CfnOutput(self, "McpUrl", value=f"https://{platform_host}/mcp")
         cdk.CfnOutput(self, "MerchantsTable", value=tables["MERCHANTS_TABLE"].table_name)
+
+    @staticmethod
+    def _oauth_routes(api: apigw.HttpApi, integration: integrations.HttpLambdaIntegration) -> None:
+        """OAuth sign-in for the connector (ADR 011): /mcp/auth plus its authorization server, same Lambda."""
+        get, post, opts = apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.OPTIONS
+        for path, methods in (
+            ("/mcp/auth", [post, get]),
+            ("/.well-known/oauth-protected-resource/mcp/auth", [get]),
+            ("/.well-known/oauth-authorization-server", [get]),
+            ("/authorize", [get, post]),
+            ("/token", [post, opts]),
+            ("/register", [post, opts]),
+            ("/revoke", [post, opts]),
+            ("/oauth/login", [get, post]),
+        ):
+            api.add_routes(path=path, methods=methods, integration=integration)
 
     def _mandate_web(
         self,
@@ -539,4 +559,6 @@ class PlatformStack(cdk.Stack):
             "RATE_LIMITS_TABLE": table("RateLimits", "key", ttl=True, gsis={}),
             "APPROVALS_TABLE": table("Approvals", "approvalId", ttl=True, gsis={}),
             "EVENTS_TABLE": table("Events", "eventKey", ttl=True, gsis={}),
+            # Codes, tokens (SHA-256 keys only), pending logins and clients of the OAuth sign-in (ADR 011).
+            "OAUTH_TABLE": table("OAuthGrants", "pk", ttl=True, gsis={}),
         }

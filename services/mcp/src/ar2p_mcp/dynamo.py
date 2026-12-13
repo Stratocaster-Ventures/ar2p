@@ -82,6 +82,10 @@ class DynamoMandates:
         rows = [self._db.get_item(TableName=self._t, Key=k, ConsistentRead=True).get("Item") for k in keys]
         return [self._rec(it) for it in rows if it]
 
+    def get(self, mandate_id: str) -> MandateRecord | None:
+        it = self._db.get_item(TableName=self._t, Key={"mandateId": {"S": mandate_id}}, ConsistentRead=True)
+        return self._rec(it["Item"]) if "Item" in it else None
+
     @staticmethod
     def _rec(it: dict[str, Any]) -> MandateRecord:
         return MandateRecord(
@@ -342,4 +346,57 @@ class DynamoLimiter:
                 )
             except self._db.exceptions.ConditionalCheckFailedException:
                 return False
+        return True
+
+
+class DynamoGrants:
+    """`OAuthGrants` (pk `pk`, TTL `ttl`). TTL deletion lags up to days, so every read checks `ttl` itself.
+
+    Single use is a conditional write: `take` deletes only a live row, `mark_used` flags it only once."""
+
+    def __init__(self, client: Any, table: str) -> None:
+        self._db, self._t = client, table
+
+    def put(self, key: str, doc: dict[str, Any], expires_at: int | None) -> None:
+        item: dict[str, Any] = {"pk": {"S": key}, "doc": {"S": json.dumps(doc)}}
+        if expires_at is not None:
+            item["ttl"] = {"N": str(expires_at)}
+        self._db.put_item(TableName=self._t, Item=item)
+
+    _LIVE = "attribute_exists(pk) AND (attribute_not_exists(#t) OR #t > :now)"
+
+    def get(self, key: str, now: float) -> dict[str, Any] | None:
+        it = self._db.get_item(TableName=self._t, Key={"pk": {"S": key}}, ConsistentRead=True).get("Item")
+        if it is None or ("ttl" in it and int(it["ttl"]["N"]) <= now):
+            return None
+        doc: dict[str, Any] = json.loads(it["doc"]["S"])
+        return doc | ({"used": True} if it.get("used", {}).get("BOOL") else {})
+
+    def take(self, key: str, now: float) -> dict[str, Any] | None:
+        try:
+            res = self._db.delete_item(
+                TableName=self._t,
+                Key={"pk": {"S": key}},
+                ConditionExpression=self._LIVE,
+                ExpressionAttributeNames={"#t": "ttl"},
+                ExpressionAttributeValues={":now": {"N": str(int(now))}},
+                ReturnValues="ALL_OLD",
+            )
+        except self._db.exceptions.ConditionalCheckFailedException:
+            return None
+        doc: dict[str, Any] = json.loads(res["Attributes"]["doc"]["S"])
+        return doc
+
+    def mark_used(self, key: str, now: float) -> bool:
+        try:
+            self._db.update_item(
+                TableName=self._t,
+                Key={"pk": {"S": key}},
+                UpdateExpression="SET #u = :y",
+                ConditionExpression=self._LIVE + " AND attribute_not_exists(#u)",
+                ExpressionAttributeNames={"#t": "ttl", "#u": "used"},
+                ExpressionAttributeValues={":now": {"N": str(int(now))}, ":y": {"BOOL": True}},
+            )
+        except self._db.exceptions.ConditionalCheckFailedException:
+            return False
         return True

@@ -20,11 +20,13 @@ from ar2p.mandate import DynamoSpendStore, InMemorySpendStore, SpendStore
 from ar2p.ucp import UcpClient
 from ar2p_mcp.stores import (
     CheckoutStore,
+    GrantStore,
     KmsPhoneCipher,
     Limiter,
     LocalPhoneCipher,
     MandateStore,
     MemoryCheckouts,
+    MemoryGrants,
     MemoryLimiter,
     MemoryMandates,
     MemoryMerchants,
@@ -61,6 +63,7 @@ class Deps:
     platform_host: str
     mandate_web_url: str
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
+    grants: GrantStore = field(default_factory=MemoryGrants)  # OAuth (oauth.py); Dynamo on Lambda
     ucp_factory: Callable[[MerchantRecord], UcpClient] | None = None
 
     @property
@@ -104,6 +107,7 @@ class Deps:
 
         from ar2p_mcp.dynamo import (
             DynamoCheckouts,
+            DynamoGrants,
             DynamoLimiter,
             DynamoMandates,
             DynamoMerchants,
@@ -111,6 +115,9 @@ class Deps:
         )
 
         ddb = boto3.client("dynamodb", endpoint_url=env.get("DYNAMODB_ENDPOINT") or None)
+        if env.get("OAUTH_ISSUER") and not env.get("OAUTH_TABLE"):
+            # In memory, OAuth state would live on one Lambda instance and /token would land on another.
+            raise RuntimeError("OAUTH_ISSUER needs OAUTH_TABLE (DynamoDB)")
         if env.get("SIGNING_KEY_ID"):
             kms = boto3.client("kms")
             signer: Signer = KmsSigner(
@@ -127,6 +134,7 @@ class Deps:
             checkouts=DynamoCheckouts(ddb, env["CHECKOUTS_TABLE"]),
             store_requests=DynamoStoreRequests(ddb, env["STORE_REQUESTS_TABLE"]),
             limiter=DynamoLimiter(ddb, env["RATE_LIMITS_TABLE"]),
+            grants=DynamoGrants(ddb, env["OAUTH_TABLE"]) if env.get("OAUTH_TABLE") else MemoryGrants(),
             spends=DynamoSpendStore(ddb, env["SPENDS_TABLE"]),
             phones=phones,
             signer=signer,
@@ -152,6 +160,7 @@ class JsonFormatter(logging.Formatter):
         *("event", "tool", "mandate", "store", "reason", "ms", "checkout", "state", "error"),
         # the library's push and webhook events (LIBRARY_LOGGERS); `phone` arrives masked (mask_phone)
         *("chargeId", "transactionId", "phone", "path", "status", "attempt", "fields", "webhookId"),
+        *("client", "redirect_host"),  # OAuth: public client ids and hosts, never codes or tokens
     )
 
     def format(self, record: logging.LogRecord) -> str:

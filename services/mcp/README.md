@@ -52,5 +52,7 @@ uv run python scripts/fake_ucp_merchant.py --port 8772 --handler-id codi_push_ti
   and `ui://ar2p/pay.html` to the money tools and `get_checkout_status` in `tools.py` (`@apps.tool`).
 - **Mandate web:** owns `Mandates` writes (code hash, `phoneEnc` via `KmsPhoneCipher.encrypt`) and `StoreRequests`
   status changes (`PENDING → PUSH_SENT → APPROVED|DECLINED|EXPIRED`); links are built in `Service.*_url`.
-- **OAuth (S20):** replace `Service.verify_mandate(code)` with a lookup by token subject; tool inputs lose
-  `mandate_code`.
+- **OAuth (S20, ADR 011, shipped):** `/mcp/auth` runs the same tools behind a bearer token (`oauth.py` provider,
+  `oauth_web.py` routes and login page). Tools get the mandate through `Service.mandate_for(code)`: the token's
+  subject wins, else the code is verified. `create_app(..., oauth_issuer=...)` turns it on (`OAUTH_ISSUER`, plus
+  `OAUTH_TABLE` on Lambda).
