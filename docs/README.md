@@ -12,6 +12,7 @@ How to keep them current: `.claude/rules/docs.md`.
 | [user-stories.md](user-stories.md) | What each actor can do, with acceptance criteria (`US-NN`) |
 | [adr/](adr/) | Decisions and why (`000-template.md` to start a new one) |
 | [standards.md](standards.md) | The open standards AR2P builds on (UCP, MCP, AP2, CoDi, Standard Webhooks) and where each lives |
+| [live-runs.md](live-runs.md) | Pruebas en vivo: the real $0.01 runs (Dec 12, 2026: agent purchase paid, OAuth, zero install), with evidence |
 | [glossary.md](glossary.md) | The terms we use (mandate, spend, store request, CoDi request…) and their Spanish UI words |
 
 ## By task

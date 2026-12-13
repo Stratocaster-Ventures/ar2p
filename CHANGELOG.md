@@ -7,6 +7,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Added
 
+- Live evidence from Dec 12, 2026 in [docs/live-runs.md](docs/live-runs.md#12-dic-2026-pruebas-en-vivo): nine runs
+  (store self-test and mandate verification paid, an agent purchase paid as order #1013 via a signed webhook, the
+  $0.01 live cap refusing $159, a zero-install UCP agent reaching "Pagar con CoDi (pey)", our handler's 403 to an
+  outside agent, a second MCP host, OAuth on `/mcp/auth`, and `pay_with_codi` with only `checkout_id`), with
+  redacted screenshots in `docs/evidence/2026-12-12/` and masked log events.
 - OAuth sign-in for the MCP connector (spike S20, [ADR 011](docs/adr/011-oauth-on-a-second-mcp-url.md), US-17):
   `https://app.ar2p.dev/mcp/auth` serves the same tools behind an OAuth 2.1 bearer token whose subject is the
   mandate, so the shopper signs in once on `/oauth/login` (Spanish, the `/m` look) and never pastes the code into a
