@@ -103,7 +103,7 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     and `img-src`); three real $0.01 runs (#1021, #1022, #1013) linking to [live-runs.md](../live-runs.md); the two
     agent modes ("Cualquier agente UCP", the opt-in open tier; "Agente con reglas AR2P", spending rules and in-chat
     payment) with the tagline "Cualquier agente puede pedir. Solo tu banco puede aprobar."; Tus clientes (server-side
-    spending rules, a refused purchase, a real screenshot of the rules page, and "¿Compras con un agente? Crea tus
+    spending rules, a refused purchase, a screenshot of the rules page with test data, and "¿Compras con un agente? Crea tus
     reglas" → `/m/new`); setup in five steps next to a mock of the app's Configuración inicial; and Abierto with the
     MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a Copiar button (selectable text without JS).
     When `pey-mode` is `double` the hero, closing and footer say "Demo: pagos simulados, sin dinero real"; mock panels
