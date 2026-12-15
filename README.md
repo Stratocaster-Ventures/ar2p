@@ -37,7 +37,7 @@ spending mandate, the MCP server at `https://app.ar2p.dev/mcp`, the pey client a
 
 ![Landing page](docs/features/img/landing/landing-desktop.jpg)
 
-| Phone verified by a $0.01 CoDi request | Store added after the user approved it in their bank app |
+| Phone verification step (local run with the pey simulator, no money) | Store added after approval (same simulator run) |
 |---|---|
 | ![Phone verified](docs/features/img/mandate-web/04-verified-desktop.png) | ![Store approved](docs/features/img/mandate-web/10-store-approved-desktop.png) |
 
