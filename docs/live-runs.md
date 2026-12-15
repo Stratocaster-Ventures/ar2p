@@ -178,7 +178,8 @@ pendiente reenviarla con `resend_codi_request` (o cancelar #1015 como #1014).
 
 ### Cómo verificarlo tú
 
-Sin cuenta y sin dinero:
+Desde la noche del 14 dic, en la tienda demo cualquiera puede pagar un centavo desde su propio celular (límites: 3
+cobros cada 10 minutos y 5 al día por celular, 200 al día en la tienda; ADR 015 de AR2P Checkout). Sin dinero:
 
 - `curl https://app.ar2p.dev/m/pey-mode` → `{"pey":"live"}`: la plataforma habla con pey en vivo.
 - `curl https://app.ar2p.dev/.well-known/oauth-authorization-server` → los metadatos OAuth (RFC 8414) de

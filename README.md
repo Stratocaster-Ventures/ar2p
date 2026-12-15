@@ -2,17 +2,38 @@
 
 [![CI](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml)
 
-Let AI assistants buy for you, paid with a CoDi request you approve in your own bank app, inside a spending mandate
-the assistant can't exceed.
+**Cualquier tienda Shopify en México cobra con CoDi, y el pedido se marca pagado solo.**<br>
+*Any Shopify store in Mexico gets paid with CoDi, and the order marks itself paid.*
 
-## See it work
+![El pedido #1021 pasa de "Esperando aprobación" a "Pagado"](docs/img/pagado-1021.gif)<br>
+<sub>Grabación real · pedido #1021 · $0.01 · 14 dic 2026</sub>
 
-- Video: (link added on submission)
-- Pruebas en vivo (proof): real $0.01 CoDi payments by an AI agent on Dec 12, 2026, with redacted screenshots and
-  masked logs, in [docs/live-runs.md](docs/live-runs.md#12-dic-2026-pruebas-en-vivo).
-- Live dev deployment: the landing page at `https://PLATFORM_HOST/`, the mandate pages at
-  `https://PLATFORM_HOST/m/new` and the MCP server at `https://PLATFORM_HOST/mcp` (the stack's `MandateWebUrl` and
-  `McpUrl` outputs; the URL is added on submission).
+[Sitio](https://app.ar2p.dev) · [Video (2:53)](https://ar2p.dev/media/ar2p-demo-v6-720.mp4) · [Registro de pagos reales](docs/live-runs.md)
+
+### Pagos reales ($0.01 MXN, dinero real)
+
+- **#1021** (14 dic 2026): compra normal en la tienda; la página de agradecimiento cambió sola de "Esperando
+  aprobación" a "Pagado" y Shopify marcó el pedido pagado.
+- **#1022** (14 dic 2026): un agente de IA con UCP, sin nada de AR2P instalado, creó y completó el checkout; el
+  comprador aprobó en su banco.
+- **#1013** (12 dic 2026): un agente con reglas de gasto AR2P (servidor MCP) compró en el chat; el comprador aprobó en
+  su banco. Luego el tope de la prueba en vivo rechazó un artículo de $159 sin enviar cobro.
+
+### Pruébalo en 3 pasos
+
+1. Abre la tienda demo https://ar2p-demo-mx.myshopify.com (la contraseña está en las instrucciones de prueba de la
+   entrega) y compra **Prueba CoDi · un centavo** ($0.01 MXN).
+2. En el checkout elige **Pagar con CoDi (pey)** y escribe tu celular a 10 dígitos.
+3. Aprueba la solicitud de $0.01 en la app de tu banco. La página cambia sola a **Pagado** y el pedido queda pagado en
+   Shopify.
+
+Límites de la demo: $0.01 por cobro; 3 cobros cada 10 minutos y 5 al día por celular; 200 al día en la tienda. El
+centavo va a la cuenta de prueba de la tienda y no se devuelve.
+
+The Shopify app is [**ar2p-checkout**](https://github.com/JoseCToscano/ar2p-checkout). **This repo is the open core**
+(Apache-2.0) behind its agent features: let AI assistants buy for you, paid with a CoDi request you approve in your
+own bank app, inside a spending mandate the assistant can't exceed. It holds the protocol (`dev.ar2p.codi_push`), the
+spending mandate, the MCP server at `https://app.ar2p.dev/mcp`, the pey client and the landing page.
 
 ![Landing page](docs/features/img/landing/landing-desktop.jpg)
 
