@@ -167,13 +167,13 @@ def scenarios(env: dict[str, str]) -> dict[str, Any]:
     row(
         "edit widen → $0.01 bank approval → applied; narrow → immediate",
         pending is not None
-        and pending.per_purchase == "$1,000.00"
+        and pending.per_purchase == "$1,000.00 MXN"
         and st == "PAID"
         and after is not None
-        and after.per_purchase == "$1,200.00"
+        and after.per_purchase == "$1,200.00 MXN"
         and "Cambios guardados" in r2.text
         and narrowed is not None
-        and narrowed.per_purchase == "$900.00",
+        and narrowed.per_purchase == "$900.00 MXN",
         f"per_purchase before approval={pending and pending.per_purchase}, after paid={after and after.per_purchase}, "
         f"after narrowing={narrowed and narrowed.per_purchase}",
     )
