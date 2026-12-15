@@ -30,7 +30,8 @@ charge, and the payer's approval in their bank app is what moves money.
 
 ## Two ways to pay
 
-Not every agent supports UCP or MCP, and not every MCP host supports skills or widgets. AR2P works at two levels:
+The checkout itself needs no agent: a shopper pays with CoDi like any payment method. For agents, not every one
+supports UCP or MCP, and not every MCP host supports skills or widgets, so AR2P works two ways:
 
 1. **Zero install.** Shopify serves every store's UCP profile at `/.well-known/ucp`, with an MCP endpoint and an
    `agents.md`. An agent that speaks UCP can find products and build the cart there, then hand the shopper the

@@ -5,6 +5,40 @@ runs need the maintainer's "go live", move real money (default $0.01 MXN) and on
 
 Never record a phone number, key, CLABE or full `transactionId`.
 
+## 13–14 dic 2026: checkout de la tienda y tier 0 pagados
+
+Mismas reglas que el 12 dic: $0.01 MXN, teléfono de prueba (`XX98`), cuenta del titular de la llave. Las
+grabaciones de la tienda, del admin y del celular están en el video de la entrega, con datos personales difuminados.
+
+| # | Fecha y hora (CDMX) | Qué corrió | Qué prueba | Nivel | Resultado |
+|---|---------------------|------------|------------|-------|-----------|
+| 10 | 13 dic, 17:36 | Compra normal en la tienda demo con "Pagar con CoDi (pey)" | Checkout → push CoDi → webhook firmado → pedido pagado, sin agente | Sin instalar (comprador) | **Pagado**, pedido #1018, en 35 s |
+| 11 | 14 dic, 20:32–20:34 | La misma compra, grabada | Además: el bloque de la página de agradecimiento cambia de "Esperando aprobación" a "Pagado" sin recargar | Sin instalar (comprador) | **Pagado**, pedido #1021 |
+| 12 | 14 dic, 20:39–20:41 | Un agente UCP sin nada de AR2P instalado crea y completa el checkout en nuestro handler | El tier 0 abierto cobra solo con el teléfono CoDi del comprador | Tier 0 (abierto) | **Pagado**, pedido #1022 |
+
+### 11. Pedido #1021: el comprador ve "Pagado" en vivo
+
+```
+20:32:40  pedido #1021 creado (pendiente)
+20:32:51  charge.requested   amount=0.01 phone=XX******98
+20:34:04  webhook.queued
+20:34:04  charge.paid
+20:34:05  charge.settled     -> pedido #1021 Pagado en Shopify
+```
+
+### 12. Pedido #1022: cualquier agente UCP paga con CoDi
+
+El agente hace POST a `/ucp/v1/checkout-sessions`, luego `complete` una sola vez, y sondea el GET cada ~3 s hasta
+ver el pedido pagado. Cierra el pendiente de la corrida 6.
+
+```
+20:39:58  POST checkout-sessions -> ucp.checkout_created
+20:40:41  POST complete          -> ucp.order_created, ucp.tier0.push
+20:40:44  charge.requested       amount=0.01 phone=XX******98
+20:41:34  charge.paid
+20:41:35  charge.settled         -> pedido #1022 Pagado en Shopify
+```
+
 ## 12 dic 2026: pruebas en vivo
 
 Primer día con pey en vivo de punta a punta. Todo fue a $0.01 MXN, con la llave del comercio o de la plataforma, a
@@ -100,7 +134,7 @@ El mismo agente hace un POST real a `/ucp/v1/checkout-sessions` del endpoint UCP
 `403 agent_not_allowed` (un GET ahí da 404). Prueba que un agente externo alcanza el handler. En ese momento el tier 0
 estaba cerrado y solo pasaba la plataforma con mandato. El PR #55 (y su par en AR2P Checkout) lo abrió esa misma
 noche, apagado por defecto, con tope por pedido y límites por teléfono, tienda y checkout; en la tienda demo ya está
-encendido. Falta una corrida pagada de tier 0.
+encendido. La corrida pagada de tier 0 llegó el 14 dic: pedido #1022 (corrida 12).
 
 ```
 ~19:12  POST /ucp/v1/checkout-sessions  -> 403 agent_not_allowed
@@ -152,5 +186,5 @@ Sin cuenta y sin dinero:
 - `curl -i https://app.ar2p.dev/mcp` → `405` con un aviso en español: es la dirección del conector, no una página.
   Agrégala a tu asistente como conector MCP remoto para buscar en la tienda demo.
 
-La animación de la notificación CoDi del video es una recreación, no una captura; las capturas reales son las de
-arriba.
+Las escenas animadas del video (instalación, reglas de gasto con pedidos de $649) son recreaciones. Las grabaciones
+de los pedidos #1021 y #1022 y del celular son reales.
