@@ -91,30 +91,26 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     server's instructions. Who answers ARCO requests is deploy config (`-c privacyResponsible=… -c privacyContact=…`),
     required for prod.
   - `GET /`: the landing page, written for Shopify store owners in Mexico first, with its own dark layout (not
-    `base.html`). The hero leads with the shift ("Tu tienda Shopify, lista para agentes de IA."; any UCP-compatible
-    agent can already buy, the shopper pays with CoDi in their bank app without a card, the order marks itself paid)
-    with "Pide tu enlace de instalación" (a `mailto:` to the maintainer, who generates the per-store install link) and
-    "Conecta el servidor MCP" (→ `#abierto`). Under the hero, one checkout and two ways for agents: "Tu checkout" (Pagar con
-    CoDi on the store's Shopify checkout works on its own, and an agent that only builds the cart lands there, spike
-    S19); "Cualquier agente UCP" (the open tier: with nothing installed, the agent asks for the CoDi request; the
-    merchant opts in, with caps and limits); "Agente con reglas AR2P" (spending rules and in-chat payment). Its visual
-    is one story on one clock: a QR assembles on a phone, becomes a CoDi request, is approved, and the Shopify order
-    row flips from Pendiente to Pagado on the same beat. Then: setup in five steps (the last, Hazte visible para agentes) next to a mock of the app's
-    Configuración inicial; orders marked paid with the Tienda ↔ pey webhook log (a repeated webhook is ignored, an
-    unapproved request expires with no charge); AI agents buying through UCP/MCP, with real screenshots of the pay
-    widget; Tus clientes (bank approval, server-side spending rules, a refused purchase, a real screenshot of the
-    rules page, and "¿Compras con un agente? Crea tus reglas" → `/m/new`); and Abierto with the MCP server URL
-    (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a Copiar button (the URL is selectable text without JS).
-    When `pey-mode` is `double` paid examples say "Simulado · sin dinero real" and the hero and closing say "Demo:
-    pagos simulados, sin dinero real"; otherwise paid examples say "Ejemplo". CSS and JS are `static/landing.css` and
-    `static/landing.js` (the CSP allows no inline style or script); fonts (Geist, Geist Mono; OFL) and images
-    (`static/img/*.webp`) are self-hosted. Under reduced motion the hero shows the approved, paid state without
-    animation. Below the hero, a 25 s demo loop (`static/video/ar2p-sizzle-720.mp4`, ~3 MB so the Lambda response
-    stays under its 6 MB cap after base64; served with range requests for Safari; CSP `media-src 'self'`) plays
-    muted only while on screen and never under reduced motion; its caption says the payments are simulated.
-    Source: `docs/video/sizzle/` in the hackathon workspace. The footer draws a mosaic of squares on a canvas; on
-    screen some settle into a decorative QR-like block (finder squares plus seeded modules, no format bits, so it
-    encodes nothing). Screenshots: `docs/features/img/landing/`.
+    `base.html`). Bounty-first: the hero leads with the plain CoDi checkout ("Cualquier tienda Shopify en México cobra
+    con CoDi, y el pedido se marca pagado solo.") next to a real, muted, looping recording of order #1021's Thank-you
+    page flipping from "Esperando aprobación" to "Pagado" (`static/video/hero-1021.{webm,mp4}`, ~60 KB, poster
+    `static/img/hero-1021-wait.jpg`; under reduced motion CSS shows the paid still `hero-1021-paid.jpg` instead),
+    labelled "Grabación real · pedido #1021 · $0.01 · 14 dic 2026". Then the card-fee figure with its sources (Banxico,
+    dic. 2025; pey's API terms) and two CTAs: "Pruébalo: paga un centavo" (the demo store, whose password is only in
+    the submission's test instructions) and "Pide tu enlace de instalación" (a `mailto:` to the maintainer, who
+    generates the per-store install link). Below: the full demo video (2:53) with es/en captions, served from
+    `https://ar2p.dev/media/` (`preload="none"`, `crossorigin="anonymous"`; the CSP allows that origin in `media-src`
+    and `img-src`); three real $0.01 runs (#1021, #1022, #1013) linking to [live-runs.md](../live-runs.md); the two
+    agent modes ("Cualquier agente UCP", the opt-in open tier; "Agente con reglas AR2P", spending rules and in-chat
+    payment) with the tagline "Cualquier agente puede pedir. Solo tu banco puede aprobar."; Tus clientes (server-side
+    spending rules, a refused purchase, a real screenshot of the rules page, and "¿Compras con un agente? Crea tus
+    reglas" → `/m/new`); setup in five steps next to a mock of the app's Configuración inicial; and Abierto with the
+    MCP server URL (`MCP_URL`, else `https://{PLATFORM_HOST}/mcp`) and a Copiar button (selectable text without JS).
+    When `pey-mode` is `double` the hero, closing and footer say "Demo: pagos simulados, sin dinero real"; mock panels
+    say "Ejemplo". CSS and JS are `static/landing.css` and `static/landing.js` (the CSP allows no inline style or
+    script); fonts (Geist, Geist Mono; OFL) and images are self-hosted. The footer draws a mosaic of squares on a
+    canvas; on screen some settle into a decorative QR-like block (finder squares plus seeded modules, no format
+    bits, so it encodes nothing). Screenshots: `docs/features/img/landing/`.
   - `GET /m/pey-mode` → `{"pey": "off" | "double" | "live"}`: which Pey the stage talks to, nothing else.
     `scripts/dev_agent_run.py` checks it before creating a mandate, so it never pushes on a live stage.
   - Edit on `/m/{id}/edit` with the code: §5. Revoke with the code → `REVOKED` (final). `expires_at` passed → treated

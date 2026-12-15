@@ -31,8 +31,8 @@ CSP = "; ".join(
         "script-src 'self'",
         "style-src 'self'",
         "font-src 'self'",
-        "img-src 'self' data:",
-        "media-src 'self'",  # the landing's self-hosted demo loop
+        "img-src 'self' data: https://ar2p.dev",  # + the demo video's poster
+        "media-src 'self' https://ar2p.dev",  # hero clip (self); full demo video + captions (ar2p.dev)
         "connect-src 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",
