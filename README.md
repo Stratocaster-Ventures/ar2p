@@ -62,7 +62,8 @@ confirm it in your bank app. It can never widen its own limits.
 - **MCP server**: tools any MCP client can use to find products, check out and pay.
 - **`ar2p` Python library**: Pey client with real-money guards, Standard Webhooks verification, mandate engine.
 
-Which open standard each part implements (UCP, MCP and its skills extension, the AP2-style mandate, CoDi over SPEI,
+New to UCP and MCP? Why AR2P builds on them, in plain words:
+[docs/understanding-ucp-and-mcp.md](docs/understanding-ucp-and-mcp.md). Which open standard each part implements (UCP, MCP and its skills extension, the AP2-style mandate, CoDi over SPEI,
 Standard Webhooks): [docs/standards.md](docs/standards.md). Terms are defined once in
 [docs/glossary.md](docs/glossary.md).
 
