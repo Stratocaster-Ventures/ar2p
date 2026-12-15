@@ -1,7 +1,7 @@
 # Standards AR2P builds on
 
 A one-page map for newcomers: each open standard AR2P uses, what it is, and which part of AR2P implements it. Terms
-are in the [glossary](glossary.md).
+are in the [glossary](glossary.md). Why we chose UCP and MCP, in plain words: [understanding-ucp-and-mcp.md](understanding-ucp-and-mcp.md).
 
 | Standard | What it is | Where AR2P uses it |
 |----------|------------|--------------------|

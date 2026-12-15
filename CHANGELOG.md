@@ -5,6 +5,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Added
+
+- [docs/understanding-ucp-and-mcp.md](docs/understanding-ucp-and-mcp.md): what UCP and MCP are and why AR2P builds on
+  them, with the real runs #1022 (UCP only) and #1013 (MCP), linked from the READMEs and standards.md.
+
 ### Changed
 
 - Landing: the agent example shows the real $0.01 payment card of order #1013 (approved in the bank app, Dec 12,
