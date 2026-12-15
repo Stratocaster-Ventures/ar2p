@@ -1,4 +1,4 @@
-"""The landing page at `/` (merchant-first): the install CTA, the MCP URL from config, the demo labels only against a Pey double, and markup the
+"""The landing page at `/` (merchant-first, bounty-first): the install CTA, the MCP URL from config, the demo labels only against a Pey double, and markup the
 strict CSP can render (no inline style or script)."""
 
 import re
@@ -33,17 +33,15 @@ def test_mcp_url_env_overrides_the_derived_one(world: World, monkeypatch: pytest
 
 
 def test_demo_labels_only_when_pey_is_a_double(world: World) -> None:
-    note, paid = "Demo: pagos simulados, sin dinero real", "Simulado · sin dinero real"
+    note = "Demo: pagos simulados, sin dinero real"
     assert world.client.get("/m/pey-mode").json() == {"pey": "double"}
-    text = world.client.get("/").text
-    assert note in text and f"Pagado · {paid}" in text
+    assert note in world.client.get("/").text
     off = TestClient(
         build_app(memory("https://platform.example.com", NoPey())), base_url="https://testserver"
     )
     assert off.get("/m/pey-mode").json() == {"pey": "off"}
     text = off.get("/").text
-    # off a double, a paid order on the page is labelled as an example, never as a real payment
-    assert note not in text and paid not in text and "Pagado · Ejemplo" in text
+    assert note not in text
     assert "AR2P no es un producto oficial de Pey ni de CoDi" in text and 'href="/m/privacidad"' in text
 
 
@@ -52,8 +50,10 @@ def test_landing_has_nothing_the_csp_would_block(world: World) -> None:
     assert "<style" not in text and " style=" not in text
     assert all("src=" in tag for tag in re.findall(r"<script[^>]*>", text))
     assert not re.search(r"\son[a-z]+=", text)  # no inline event handlers
-    # no CDN or remote fonts: every asset (src, <link href>) is self-hosted; outbound <a href> links are fine
-    assert not re.search(r"src=\"(https?:)?//", text)
+    # no CDN or remote fonts: assets are self-hosted, except the full demo video on our own ar2p.dev (in the CSP);
+    # outbound <a href> links are fine
+    remote = re.findall(r"(?:src|poster)=\"((?:https?:)?//[^\"]+)\"", text)
+    assert remote and all(u.startswith("https://ar2p.dev/media/") for u in remote), remote
     assert not re.search(r"<link[^>]*href=\"(https?:)?//", text)
 
 
@@ -75,18 +75,41 @@ def test_landing_assets_are_served(world: World) -> None:
         assert world.client.get(a).status_code == 200, a
 
 
-def test_demo_loop_is_self_hosted_small_and_labelled_simulated(world: World) -> None:
+def test_hero_clip_is_the_real_1021_recording_and_respects_reduced_motion(world: World) -> None:
     r = world.client.get("/")
-    assert "media-src 'self'" in r.headers["content-security-policy"]
+    csp = r.headers["content-security-policy"]
+    assert "media-src 'self' https://ar2p.dev" in csp and "img-src 'self' data: https://ar2p.dev" in csp
     text = r.text
-    assert 'src="/static/video/ar2p-sizzle-720.mp4"' in text and "Pagos simulados en este video" in text
-    assert "autoplay" not in text  # landing.js plays it on screen, never under reduced motion
-    video = world.client.get("/static/video/ar2p-sizzle-720.mp4", headers={"Range": "bytes=0-99"})
-    assert video.status_code == 206 and video.headers["content-type"] == "video/mp4"  # Safari needs ranges
-    whole = world.client.get("/static/video/ar2p-sizzle-720.mp4")
-    # API Gateway base64-encodes binary Lambda responses (+33%) and Lambda caps a response at 6 MB
-    assert len(whole.content) < 4_000_000
-    assert world.client.get("/static/img/sizzle-poster.webp").status_code == 200
+    assert "Grabación real · pedido #1021 · $0.01 · 14 dic 2026" in text
+    hero = text[text.index('<section class="hero"') : text.index('id="demo"')]
+    assert re.search(r"<video autoplay muted loop playsinline preload=\"metadata\"", hero)
+    assert 'type="video/webm"' in hero and 'type="video/mp4"' in hero
+    assert 'class="still" src="/static/img/hero-1021-paid.jpg"' in hero  # CSS shows it under reduced motion
+    for path, kind in (
+        ("/static/video/hero-1021.webm", "video/webm"),
+        ("/static/video/hero-1021.mp4", "video/mp4"),
+    ):
+        part = world.client.get(path, headers={"Range": "bytes=0-99"})
+        assert part.status_code == 206 and part.headers["content-type"] == kind, path  # Safari needs ranges
+        assert len(world.client.get(path).content) < 200_000, path  # the hero stays light
+
+
+def test_full_demo_video_loads_on_demand_with_captions(world: World) -> None:
+    text = world.client.get("/").text
+    demo = text[text.index('id="demo"') : text.index('id="reales"')]
+    assert 'preload="none"' in demo and 'crossorigin="anonymous"' in demo and "autoplay" not in demo
+    assert 'src="https://ar2p.dev/media/ar2p-demo-v6-720.mp4"' in demo
+    assert 'srclang="es" label="Español" src="https://ar2p.dev/media/ar2p-demo-v6.es.vtt" default' in demo
+    assert 'srclang="en" label="English" src="https://ar2p.dev/media/ar2p-demo-v6.en.vtt"' in demo
+
+
+def test_real_runs_link_the_public_log(world: World) -> None:
+    text = world.client.get("/").text
+    runs = text[text.index('id="reales"') : text.index('id="agentes"')]
+    for order in ("#1021", "#1022", "#1013"):
+        assert order in runs
+    assert runs.count('href="https://github.com/JoseCToscano/ar2p/blob/main/docs/live-runs.md"') == 3
+    assert "$159" in runs and "sin enviar cobro" in runs
 
 
 def test_m_pages_carry_the_qr_field_without_inline_code(world: World) -> None:
@@ -98,16 +121,32 @@ def test_m_pages_carry_the_qr_field_without_inline_code(world: World) -> None:
     assert world.client.get("/static/qrfield.js").status_code == 200
 
 
-def test_hero_says_any_ucp_agent_and_leads_with_the_checkout(world: World) -> None:
+def test_hero_leads_with_the_plain_codi_checkout_then_agents(world: World) -> None:
     text = world.client.get("/").text
-    assert "<title>Tu tienda Shopify, lista para agentes de IA · AR2P Checkout</title>" in text
-    assert "Cualquier agente de IA compatible con UCP ya puede comprarte" in text
-    checkout = "Funciona solo, sin agentes."
-    any_agent = "Sin instalar nada, el agente pide el cobro CoDi a tu tienda."
-    rules = "Con AR2P en su asistente: reglas de gasto y pago dentro del chat."
-    # the standalone checkout comes first; in-chat payment is claimed only for the AR2P rules mode
-    assert text.index(checkout) < text.index(any_agent) < text.index(rules)
-    assert "Nivel" not in text
-    assert "Los agentes ya compran. Que le compren a tu tienda." in text
-    assert text.count('href="#abierto">Conecta el servidor MCP') == 2  # hero + close secondary CTA
+    assert "<title>Cobra con CoDi en tu tienda Shopify · AR2P Checkout</title>" in text
+    assert (
+        "Cualquier tienda Shopify en México cobra con CoDi,<span>y el pedido se marca pagado solo.</span>"
+        in text
+    )
+    assert (
+        "lista para agentes de IA" not in text and "$649.00</div>" not in text
+    )  # the old hero and its fake phone
+    # the card-fee figure keeps its sources next to it, and never claims the rail is free
+    assert "1.69&nbsp;%</b> (débito) y <b>2.15&nbsp;%</b> (crédito)" in text and "banxico.org.mx" in text
+    assert 'href="https://pey.mx/legal/terminos-api"' in text
+    assert "gratis" not in text.lower() and "sin costo" not in text.lower()
+    store = 'href="https://ar2p-demo-mx.myshopify.com">Pruébalo: paga un centavo'
+    assert text.count(store) == 2  # hero + close
+    assert "La tienda demo pide contraseña" in text
+    # order on the page: hero clip, full demo, real runs, then the agent modes
+    ids = ['id="hero-title"', 'id="demo"', 'id="reales"', 'id="agentes"']
+    assert [text.index(i) for i in ids] == sorted(text.index(i) for i in ids)
+    any_agent = "Sin instalar nada, el agente crea el checkout y pide el cobro CoDi a tu tienda."
+    rules = "Con el servidor MCP de AR2P: reglas de gasto y pago dentro del chat."
+    assert text.index(any_agent) < text.index(rules)
+    assert "Cualquier agente puede pedir. Solo tu banco puede aprobar." in text
+    assert "Nivel" not in text and "dos niveles" not in text
+    # every in-page link points at a section that exists
+    for anchor in set(re.findall(r'href="#([a-z]+)"', text)):
+        assert f'id="{anchor}"' in text, anchor
     assert "—" not in text  # house style: no em dashes in copy

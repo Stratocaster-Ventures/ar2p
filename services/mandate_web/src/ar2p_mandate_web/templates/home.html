@@ -1,17 +1,20 @@
 {#- The landing has its own nav and footer, so it doesn't extend base.html. Strict CSP: no inline style or script;
     CSS in /static/landing.css, behavior in /static/landing.js. `demo` is true when Pey is a double (simulator).
-    Audience: Shopify store owners first; shoppers get one section (Tus clientes). -#}
-{%- set sim = "Simulado · sin dinero real" if demo else "Ejemplo" -%}
+    Bounty-first: the plain CoDi checkout leads (a real recording of order #1021), proof from real $0.01 runs, then
+    agents. The full demo video and its captions are served from ar2p.dev (CSP media-src/img-src allow that origin). -#}
 {%- set install = "mailto:jose@stratocaster.ventures?subject=Enlace%20de%20instalaci%C3%B3n%20AR2P%20Checkout" -%}
+{%- set store = "https://ar2p-demo-mx.myshopify.com" -%}
 {%- set gh = "https://github.com/JoseCToscano" -%}
+{%- set runs = gh ~ "/ar2p/blob/main/docs/live-runs.md" -%}
+{%- set media = "https://ar2p.dev/media/ar2p-demo-v6" -%}
 <!doctype html>
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Tu tienda Shopify, lista para agentes de IA · AR2P Checkout</title>
-  <meta name="description" content="AR2P Checkout, app para Shopify. Cualquier agente de IA compatible con UCP ya puede comprarte: tu cliente paga con CoDi y aprueba en la app de su banco, sin tarjeta. El pedido se marca pagado solo.">
+  <title>Cobra con CoDi en tu tienda Shopify · AR2P Checkout</title>
+  <meta name="description" content="AR2P Checkout, app para Shopify. Tu cliente aprueba el cobro CoDi en la app de su banco y el webhook firmado de pey marca el pedido pagado en Shopify. Sin tarjeta. Los agentes de IA también pueden comprarte.">
   <link rel="preload" href="/static/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/landing.css">
   <script src="/static/landing.js" defer></script>
@@ -22,10 +25,10 @@
   <div class="wrap nav-in">
     <a class="mark" href="/" aria-label="AR2P, inicio">AR2P</a>
     <nav class="links" aria-label="Secciones">
-      <a href="#como">Cómo funciona</a>
-      <a href="#pedidos">Pedidos</a>
+      <a href="#demo">Demo</a>
+      <a href="#reales">Pagos reales</a>
       <a href="#agentes">Agentes de IA</a>
-      <a href="#clientes">Tus clientes</a>
+      <a href="#como">Cómo funciona</a>
       <a href="#abierto">Abierto</a>
     </nav>
     <a class="btn btn-light sm" href="{{ install }}">Pide tu enlace</a>
@@ -34,148 +37,95 @@
 
 <main id="main">
 <section class="hero" aria-labelledby="hero-title">
-  <canvas class="field" aria-hidden="true"></canvas>
   <div class="wrap hero-grid">
-    <div class="hero-copy">
+    <div class="hero-head">
       <p class="pill">App para Shopify<span class="pill-tag">CoDi</span></p>
-      <h1 id="hero-title">Tu tienda Shopify,<span>lista para agentes de IA.</span></h1>
-      <p class="lead">Cualquier agente de IA compatible con UCP ya puede comprarte: tu cliente paga con CoDi y aprueba en la app de su banco, sin tarjeta. El pedido se marca pagado solo.</p>
-      <div class="ctas">
-        <a class="btn btn-light" href="{{ install }}">Pide tu enlace de instalación</a>
-        <a class="btn btn-ghost" href="#abierto">Conecta el servidor MCP</a>
-      </div>
-      {% if demo %}<p class="note">Demo: pagos simulados, sin dinero real</p>{% endif %}
+      <h1 id="hero-title">Cualquier tienda Shopify en México cobra con CoDi,<span>y el pedido se marca pagado solo.</span></h1>
     </div>
 
-    <div class="visual" aria-hidden="true">
-      <div class="phone done" id="phone">
-        <div class="ph-bar"></div>
-        <div class="ph-app">APP BANCARIA</div>
-        <div class="ph-idle"><span class="ph-dot"></span>Sin cobros</div>
-        <div class="ph-req">
-          <div class="ph-t">COBRO CODI</div>
-          <div class="ph-who">Tienda demo te solicita</div>
-          <div class="ph-amt">$649.00</div>
-          <div class="ph-meta">Pedido #1042</div>
-          <div class="ph-btns"><span class="ph-no">Rechazar</span><span class="ph-yes"><span class="ph-fill"></span><span class="ph-lab">Aprobar</span></span></div>
-          <span class="ph-tap"></span>
-        </div>
-        <div class="ph-done">
-          <span class="ph-ring"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
-          <b>Aprobado</b>
-          <span>$649.00 MXN</span>
-        </div>
+    <figure class="clip">
+      <video autoplay muted loop playsinline preload="metadata" poster="/static/img/hero-1021-wait.jpg" width="1012" height="396" aria-describedby="clip-cap">
+        <source src="/static/video/hero-1021.webm" type="video/webm">
+        <source src="/static/video/hero-1021.mp4" type="video/mp4">
+      </video>
+      <img class="still" src="/static/img/hero-1021-paid.jpg" width="1012" height="396" loading="lazy" alt="Página de agradecimiento del pedido #1021 en la tienda demo: el bloque de CoDi dice Pagado, $0.01 MXN.">
+      <figcaption id="clip-cap"><span class="chip live">Grabación real · pedido #1021 · $0.01 · 14 dic 2026</span><span class="sr">La página de agradecimiento de Shopify pasa de “Esperando aprobación” a “Pagado” sin recargar, cuando el comprador aprueba el cobro CoDi en su banco.</span></figcaption>
+    </figure>
+
+    <div class="hero-body">
+      <p class="lead">Tu cliente aprueba el cobro en la app de su banco; el webhook firmado de pey marca el pedido pagado en Shopify. Sin tarjeta.</p>
+      <div class="ctas">
+        <a class="btn btn-light" href="{{ store }}">Pruébalo: paga un centavo</a>
+        <a class="btn btn-ghost" href="{{ install }}">Pide tu enlace de instalación</a>
       </div>
-      <div class="order" id="order">
-        <div class="o-top"><span>Shopify · Pedidos</span><span>Ejemplo</span></div>
-        <div class="o-row">
-          <span class="mono">#1042</span><span class="o-name">Trío de salsas</span><span class="mono">$649.00</span>
-          <span class="chip ok" id="orderSt" data-paid="Pagado · {{ sim }}">Pagado · {{ sim }}</span>
-        </div>
-      </div>
+      <p class="note">La tienda demo pide contraseña; está en las instrucciones de prueba de la entrega.</p>
+      <p class="stat">Aceptar tarjeta le cuesta al comercio entre <b>1.69&nbsp;%</b> (débito) y <b>2.15&nbsp;%</b> (crédito) de cada venta (Banxico, dic. 2025). pey no cobra comisión por transacción.</p>
+      <p class="src">Fuentes: <a href="https://www.banxico.org.mx/publicaciones-y-prensa/informe-anual-sobre-las-infraestructuras-de-los-me/%7BDF8FE964-F97C-1B2D-777B-B026EF74C9CF%7D.pdf">Banxico, informe anual de infraestructuras ↗</a> · <a href="https://pey.mx/legal/terminos-api">Términos de la API de pey ↗</a></p>
+      {% if demo %}<p class="note">Demo: pagos simulados, sin dinero real</p>{% endif %}
     </div>
-    <p class="sr">Ejemplo: tu cliente recibe un cobro CoDi de $649.00 en la app de su banco, lo aprueba, y el pedido #1042 pasa a Pagado en Shopify.</p>
   </div>
 </section>
 
-<section class="levels" aria-labelledby="levels-title">
+<section class="sec" id="demo" aria-labelledby="demo-title">
   <div class="wrap">
-    <h2 id="levels-title" class="sr">Un checkout, dos formas de pagar con agentes de IA</h2>
-    <ol class="lv">
+    <h2 class="head" id="demo-title">El recorrido completo, en 2:53</h2>
+    <figure class="reel">
+      <video controls preload="none" playsinline crossorigin="anonymous" poster="{{ media }}-poster.jpg" width="1280" height="720" aria-describedby="reel-cap">
+        <source src="{{ media }}-720.mp4" type="video/mp4">
+        <track kind="captions" srclang="es" label="Español" src="{{ media }}.es.vtt" default>
+        <track kind="captions" srclang="en" label="English" src="{{ media }}.en.vtt">
+      </video>
+      <figcaption id="reel-cap" class="cap">La tienda, el banco del cliente y los agentes, de punta a punta. Subtítulos en español e inglés.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" id="reales" aria-labelledby="reales-title">
+  <div class="wrap">
+    <h2 class="head" id="reales-title">Tres pagos reales de $0.01, con pey en vivo</h2>
+    <ol class="runs">
       <li>
-        <span class="lv-k">Tu checkout</span>
-        <p class="lv-t">“Pagar con CoDi (pey)” en tu checkout de Shopify. Funciona solo, sin agentes.</p>
-        <p class="lv-d">Tu cliente aprueba en la app de su banco y el pedido se marca pagado. Un agente que solo arma el carrito también termina aquí.</p>
+        <p class="run-k"><span class="mono">#1021</span><span>14 dic 2026</span></p>
+        <p class="run-t">Compra normal en la tienda</p>
+        <p class="run-d">El comprador pagó con CoDi en el checkout. La página de agradecimiento cambió a “Pagado” sola y Shopify marcó el pedido pagado.</p>
+        <p class="run-s"><span class="chip ok">Pagado · $0.01</span></p>
+        <a class="more" href="{{ runs }}">Ver en el registro ↗</a>
       </li>
       <li>
-        <span class="lv-k">Cualquier agente UCP</span>
-        <p class="lv-t">Sin instalar nada, el agente pide el cobro CoDi a tu tienda.</p>
-        <p class="lv-d">Tú lo activas. Tope por pedido y límites por teléfono. Cualquier agente puede pedir; solo el banco de tu cliente puede aprobar.</p>
+        <p class="run-k"><span class="mono">#1022</span><span>14 dic 2026</span></p>
+        <p class="run-t">Un agente UCP, sin nada de AR2P</p>
+        <p class="run-d">Un agente de IA con UCP, sin nada de AR2P instalado, creó el checkout. El comprador aprobó el cobro en su banco.</p>
+        <p class="run-s"><span class="chip ok">Pagado · $0.01</span></p>
+        <a class="more" href="{{ runs }}">Ver en el registro ↗</a>
       </li>
       <li>
-        <span class="lv-k">Agente con reglas AR2P</span>
-        <p class="lv-t">Con AR2P en su asistente: reglas de gasto y pago dentro del chat.</p>
-        <p class="lv-d">Tu cliente conecta el servidor MCP de AR2P: sus topes y tiendas permitidas se revisan en el servidor y el cobro CoDi sale desde el chat.</p>
+        <p class="run-k"><span class="mono">#1013</span><span>12 dic 2026</span></p>
+        <p class="run-t">Un agente con reglas de gasto AR2P</p>
+        <p class="run-d">El agente pidió el cobro desde el chat y el comprador aprobó en su banco. Luego intentó un artículo de $159: el tope de la prueba en vivo lo rechazó sin enviar cobro.</p>
+        <p class="run-s"><span class="chip ok">Pagado · $0.01</span><span class="chip no">$159 rechazado · sin cobro</span></p>
+        <a class="more" href="{{ runs }}">Ver en el registro ↗</a>
       </li>
     </ol>
   </div>
 </section>
 
-<section class="sec" id="video" aria-labelledby="video-title">
-  <div class="wrap">
-    <h2 id="video-title" class="sr">AR2P en 25 segundos</h2>
-    <figure class="reel">
-      <video id="reel" muted loop playsinline preload="metadata" controls poster="/static/img/sizzle-poster.webp" width="1280" height="720" aria-describedby="reel-cap">
-        <source src="/static/video/ar2p-sizzle-720.mp4" type="video/mp4">
-      </video>
-      <figcaption id="reel-cap" class="cap">Un agente compra en una tienda Shopify y el cliente aprueba el cobro CoDi en su banco. Pagos simulados en este video.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="sec" id="como" aria-labelledby="como-title">
-  <div class="wrap two">
-    <div>
-      <h2 id="como-title">Lista en cinco pasos</h2>
-      <ol class="steps">
-        <li><b>Instala la app</b><span>Con tu enlace de instalación.</span></li>
-        <li><b>Conecta tu llave de pey</b><span>El dinero llega a tu cuenta.</span></li>
-        <li><b>Activa “Pagar con CoDi (pey)”</b><span>Pago manual; tu checkout debe pedir el celular.</span></li>
-        <li><b>Haz la prueba de $0.01</b><span>A tu propio celular.</span></li>
-        <li><b>Hazte visible para agentes</b><span>Una sección en tu <code>agents.md</code> anuncia CoDi.</span></li>
-      </ol>
-      <p class="req">Requisitos: tienda Shopify que venda en MXN y cuenta de pey con CoDi.</p>
-    </div>
-    <figure class="win setup">
-      <div class="win-bar"><span>AR2P Checkout · Configuración inicial</span><span>Ejemplo</span></div>
-      <ol class="cfg">
-        <li><b>1 · Conecta tu llave</b><span class="ok">Guardada</span></li>
-        <li><b>2 · Webhook</b><span class="ok">Secreto guardado</span></li>
-        <li><b>3 · Prueba de $0.01</b><span class="ok">Prueba completada</span></li>
-        <li><b>4 · Hazte visible para agentes</b><span class="ok">Publicado en /agents.md</span></li>
-      </ol>
-    </figure>
-  </div>
-</section>
-
-<section class="sec" id="pedidos" aria-labelledby="pedidos-title">
-  <div class="wrap">
-    <h2 class="head" id="pedidos-title">Cuando tu cliente aprueba, el pedido se marca pagado solo</h2>
-    <figure class="win wide" id="console">
-      <div class="win-bar"><span>Pedidos · Tienda demo</span><span>Ejemplo</span></div>
-      <div class="wide-grid">
-        <div class="tbl">
-          <table>
-            <caption class="sr">Pedidos de ejemplo pagados con CoDi</caption>
-            <thead><tr><th scope="col">Pedido</th><th scope="col">Canal</th><th scope="col">Total</th><th scope="col">Estado</th></tr></thead>
-            <tbody>
-              <tr><td>#1042</td><td>Checkout</td><td>$649.00</td><td><span class="chip ok">Pagado · {{ sim }}</span></td></tr>
-              <tr><td>#1041</td><td>Agente de IA</td><td>$312.00</td><td><span class="chip ok">Pagado · {{ sim }}</span></td></tr>
-              <tr><td>#1040</td><td>Checkout</td><td>$480.00</td><td><span class="chip">Vencida · sin cobro</span></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="hooks">
-          <div class="hooks-h">Tienda ↔ pey</div>
-          <ul class="deliv">
-            <li><b>POST</b><span>cobro CoDi · $649.00</span></li>
-            <li><b class="dim">···</b><span>esperando al cliente</span></li>
-            <li><b>200</b><span>webhook: pago recibido</span></li>
-            <li><b class="dim">200</b><span>webhook repetido · ignorado</span></li>
-            <li><b>✓</b><span>#1042 pagado</span></li>
-          </ul>
-        </div>
-      </div>
-      <figcaption class="cap">Un webhook repetido no marca el pedido dos veces. Si no aprueban, la solicitud vence y no se cobra nada.</figcaption>
-    </figure>
-  </div>
-</section>
-
 <section class="sec" id="agentes" aria-labelledby="agentes-title">
-  <div class="wrap two wide-left">
-    <div>
-      <h2 id="agentes-title">Agentes de IA también pueden comprarte</h2>
-      <p class="b-lead">Con AR2P en su asistente, el agente pide el cobro CoDi desde el chat, dentro de las reglas de gasto de tu cliente. Tu cliente aprueba el mismo cobro en su banco.</p>
+  <div class="wrap">
+    <h2 class="head" id="agentes-title">Los agentes de IA también pueden comprarte</h2>
+    <p class="tag">Cualquier agente puede pedir. Solo tu banco puede aprobar.</p>
+    <ol class="lv">
+      <li>
+        <span class="lv-k">Cualquier agente UCP</span>
+        <p class="lv-t">Sin instalar nada, el agente crea el checkout y pide el cobro CoDi a tu tienda.</p>
+        <p class="lv-d">Tú lo activas, con tope por pedido y límites por teléfono. El comprador aprueba en su banco.</p>
+      </li>
+      <li>
+        <span class="lv-k">Agente con reglas AR2P</span>
+        <p class="lv-t">Con el servidor MCP de AR2P: reglas de gasto y pago dentro del chat.</p>
+        <p class="lv-d">Los topes, las tiendas permitidas y el celular vinculado se revisan en el servidor antes de cobrar.</p>
+      </li>
+    </ol>
+    <div class="two wide-left agent-row">
       <figure class="win term-win" id="agent">
         <div class="win-bar"><span>Agente de un cliente</span><span>Ejemplo</span></div>
         <ol class="calls">
@@ -185,14 +135,14 @@
           <li><code>get_checkout_status</code><em class="ok">pagado</em></li>
         </ol>
       </figure>
+      <figure class="shots">
+        <div class="pair">
+          <img src="/static/img/agent-pay-wait.webp" width="780" height="832" loading="lazy" alt="Tarjeta de pago en el chat del agente: esperando la aprobación de un cobro CoDi de $1,249.00 MXN en la Tienda Demo.">
+          <img src="/static/img/agent-pay-paid.webp" width="780" height="750" loading="lazy" alt="La misma tarjeta después de aprobar: pagado, $1,249.00 MXN, pedido #1042.">
+        </div>
+        <figcaption>Captura real del chat · otro pedido de ejemplo</figcaption>
+      </figure>
     </div>
-    <figure class="shots">
-      <div class="pair">
-        <img src="/static/img/agent-pay-wait.webp" width="780" height="832" loading="lazy" alt="Tarjeta de pago en el chat del agente: esperando la aprobación de un cobro CoDi de $1,249.00 MXN en la Tienda Demo.">
-        <img src="/static/img/agent-pay-paid.webp" width="780" height="750" loading="lazy" alt="La misma tarjeta después de aprobar: pagado, $1,249.00 MXN, pedido #1042.">
-      </div>
-      <figcaption>Captura real del chat · otro pedido de ejemplo</figcaption>
-    </figure>
   </div>
 </section>
 
@@ -215,12 +165,37 @@
   </div>
 </section>
 
+<section class="sec" id="como" aria-labelledby="como-title">
+  <div class="wrap two">
+    <div>
+      <h2 id="como-title">Lista en cinco pasos</h2>
+      <ol class="steps">
+        <li><b>Instala la app</b><span>Con tu enlace de instalación.</span></li>
+        <li><b>Conecta tu llave de pey</b><span>El dinero llega a tu cuenta.</span></li>
+        <li><b>Activa “Pagar con CoDi (pey)”</b><span>Pago manual; tu checkout debe pedir el celular.</span></li>
+        <li><b>Haz la prueba de $0.01</b><span>A tu propio celular.</span></li>
+        <li><b>Hazte visible para agentes</b><span>Una sección en tu <code>agents.md</code> anuncia CoDi.</span></li>
+      </ol>
+      <p class="req">Requisitos: tienda Shopify que venda en MXN y cuenta de pey con CoDi. Un webhook repetido no marca el pedido dos veces; si tu cliente no aprueba, la solicitud vence y no se cobra nada.</p>
+    </div>
+    <figure class="win setup">
+      <div class="win-bar"><span>AR2P Checkout · Configuración inicial</span><span>Ejemplo</span></div>
+      <ol class="cfg">
+        <li><b>1 · Conecta tu llave</b><span class="ok">Guardada</span></li>
+        <li><b>2 · Webhook</b><span class="ok">Secreto guardado</span></li>
+        <li><b>3 · Prueba de $0.01</b><span class="ok">Prueba completada</span></li>
+        <li><b>4 · Hazte visible para agentes</b><span class="ok">Publicado en /agents.md</span></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+
 <section class="sec" id="abierto" aria-labelledby="abierto-title">
   <div class="wrap open">
     <div>
       <h2 id="abierto-title">Código abierto, Apache-2.0</h2>
       <p class="b-lead">El pago es un handler UCP, <code>dev.ar2p.codi_push</code>. Los agentes se conectan por MCP.</p>
-      <p class="docs"><a href="{{ gh }}/ar2p-checkout/blob/main/docs/features/merchant-onboarding.md">Instalación ↗</a><a href="{{ gh }}/ar2p/blob/main/docs/features/protocol.md">Protocolo ↗</a><a href="{{ gh }}/ar2p/blob/main/docs/features/mcp-server.md">Servidor MCP ↗</a></p>
+      <p class="docs"><a href="{{ gh }}/ar2p-checkout/blob/main/docs/features/merchant-onboarding.md">Instalación ↗</a><a href="{{ gh }}/ar2p/blob/main/docs/features/protocol.md">Protocolo ↗</a><a href="{{ gh }}/ar2p/blob/main/docs/features/mcp-server.md">Servidor MCP ↗</a><a href="{{ runs }}">Registro de pagos reales ↗</a></p>
     </div>
     <div class="mcp">
       <span class="lbl" id="mcp-label">Servidor MCP</span>
@@ -234,10 +209,10 @@
 
 <section class="close" aria-labelledby="close-title">
   <div class="wrap">
-    <h2 id="close-title">Los agentes ya compran. Que le compren a tu tienda.</h2>
+    <h2 id="close-title">Cobra con CoDi hoy. Tu cliente aprueba en su banco, Shopify lo marca pagado.</h2>
     <div class="ctas center">
-      <a class="btn btn-light" href="{{ install }}">Pide tu enlace de instalación</a>
-      <a class="btn btn-ghost" href="#abierto">Conecta el servidor MCP</a>
+      <a class="btn btn-light" href="{{ store }}">Pruébalo: paga un centavo</a>
+      <a class="btn btn-ghost" href="{{ install }}">Pide tu enlace de instalación</a>
     </div>
     {% if demo %}<p class="note">Demo: pagos simulados, sin dinero real</p>{% endif %}
   </div>
@@ -253,7 +228,7 @@
       <a class="btn btn-light sm" href="{{ install }}">Pide tu enlace de instalación</a>
     </div>
     <nav class="foot-cols" aria-label="Pie de página">
-      <div><h3>Tiendas</h3><a href="#como">Cómo funciona</a><a href="#pedidos">Pedidos pagados solos</a><a href="#agentes">Agentes de IA</a><a href="{{ gh }}/ar2p-checkout#readme">Cómo se instala</a></div>
+      <div><h3>Tiendas</h3><a href="#demo">Demo</a><a href="#reales">Pagos reales</a><a href="#como">Cómo funciona</a><a href="{{ gh }}/ar2p-checkout#readme">Cómo se instala</a></div>
       <div><h3>Desarrolladores</h3><a href="{{ gh }}/ar2p/blob/main/docs/features/protocol.md">Protocolo</a><a href="{{ gh }}/ar2p/blob/main/docs/features/mcp-server.md">Servidor MCP</a><a href="#abierto">Apache-2.0</a></div>
       <div><h3>Compradores</h3><a href="#clientes">Tus reglas de gasto</a><a href="/m/new">Crea tus reglas</a><a href="/m/privacidad">Aviso de privacidad</a></div>
     </nav>

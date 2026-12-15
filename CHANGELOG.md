@@ -7,6 +7,11 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing is bounty-first: the hero leads with the plain CoDi checkout and a real looping recording of order #1021
+  flipping to "Pagado" (replacing the animated $649 phone and "lista para agentes de IA"), the sourced card-fee figure,
+  a "Pruébalo: paga un centavo" CTA to the demo store, the full 2:53 demo video with es/en captions from ar2p.dev
+  (replacing the 25 s simulated loop; CSP `media-src`/`img-src` allow `https://ar2p.dev`), three real $0.01 runs
+  linking to [docs/live-runs.md](docs/live-runs.md), then the two agent modes. The mock orders table is gone.
 - Landing: the levels strip leads with the standalone CoDi checkout, then the two agent modes (any UCP agent; agent
   with AR2P rules), replacing "Nivel 1 / Nivel 2".
 - OAuth protected-resource metadata names the resource `AR2P` (was `AR2P (CoDi)`), so no product name reads as CoDi.
