@@ -7,6 +7,8 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ### Changed
 
+- Landing: the agent example shows the real $0.01 payment card of order #1013 (approved in the bank app, Dec 12,
+  data hidden) instead of simulator screenshots; hero comma spacing fixed ("cobra con CoDi, y…").
 - Landing is bounty-first: the hero leads with the plain CoDi checkout and a real looping recording of order #1021
   flipping to "Pagado" (replacing the animated $649 phone and "lista para agentes de IA"), the sourced card-fee figure,
   a "Pruébalo: paga un centavo" CTA to the demo store, the full 2:53 demo video with es/en captions from ar2p.dev

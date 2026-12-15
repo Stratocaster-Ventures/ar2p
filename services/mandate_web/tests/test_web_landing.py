@@ -125,12 +125,14 @@ def test_hero_leads_with_the_plain_codi_checkout_then_agents(world: World) -> No
     text = world.client.get("/").text
     assert "<title>Cobra con CoDi en tu tienda Shopify · AR2P Checkout</title>" in text
     assert (
-        "Cualquier tienda Shopify en México cobra con CoDi,<span>y el pedido se marca pagado solo.</span>"
+        "Cualquier tienda Shopify en México cobra con CoDi, <span>y el pedido se marca pagado solo.</span>"
         in text
     )
     assert (
         "lista para agentes de IA" not in text and "$649.00</div>" not in text
     )  # the old hero and its fake phone
+    # the agent example is the real #1013 payment, not a simulator run (simulated integrations don't count for judges)
+    assert "simulador" not in text and "pedido #1013" in text and "agent-pay-1013-real.webp" in text
     # the card-fee figure keeps its sources next to it, and never claims the rail is free
     assert "1.69&nbsp;%</b> (débito) y <b>2.15&nbsp;%</b> (crédito)" in text and "banxico.org.mx" in text
     assert 'href="https://pey.mx/legal/terminos-api"' in text
