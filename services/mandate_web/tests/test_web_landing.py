@@ -50,10 +50,10 @@ def test_landing_has_nothing_the_csp_would_block(world: World) -> None:
     assert "<style" not in text and " style=" not in text
     assert all("src=" in tag for tag in re.findall(r"<script[^>]*>", text))
     assert not re.search(r"\son[a-z]+=", text)  # no inline event handlers
-    # no CDN or remote fonts: assets are self-hosted, except the full demo video on our own ar2p.dev (in the CSP);
+    # no CDN or remote fonts: assets are self-hosted, except the full demo video's YouTube embed (in the CSP);
     # outbound <a href> links are fine
     remote = re.findall(r"(?:src|poster)=\"((?:https?:)?//[^\"]+)\"", text)
-    assert remote and all(u.startswith("https://ar2p.dev/media/") for u in remote), remote
+    assert remote and all(u.startswith("https://www.youtube-nocookie.com/embed/") for u in remote), remote
     assert not re.search(r"<link[^>]*href=\"(https?:)?//", text)
 
 
@@ -78,7 +78,8 @@ def test_landing_assets_are_served(world: World) -> None:
 def test_hero_clip_is_the_real_1021_recording_and_respects_reduced_motion(world: World) -> None:
     r = world.client.get("/")
     csp = r.headers["content-security-policy"]
-    assert "media-src 'self' https://ar2p.dev" in csp and "img-src 'self' data: https://ar2p.dev" in csp
+    assert "media-src 'self';" in csp and "img-src 'self' data:;" in csp
+    assert "frame-src https://www.youtube-nocookie.com;" in csp
     text = r.text
     assert "Grabación real · pedido #1021 · $0.01 · 14 dic 2026" in text
     hero = text[text.index('<section class="hero"') : text.index('id="demo"')]
@@ -94,13 +95,12 @@ def test_hero_clip_is_the_real_1021_recording_and_respects_reduced_motion(world:
         assert len(world.client.get(path).content) < 200_000, path  # the hero stays light
 
 
-def test_full_demo_video_loads_on_demand_with_captions(world: World) -> None:
+def test_full_demo_video_is_the_youtube_upload_loaded_lazily(world: World) -> None:
     text = world.client.get("/").text
     demo = text[text.index('id="demo"') : text.index('id="reales"')]
-    assert 'preload="none"' in demo and 'crossorigin="anonymous"' in demo and "autoplay" not in demo
-    assert 'src="https://ar2p.dev/media/ar2p-demo-v6-720.mp4"' in demo
-    assert 'srclang="es" label="Español" src="https://ar2p.dev/media/ar2p-demo-v6.es.vtt" default' in demo
-    assert 'srclang="en" label="English" src="https://ar2p.dev/media/ar2p-demo-v6.en.vtt"' in demo
+    assert 'src="https://www.youtube-nocookie.com/embed/nfgsHPYV4xQ?rel=0"' in demo
+    assert 'loading="lazy"' in demo and "autoplay" not in demo and "<video" not in demo
+    assert 'href="https://youtu.be/nfgsHPYV4xQ"' in demo
 
 
 def test_real_runs_link_the_public_log(world: World) -> None:

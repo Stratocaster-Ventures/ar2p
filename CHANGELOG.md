@@ -5,6 +5,12 @@ Feature docs keep only a one-word Status; the PR history lives here.
 
 ## [Unreleased]
 
+### Changed
+
+- Landing: the full demo video is now the 2:59 YouTube upload, embedded from `youtube-nocookie.com` (lazy iframe, plus a
+  link to YouTube); the CSP drops `https://ar2p.dev` from `media-src`/`img-src` and adds `frame-src` for that origin only.
+  README links the YouTube video.
+
 ### Added
 
 - [docs/understanding-ucp-and-mcp.md](docs/understanding-ucp-and-mcp.md): what UCP and MCP are and why AR2P builds on

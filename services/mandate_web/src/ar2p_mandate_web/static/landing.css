@@ -168,7 +168,7 @@ h2{font-size:clamp(1.8rem,3.4vw,2.6rem);line-height:1.1}
 /* responsive */
 /* full demo video (2:53, from ar2p.dev): 16:9, sized by the wrap, loads only on play */
 .reel{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
-.reel video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--bg)}
+.reel iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;background:var(--bg)}
 @media (max-width:1020px){
   .foot-grid{grid-template-columns:1fr 1fr}.foot-cols{grid-column:1 / -1;order:3}.foot-qr{justify-self:end;width:220px;height:220px}
   .two,.two.wide-left,.open{grid-template-columns:minmax(0,1fr);gap:32px}
