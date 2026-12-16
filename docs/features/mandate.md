@@ -98,9 +98,9 @@ Table `Spends` (PK `mandateId`, SK `sk`):
     labelled "Grabación real · pedido #1021 · $0.01 · 14 dic 2026". Then the card-fee figure with its sources (Banxico,
     dic. 2025; pey's API terms) and two CTAs: "Pruébalo: paga un centavo" (the demo store, whose password is only in
     the submission's test instructions) and "Pide tu enlace de instalación" (a `mailto:` to the maintainer, who
-    generates the per-store install link). Below: the full demo video (2:53) with es/en captions, served from
-    `https://ar2p.dev/media/` (`preload="none"`, `crossorigin="anonymous"`; the CSP allows that origin in `media-src`
-    and `img-src`); three real $0.01 runs (#1021, #1022, #1013) linking to [live-runs.md](../live-runs.md); the two
+    generates the per-store install link). Below: the full demo video (2:59, es/en captions), the YouTube upload embedded from
+    `https://www.youtube-nocookie.com` (`loading="lazy"`, plus a "Verlo en YouTube" link; the CSP allows only that origin
+    in `frame-src`, and `media-src`/`img-src` are `'self'`); three real $0.01 runs (#1021, #1022, #1013) linking to [live-runs.md](../live-runs.md); the two
     agent modes ("Cualquier agente UCP", the opt-in open tier; "Agente con reglas AR2P", spending rules and in-chat
     payment) with the tagline "Cualquier agente puede pedir. Solo tu banco puede aprobar."; Tus clientes (server-side
     spending rules, a refused purchase, a screenshot of the rules page with test data, and "¿Compras con un agente? Crea tus
