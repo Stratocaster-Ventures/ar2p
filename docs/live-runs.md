@@ -62,7 +62,7 @@ de AR2P, reglas de gasto firmadas). En todos, el dinero solo se mueve cuando el 
 | 6 | ~19:12 | El mismo agente hace POST a nuestro handler UCP REST | Un agente externo alcanza el handler; con el tier 0 cerrado responde 403 | Tier 0 (cerrado) | `403 agent_not_allowed` |
 | 7 | 17:59 | Otro asistente con MCP agrega el conector por URL, sin login | Cualquier host MCP remoto descubre y usa las herramientas | Mandato (solo búsqueda) | Productos listados |
 | 8 | ~19:25 | OAuth en `/mcp/auth`: registro por CIMD, inicio de sesión en nuestra página | El agente lee las reglas y arma el carrito sin ver el código | Mandato (OAuth) | Carrito de $0.01 sin código ni dirección |
-| 9 | 19:48 | `pay_with_codi` solo con `checkout_id` (OAuth) | El pago sale del token, no de argumentos del modelo | Mandato (OAuth) | Push enviado; venció sin pagar, #1015 pendiente de reenvío |
+| 9 | 19:48 | `pay_with_codi` solo con `checkout_id` (OAuth) | El pago sale del token, no de argumentos del modelo | Mandato (OAuth) | Push enviado; venció sin pagar (#1015) |
 
 ### 1. Autoprueba de la tienda, $0.01 (12:32)
 
@@ -164,8 +164,9 @@ código, nunca en el chat. El agente llama `get_spending_rules`, `list_stores`, 
 
 "paga" → el agente llama `pay_with_codi` con un solo argumento, `checkout_id`. El servidor toma el mandato del token
 y responde `awaiting_bank_approval`; la tienda crea el pedido #1015 y envía la solicitud CoDi. El widget muestra
-"Esperando aprobación $0.01". El pagador no estaba disponible ese día, así que la solicitud venció sin pagar; queda
-pendiente reenviarla con `resend_codi_request` (o cancelar #1015 como #1014).
+"Esperando aprobación $0.01". El pagador no estaba disponible ese día, así que la solicitud venció sin pagar. Lo que prueba esta corrida no
+depende del pago: el cobro sale del mandato del token, no de argumentos del modelo. El flujo pagado de punta a
+punta con reglas es el pedido #1013.
 
 ```
 19:48  ucp.order_created   order=#1015
