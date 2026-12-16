@@ -31,7 +31,7 @@ with its own self-host guide in its repo.
 ## 3. Clone, install, check
 
 ```sh
-git clone https://github.com/JoseCToscano/ar2p
+git clone https://github.com/Stratocaster-Ventures/ar2p
 cd ar2p
 make install   # uv sync + lefthook hooks
 make check     # lint, types, tests, cdk synth -c stage=dev (no AWS credentials needed)

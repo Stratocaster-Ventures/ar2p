@@ -1,6 +1,6 @@
 # AR2P: Agent Request-to-Pay
 
-[![CI](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JoseCToscano/ar2p/actions/workflows/ci.yml)
+[![CI](https://github.com/Stratocaster-Ventures/ar2p/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Stratocaster-Ventures/ar2p/actions/workflows/ci.yml)
 
 **Cualquier tienda Shopify en México cobra con CoDi, y el pedido se marca pagado solo.**<br>
 *Any Shopify store in Mexico gets paid with CoDi, and the order marks itself paid.*
@@ -30,7 +30,7 @@
 Límites de la demo: $0.01 por cobro; 3 cobros cada 10 minutos y 5 al día por celular; 200 al día en la tienda. El
 centavo va a la cuenta de prueba de la tienda y no se devuelve.
 
-The Shopify app is [**ar2p-checkout**](https://github.com/JoseCToscano/ar2p-checkout). **This repo is the open core**
+The Shopify app is [**ar2p-checkout**](https://github.com/Stratocaster-Ventures/ar2p-checkout). **This repo is the open core**
 (Apache-2.0) behind its agent features: let AI assistants buy for you, paid with a CoDi request you approve in your
 own bank app, inside a spending mandate the assistant can't exceed. It holds the protocol (`dev.ar2p.codi_push`), the
 spending mandate, the MCP server at `https://app.ar2p.dev/mcp`, the pey client and the landing page.
