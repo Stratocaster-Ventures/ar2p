@@ -28,5 +28,5 @@ for it. / Esto se explica, no se ejecuta con herramientas.
 7. To be listed for agents, the AR2P maintainers register the store from its UCP profile; it must advertise
    `dev.ar2p.codi_push`.
 
-Docs: https://github.com/JoseCToscano/ar2p-checkout/blob/main/docs/features/merchant-onboarding.md and
-https://github.com/JoseCToscano/ar2p/blob/main/docs/features/protocol.md
+Docs: https://github.com/Stratocaster-Ventures/ar2p-checkout/blob/main/docs/features/merchant-onboarding.md and
+https://github.com/Stratocaster-Ventures/ar2p/blob/main/docs/features/protocol.md

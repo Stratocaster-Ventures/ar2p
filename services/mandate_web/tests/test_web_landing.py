@@ -108,7 +108,7 @@ def test_real_runs_link_the_public_log(world: World) -> None:
     runs = text[text.index('id="reales"') : text.index('id="agentes"')]
     for order in ("#1021", "#1022", "#1013"):
         assert order in runs
-    assert runs.count('href="https://github.com/JoseCToscano/ar2p/blob/main/docs/live-runs.md"') == 3
+    assert runs.count('href="https://github.com/Stratocaster-Ventures/ar2p/blob/main/docs/live-runs.md"') == 3
     assert "$159" in runs and "sin enviar cobro" in runs
 
 
